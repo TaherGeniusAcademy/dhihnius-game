@@ -141,6 +141,9 @@
   const RING_CIRCUMFERENCE = 326.73;
 
   let currentScreen = 'solo-hub';
+  let lastScreenBeforeShop = 'solo-hub';
+  let lastSoloViewBeforeShop = 'play';
+  let pendingConfirmCallback = null;
   let activeStage = null;
   let activeStageMountId = null;
   let headerAvatarStage = null;
@@ -633,6 +636,59 @@
   let pendingDeleteProfileId = null;
   let pendingDeleteRosterId = null;
 
+  function openConfirmModal(opts) {
+    const modal = $('modal-confirm-delete');
+    if (!modal) return;
+    if ($('cfm-del-icon')) $('cfm-del-icon').textContent = (opts && opts.icon) || '⚠️';
+    if ($('cfm-del-title')) $('cfm-del-title').textContent = (opts && opts.title) || tr('cfm_del_title');
+    if ($('cfm-del-message')) $('cfm-del-message').textContent = (opts && opts.message) || '';
+    const itemEl = $('cfm-del-item');
+    if (itemEl) {
+      if (opts && opts.itemName) {
+        itemEl.textContent = String(opts.itemName);
+        itemEl.classList.remove('hidden');
+      } else {
+        itemEl.classList.add('hidden');
+      }
+    }
+    if ($('btn-cfm-del-ok')) $('btn-cfm-del-ok').textContent = (opts && opts.confirmLabel) || tr('cfm_del_confirm');
+    pendingConfirmCallback = (opts && typeof opts.onConfirm === 'function') ? opts.onConfirm : null;
+    modal.classList.remove('hidden');
+  }
+
+  function closeConfirmModal() {
+    pendingConfirmCallback = null;
+    const modal = $('modal-confirm-delete');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function syncClsOpButtons() {
+    const isMixed = Classroom.config.operation === 'mixed';
+    const selected = Array.isArray(Classroom.config.operations) && Classroom.config.operations.length
+      ? Classroom.config.operations
+      : [Classroom.config.operation || 'mul'];
+    document.querySelectorAll('#cls-op-row [data-cls-op]').forEach(function (btn) {
+      const op = btn.getAttribute('data-cls-op');
+      const active = op === 'mixed' ? isMixed : (!isMixed && selected.indexOf(op) !== -1);
+      btn.classList.remove('active', 'selected');
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      if (active) btn.classList.add('active');
+    });
+    const baseOp = isMixed ? 'mul' : (selected[0] || 'mul');
+    Classroom.config.subOption = populateSubOptions(
+      baseOp,
+      $('cls-subopt-group'),
+      $('cls-subopt-label'),
+      $('cls-table-select'),
+      Classroom.config.subOption
+    );
+    if (isMixed || selected.length > 1) {
+      const lbl = $('cls-subopt-label');
+      if (lbl) lbl.textContent = tr('col_op_table') + ' (1–10)';
+    }
+    if ($('cls-subopt-group')) $('cls-subopt-group').classList.remove('hidden');
+  }
+
   const soloConfig = {
     operation: 'mul',
     selectedOps: ['mul'],
@@ -891,6 +947,11 @@
 
   /* ---------------- Screen Navigation & Camera Lifecycle ---------------- */
   function showScreen(screenId) {
+    // Remember where student came from before entering the Rewards Shop
+    if (screenId === 'shop' && currentScreen !== 'shop') {
+      lastScreenBeforeShop = currentScreen || 'solo-hub';
+      lastSoloViewBeforeShop = activeSoloView || 'play';
+    }
     // Pause active timers/detection if leaving Play screen (CAMERA STREAM STAYS WARM!)
     if (currentScreen === 'play' && screenId !== 'play') {
       pauseActiveSession();
@@ -1037,8 +1098,17 @@
         del.textContent = '×';
         del.addEventListener('click', function () {
           Sound.click();
-          Classroom.removeStudent(stu.id);
-          renderClassroomSetup();
+          openConfirmModal({
+            icon: '🗑️',
+            title: tr('cfm_del_student_title'),
+            message: tr('cfm_del_student_msg'),
+            itemName: stu.name,
+            confirmLabel: tr('cfm_del_confirm'),
+            onConfirm: function () {
+              Classroom.removeStudent(stu.id);
+              renderClassroomSetup();
+            }
+          });
         });
 
         chip.append(num, nm, del);
@@ -1046,13 +1116,7 @@
       });
     }
 
-    Classroom.config.subOption = populateSubOptions(
-      Classroom.config.operation,
-      $('cls-subopt-group'),
-      $('cls-subopt-label'),
-      $('cls-table-select'),
-      Classroom.config.subOption
-    );
+    syncClsOpButtons();
     $('cls-rounds-input').value = String(Classroom.config.rounds);
     $('cls-duration-input').value = String(Classroom.config.duration);
     syncPresetPills('[data-setting="rounds"]', Classroom.config.rounds);
@@ -1077,7 +1141,11 @@
     $('ready-control-pill').textContent = Classroom.config.control === 'camera'
       ? tr('cls_ctrl_camera')
       : tr('cls_ctrl_mouse');
-    $('ready-table-pill').textContent = Classroom.getOperationLabel(Classroom.config.operation, Classroom.config.subOption);
+    $('ready-table-pill').textContent = Classroom.getOperationLabel(
+      Classroom.config.operation,
+      Classroom.config.subOption,
+      Classroom.getOperationsList ? Classroom.getOperationsList() : null
+    );
     $('ready-duration').textContent = String(Classroom.config.duration);
 
     $('ready-student-name').textContent = stu.name;
@@ -2567,8 +2635,22 @@
     }
     if ($('btn-ps-leave-class')) {
       $('btn-ps-leave-class').addEventListener('click', function () {
-        localStorage.removeItem('dhihnius_joined_class');
-        renderJoinedClassUI();
+        const jc = getJoinedClassInfo();
+        openConfirmModal({
+          icon: '🚪',
+          title: tr('cfm_leave_class_title'),
+          message: tr('cfm_leave_class_msg'),
+          itemName: (jc && (jc.className || jc.joinCode)) || '',
+          confirmLabel: tr('t_join_leave'),
+          onConfirm: function () {
+            localStorage.removeItem('dhihnius_joined_class');
+            if (activeAppSession && activeAppSession.mode === 'solo-cloud' && Auth && Auth.isCloudGateOpen && Auth.isCloudGateOpen(activeAppSession.uid) && global.firebase && global.firebase.firestore) {
+              global.firebase.firestore().collection('dhihnius_users').doc(activeAppSession.uid).set({ classId: null, className: null, joinCode: null, updatedAt: Date.now() }, { merge: true }).catch(function () {});
+            }
+            renderJoinedClassUI();
+            showToast(tr('cfm_leave_class_done'), 'success');
+          }
+        });
       });
     }
     if ($('btn-start-teacher-mission')) {
@@ -2688,6 +2770,24 @@
           if (res.ok) {
             activeAppSession = Auth.getSession();
             syncHeader();
+            renderJoinedClassUI();
+            closePlayerSettingsModal();
+          }
+        });
+      });
+    }
+    const btnPsUpgradeGoogle = $('btn-ps-upgrade-google');
+    if (btnPsUpgradeGoogle && Auth && Auth.upgradeLocalWithGoogle) {
+      btnPsUpgradeGoogle.addEventListener('click', function () {
+        Sound.click();
+        const prof = Shop.getActiveProfile();
+        const scData = getSmartCoachRaw(prof && prof.id);
+        Auth.upgradeLocalWithGoogle(prof, scData).then(function (res) {
+          showToast(res.message, res.ok ? 'success' : 'gold');
+          if (res.ok) {
+            activeAppSession = Auth.getSession();
+            syncHeader();
+            renderJoinedClassUI();
             closePlayerSettingsModal();
           }
         });
@@ -2825,14 +2925,41 @@
       if (name) showToast(tr('roster_deleted_toast', { name: name }), 'error');
     });
 
-    // Classroom Operation selector (single-select)
-    document.querySelectorAll('[data-cls-op]').forEach(function (btn) {
+    // Reusable Custom Confirm Delete Modal buttons
+    if ($('btn-cfm-del-cancel')) $('btn-cfm-del-cancel').addEventListener('click', function () { Sound.click(); closeConfirmModal(); });
+    if ($('modal-confirm-delete')) $('modal-confirm-delete').addEventListener('click', function (e) { if (e.target === $('modal-confirm-delete')) closeConfirmModal(); });
+    if ($('btn-cfm-del-ok')) {
+      $('btn-cfm-del-ok').addEventListener('click', function () {
+        Sound.click();
+        const cb = pendingConfirmCallback;
+        closeConfirmModal();
+        if (typeof cb === 'function') cb();
+      });
+    }
+
+    // Classroom Operation selector (MULTI-SELECT toggle pills!)
+    document.querySelectorAll('#cls-op-row [data-cls-op]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         Sound.click();
         const op = btn.getAttribute('data-cls-op');
-        Classroom.setConfig('operation', op);
-        setExclusiveActive(document.querySelectorAll('[data-cls-op]'), btn);
-        Classroom.config.subOption = populateSubOptions(op, $('cls-subopt-group'), $('cls-subopt-label'), $('cls-table-select'), Classroom.config.subOption);
+        let list = Array.isArray(Classroom.config.operations) ? Classroom.config.operations.slice() : ['mul'];
+        if (op === 'mixed') {
+          Classroom.setConfig('operations', ['mul', 'add', 'sub', 'div']);
+          Classroom.config.operation = 'mixed';
+        } else {
+          if (Classroom.config.operation === 'mixed') {
+            Classroom.setConfig('operations', [op]);
+          } else {
+            const idx = list.indexOf(op);
+            if (idx !== -1) {
+              if (list.length > 1) list.splice(idx, 1);
+            } else {
+              list.push(op);
+            }
+            Classroom.setConfig('operations', list);
+          }
+        }
+        syncClsOpButtons();
       });
     });
 
@@ -2881,11 +3008,13 @@
 
     $('btn-teacher-go').addEventListener('click', function () {
       const stu = Classroom.getCurrentStudent(); if (!stu) return;
+      const opsList = Classroom.getOperationsList ? Classroom.getOperationsList() : [Classroom.config.operation || 'mul'];
       startSession({
         mode: 'classroom',
         playerName: stu.name,
         roundLabel: tr('ready_round_pill', { r: Classroom.currentRound, total: Classroom.config.rounds }),
-        operation: Classroom.config.operation,
+        operation: opsList.length === 1 ? opsList[0] : 'mixed',
+        operations: opsList,
         subOption: Classroom.config.subOption,
         duration: Classroom.config.duration,
         untimed: false,
@@ -3121,8 +3250,15 @@
       if (activeStage) activeStage.playDance();
     });
 
-    // Mega Shop
-    $('btn-shop-back').addEventListener('click', function () { Sound.click(); showScreen('solo-hub'); });
+    // Mega Shop (returns cleanly to the exact screen & tab student came from!)
+    $('btn-shop-back').addEventListener('click', function () {
+      Sound.click();
+      const target = (lastScreenBeforeShop && lastScreenBeforeShop !== 'shop') ? lastScreenBeforeShop : 'solo-hub';
+      showScreen(target);
+      if (target === 'solo-hub' && lastSoloViewBeforeShop) {
+        switchSoloView(lastSoloViewBeforeShop);
+      }
+    });
     document.querySelectorAll('.shop-tab').forEach(function (tab) {
       tab.addEventListener('click', function () { Sound.click(); activeShopTab = tab.getAttribute('data-tab'); setExclusiveActive(document.querySelectorAll('.shop-tab'), tab); renderShop(); });
     });
@@ -3214,6 +3350,7 @@
     // Keyboard shortcuts (Space on Ready Gate, 1-4 Mouse, Arrows Camera)
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
+        if ($('modal-confirm-delete') && !$('modal-confirm-delete').classList.contains('hidden')) { closeConfirmModal(); return; }
         if ($('player-settings-modal') && !$('player-settings-modal').classList.contains('hidden')) { closePlayerSettingsModal(); return; }
         if (!$('modal-delete-account').classList.contains('hidden')) { closeDeleteAccountModal(); return; }
         if (!$('modal-delete-roster').classList.contains('hidden')) { $('modal-delete-roster').classList.add('hidden'); return; }
@@ -3316,9 +3453,18 @@
             var nm = typeof item === 'string' ? item : (item && item.name);
             if (nm) Classroom.addStudent(nm);
           });
-          var opPick = sb.suggestedOp || sb.operation;
+          if (Array.isArray(sb.suggestedOps) && sb.suggestedOps.length) {
+            Classroom.setConfig('operations', sb.suggestedOps);
+          } else {
+            var opPick = sb.suggestedOp || sb.operation;
+            if (opPick === 'mixed') {
+              Classroom.setConfig('operations', ['mul', 'add', 'sub', 'div']);
+              Classroom.config.operation = 'mixed';
+            } else if (opPick) {
+              Classroom.setConfig('operations', [opPick]);
+            }
+          }
           var tblPick = sb.suggestedTables || sb.subOption;
-          if (opPick) Classroom.setConfig('operation', opPick);
           if (tblPick) Classroom.setConfig('subOption', tblPick);
           if (sb.launchedFromTeacher || sb.className) {
             linkedClassComp = { classId: sb.classId || 'local', className: sb.className || 'Class', launchedFromTeacher: Boolean(sb.launchedFromTeacher) };

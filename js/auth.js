@@ -678,7 +678,158 @@
   }
 
   /* ---------------- Cloud Auth Actions (Graceful when unconfigured) ---------------- */
-  function cloudGoogleSignIn(role) {
+  function readJoinedClassLocal() {
+    try {
+      const raw = localStorage.getItem('dhihnius_joined_class');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return (parsed && parsed.classId) ? parsed : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function markLocalProfileAsCloud(localProfileId, uid, email) {
+    if (!localProfileId) return;
+    try {
+      const st = ensureStateContainer();
+      const target = st.profiles.find(function (p) { return p.id === localProfileId; });
+      if (target) {
+        target.accountType = 'cloud';
+        target.cloudUid = uid || target.cloudUid || null;
+        if (email) target.cloudEmail = email;
+        writeAppState(st);
+      }
+    } catch (e) {}
+  }
+
+  function findAutoUpgradeLocalStudent(preferredId) {
+    const profiles = getLocalProfiles().filter(function (p) { return normalizeRole(p.role) === 'student'; });
+    if (profiles.length === 0) return null;
+    if (preferredId) {
+      const exact = profiles.find(function (p) { return p.id === preferredId; });
+      if (exact) return exact;
+    }
+    if (profiles.length === 1) return profiles[0];
+    return null;
+  }
+
+  function migrateLocalToRemoteDoc(user, profileSnapshot, smartCoachData, roleOverride) {
+    const uid = user ? user.uid : null;
+    const db = ensureFirestore();
+    const guard = getTTLGuard();
+    const chosenRole = normalizeRole(roleOverride || (profileSnapshot && profileSnapshot.role) || 'student');
+    const localClass = readJoinedClassLocal();
+    const fallbackName = (profileSnapshot && profileSnapshot.name) || (user && (user.displayName || (user.email ? user.email.split('@')[0] : ''))) || 'Cloud Player';
+
+    if (!db || !uid) {
+      return Promise.resolve({
+        name: fallbackName,
+        role: chosenRole,
+        metaObj: { accountStatus: 'empty', expiresAtMs: null, ttlDays: 30 },
+        profileId: profileSnapshot ? profileSnapshot.id : null
+      });
+    }
+
+    const docRef = db.collection('dhihnius_users').doc(uid);
+    return docRef.get().then(function (snap) {
+      const remoteData = (snap && snap.exists) ? (snap.data() || {}) : null;
+      const mergedProfile = (remoteData && remoteData.profile && profileSnapshot)
+        ? smartMergeProfiles(remoteData.profile, profileSnapshot)
+        : (profileSnapshot || (remoteData && remoteData.profile) || null);
+      if (mergedProfile) {
+        mergedProfile.accountType = 'cloud';
+        mergedProfile.role = chosenRole;
+      }
+      const mergedSc = (remoteData && remoteData.smartCoach)
+        ? mergeSmartCoach(remoteData.smartCoach, smartCoachData)
+        : (smartCoachData || null);
+
+      const finalName = (remoteData && (remoteData.name || remoteData.displayName)) || fallbackName;
+      const classId = (localClass && localClass.classId) || (remoteData && remoteData.classId) || null;
+      const className = (localClass && localClass.className) || (remoteData && remoteData.className) || null;
+      const joinCode = (localClass && localClass.joinCode) || (remoteData && remoteData.joinCode) || null;
+
+      const hasProg = guard
+        ? (guard.hasDhihniusProgress(remoteData) || guard.hasDhihniusProgress({ profile: mergedProfile, smartCoach: mergedSc }))
+        : Boolean(mergedProfile && Number(mergedProfile.coins || 0) > 0);
+      if (hasProg) cloudKnownHasProgress[uid] = true;
+
+      const ts = getTimestampHelpers();
+      const expiry = guard
+        ? guard.computeCloudAccountExpiry({ profile: mergedProfile, smartCoach: mergedSc }, hasProg, ts.TimestampClass, ts.serverTimestampFn)
+        : { accountStatus: hasProg ? 'active' : 'empty', ttlDays: hasProg ? 90 : 30, lastActiveAt: new Date(), expiresAt: new Date(), expiresAtMs: Date.now() + 30 * 86400000 };
+
+      const metaObj = {
+        accountStatus: expiry.accountStatus,
+        expiresAtMs: expiry.expiresAtMs,
+        ttlDays: expiry.ttlDays
+      };
+
+      const writePayload = {
+        uid: uid,
+        email: (user && user.email) || null,
+        role: chosenRole,
+        displayName: finalName,
+        profile: mergedProfile,
+        smartCoach: mergedSc,
+        accountType: 'cloud',
+        accountStatus: expiry.accountStatus,
+        lastActiveAt: expiry.lastActiveAt,
+        expiresAt: expiry.expiresAt,
+        expiresAtMs: expiry.expiresAtMs,
+        migratedAt: Date.now(),
+        updatedAt: Date.now()
+      };
+      if (classId) {
+        writePayload.classId = classId;
+        writePayload.className = className || classId;
+        writePayload.joinCode = joinCode || '';
+      }
+
+      return docRef.set(writePayload, { merge: true }).then(function () {
+        if (profileSnapshot && profileSnapshot.id) {
+          markLocalProfileAsCloud(profileSnapshot.id, uid, user ? user.email : null);
+        }
+        if (classId && !localClass) {
+          try { localStorage.setItem('dhihnius_joined_class', JSON.stringify({ classId: classId, className: className || classId, joinCode: joinCode || '' })); } catch (e) {}
+        }
+        return {
+          name: finalName,
+          role: chosenRole,
+          metaObj: metaObj,
+          profileId: (mergedProfile && mergedProfile.id) || (profileSnapshot && profileSnapshot.id) || null
+        };
+      });
+    });
+  }
+
+  function finalizeCloudSessionFromCred(cred, chosenRole, localProfileToMigrate) {
+    const user = cred.user;
+    const uid = user ? user.uid : null;
+    if (localProfileToMigrate && chosenRole === 'student') {
+      const scData = localProfileToMigrate.id ? readSmartCoachFor(localProfileToMigrate.id) : null;
+      return migrateLocalToRemoteDoc(user, localProfileToMigrate, scData, 'student').then(function (info) {
+        saveSession({
+          mode: 'solo-cloud',
+          role: 'student',
+          profileId: info.profileId,
+          displayName: info.name,
+          email: user ? user.email : null,
+          uid: uid
+        });
+        if (uid) markCloudProfileLoaded(uid, info.metaObj && info.metaObj.accountStatus === 'active', info.metaObj);
+        return { user: user, upgraded: true, name: info.name };
+      });
+    }
+    const fallbackName = (user && (user.displayName || (user.email ? user.email.split('@')[0] : ''))) || 'Cloud Player';
+    return resolveSavedCloudName(uid, fallbackName).then(function (name) {
+      saveSession({ mode: 'solo-cloud', role: chosenRole, displayName: name, email: user ? user.email : null, uid: uid });
+      return { user: user, upgraded: false, name: name };
+    });
+  }
+
+  function cloudGoogleSignIn(role, localProfileToMigrate) {
     const chosenRole = normalizeRole(role);
     if (!ensureFirebaseApp()) {
       return Promise.resolve({ ok: false, reason: 'not-configured', message: tr('cloud_not_configured') });
@@ -686,11 +837,8 @@
     const provider = new global.firebase.auth.GoogleAuthProvider();
     return global.firebase.auth().signInWithPopup(provider)
       .then(function (cred) {
-        const user = cred.user;
-        const fallbackName = (user && (user.displayName || user.email)) || 'Cloud Player';
-        return resolveSavedCloudName(user ? user.uid : null, fallbackName).then(function (name) {
-          saveSession({ mode: 'solo-cloud', role: chosenRole, displayName: name, email: user ? user.email : null, uid: user ? user.uid : null });
-          return { ok: true, user: user, role: chosenRole, message: tr('cloud_login_ok') };
+        return finalizeCloudSessionFromCred(cred, chosenRole, localProfileToMigrate).then(function (res) {
+          return { ok: true, user: res.user, role: chosenRole, upgraded: res.upgraded, message: tr(res.upgraded ? 'upgrade_success' : 'cloud_login_ok') };
         });
       })
       .catch(function (err) {
@@ -698,7 +846,7 @@
       });
   }
 
-  function cloudEmailAuth(action, email, password, role) {
+  function cloudEmailAuth(action, email, password, role, localProfileToMigrate) {
     const chosenRole = normalizeRole(role);
     const cleanEmail = String(email || '').trim();
     const cleanPass = String(password || '');
@@ -715,11 +863,9 @@
 
     return op
       .then(function (cred) {
-        const user = cred.user;
-        const fallbackName = (user && (user.displayName || (user.email ? user.email.split('@')[0] : ''))) || 'Cloud Player';
-        return resolveSavedCloudName(user ? user.uid : null, fallbackName).then(function (name) {
-          saveSession({ mode: 'solo-cloud', role: chosenRole, displayName: name, email: user ? user.email : cleanEmail, uid: user ? user.uid : null });
-          return { ok: true, user: user, role: chosenRole, message: tr(action === 'register' ? 'cloud_signup_ok' : 'cloud_login_ok') };
+        return finalizeCloudSessionFromCred(cred, chosenRole, localProfileToMigrate).then(function (res) {
+          const msgKey = res.upgraded ? 'upgrade_success' : (action === 'register' ? 'cloud_signup_ok' : 'cloud_login_ok');
+          return { ok: true, user: res.user, role: chosenRole, upgraded: res.upgraded, message: tr(msgKey) };
         });
       })
       .catch(function (err) {
@@ -909,7 +1055,6 @@
       return Promise.resolve({ ok: false, reason: 'not-configured', message: tr('upgrade_not_ready') });
     }
     const auth = global.firebase.auth();
-    const guard = getTTLGuard();
     return auth.createUserWithEmailAndPassword(cleanEmail, cleanPass)
       .catch(function (err) {
         if (err && err.code === 'auth/email-already-in-use') {
@@ -920,65 +1065,47 @@
       .then(function (cred) {
         const user = cred.user;
         const uid = user ? user.uid : null;
-        const name = (profileSnapshot && profileSnapshot.name) || cleanEmail.split('@')[0] || 'Cloud Player';
-        const db = ensureFirestore();
-        const finalize = function (metaObj) {
-          saveSession({
-            mode: 'solo-cloud',
-            role: (profileSnapshot && profileSnapshot.role) || 'student',
-            profileId: profileSnapshot ? profileSnapshot.id : null,
-            displayName: name,
-            email: (user && user.email) || cleanEmail,
-            uid: uid
-          });
-          if (uid) markCloudProfileLoaded(uid, metaObj && metaObj.accountStatus === 'active', metaObj);
-          return { ok: true, user: user, message: tr('upgrade_success') };
-        };
-        if (db && uid) {
-          const docRef = db.collection('dhihnius_users').doc(uid);
-          // Read existing doc first so upgrading never wipes an existing cloud profile!
-          return docRef.get().then(function (snap) {
-            const remoteData = (snap && snap.exists) ? (snap.data() || {}) : null;
-            const mergedProfile = (remoteData && remoteData.profile && profileSnapshot)
-              ? smartMergeProfiles(remoteData.profile, profileSnapshot)
-              : (profileSnapshot || (remoteData && remoteData.profile) || null);
-            const mergedSc = (remoteData && remoteData.smartCoach)
-              ? mergeSmartCoach(remoteData.smartCoach, smartCoachData)
-              : (smartCoachData || null);
-
-            const hasProg = guard
-              ? (guard.hasDhihniusProgress(remoteData) || guard.hasDhihniusProgress({ profile: mergedProfile, smartCoach: mergedSc }))
-              : Boolean(mergedProfile && Number(mergedProfile.coins || 0) > 0);
-            if (hasProg) cloudKnownHasProgress[uid] = true;
-
-            const ts = getTimestampHelpers();
-            const expiry = guard
-              ? guard.computeCloudAccountExpiry({ profile: mergedProfile, smartCoach: mergedSc }, hasProg, ts.TimestampClass, ts.serverTimestampFn)
-              : { accountStatus: hasProg ? 'active' : 'empty', ttlDays: hasProg ? 90 : 30, lastActiveAt: new Date(), expiresAt: new Date(), expiresAtMs: Date.now() + 30 * 86400000 };
-
-            const metaObj = {
-              accountStatus: expiry.accountStatus,
-              expiresAtMs: expiry.expiresAtMs,
-              ttlDays: expiry.ttlDays
-            };
-
-            return docRef.set({
-              uid: uid,
+        return migrateLocalToRemoteDoc(user, profileSnapshot, smartCoachData, (profileSnapshot && profileSnapshot.role) || 'student')
+          .then(function (info) {
+            saveSession({
+              mode: 'solo-cloud',
+              role: info.role,
+              profileId: info.profileId,
+              displayName: info.name,
               email: (user && user.email) || cleanEmail,
-              role: (mergedProfile && mergedProfile.role) || 'student',
-              displayName: name,
-              profile: mergedProfile,
-              smartCoach: mergedSc,
-              accountStatus: expiry.accountStatus,
-              lastActiveAt: expiry.lastActiveAt,
-              expiresAt: expiry.expiresAt,
-              expiresAtMs: expiry.expiresAtMs,
-              migratedAt: Date.now(),
-              updatedAt: Date.now()
-            }, { merge: true }).then(function () { return finalize(metaObj); });
+              uid: uid
+            });
+            if (uid) markCloudProfileLoaded(uid, info.metaObj && info.metaObj.accountStatus === 'active', info.metaObj);
+            return { ok: true, user: user, message: tr('upgrade_success') };
           });
-        }
-        return finalize({ accountStatus: 'empty', expiresAtMs: null, ttlDays: 30 });
+      })
+      .catch(function (err) {
+        return { ok: false, reason: 'firebase-error', message: (err && err.message) || tr('cloud_login_err') };
+      });
+  }
+
+  function upgradeLocalWithGoogle(profileSnapshot, smartCoachData) {
+    if (!ensureFirebaseApp()) {
+      return Promise.resolve({ ok: false, reason: 'not-configured', message: tr('upgrade_not_ready') });
+    }
+    const provider = new global.firebase.auth.GoogleAuthProvider();
+    return global.firebase.auth().signInWithPopup(provider)
+      .then(function (cred) {
+        const user = cred.user;
+        const uid = user ? user.uid : null;
+        return migrateLocalToRemoteDoc(user, profileSnapshot, smartCoachData, (profileSnapshot && profileSnapshot.role) || 'student')
+          .then(function (info) {
+            saveSession({
+              mode: 'solo-cloud',
+              role: info.role,
+              profileId: info.profileId,
+              displayName: info.name,
+              email: user ? user.email : null,
+              uid: uid
+            });
+            if (uid) markCloudProfileLoaded(uid, info.metaObj && info.metaObj.accountStatus === 'active', info.metaObj);
+            return { ok: true, user: user, message: tr('upgrade_success') };
+          });
       })
       .catch(function (err) {
         return { ok: false, reason: 'firebase-error', message: (err && err.message) || tr('cloud_login_err') };
@@ -1092,9 +1219,12 @@
     logoutToEntry: logoutToEntry,
     cloudGoogleSignIn: cloudGoogleSignIn,
     cloudEmailAuth: cloudEmailAuth,
+    findAutoUpgradeLocalStudent: findAutoUpgradeLocalStudent,
+    markLocalProfileAsCloud: markLocalProfileAsCloud,
     loadCloudProfile: loadCloudProfile,
     syncCloudProfile: syncCloudProfile,
     upgradeLocalToCloud: upgradeLocalToCloud,
+    upgradeLocalWithGoogle: upgradeLocalWithGoogle,
     updateDisplayName: updateDisplayName,
     deleteAccountData: deleteAccountData
   };

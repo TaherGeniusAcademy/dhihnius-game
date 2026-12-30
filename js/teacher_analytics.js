@@ -136,6 +136,7 @@
       isInactive7d: isInactive7d,
       growthDelta: growthDelta,
       teacherNote: s.teacherNote || '',
+      remedialFocus: s.remedialFocus || '',
       personalMission: s.personalMission || null
     };
   }

@@ -32,8 +32,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="style.css?v=20261230u" />
-  <link rel="stylesheet" href="css/unified_header.css?v=20261230u" />
+  <link rel="stylesheet" href="style.css?v=20261230v" />
+  <link rel="stylesheet" href="css/unified_header.css?v=20261230v" />
 </head>
 <body data-page-title-key="doc_title_game">
   <!-- Decorative subtle background blobs -->
@@ -273,15 +273,18 @@
           <div id="cls-linked-roster-summary" class="cls-linked-roster hidden"></div>
           <h3 data-i18n="cls_settings_title">⚙️ إعدادات المسابقة</h3>
 
-          <!-- Operation Selector -->
+          <!-- Operation Selector (Multi-Select!) -->
           <div class="setting-group">
-            <label data-i18n="lbl_operation">العملية الحسابية</label>
-            <div class="op-selector-row" id="cls-op-row">
-              <button type="button" class="seg-btn active" data-cls-op="mul" data-i18n="op_mul">✖️ الضرب</button>
-              <button type="button" class="seg-btn" data-cls-op="add" data-i18n="op_add">➕ الجمع</button>
-              <button type="button" class="seg-btn" data-cls-op="div" data-i18n="op_div">➗ القسمة</button>
-              <button type="button" class="seg-btn" data-cls-op="sub" data-i18n="op_sub">➖ الطرح</button>
-              <button type="button" class="seg-btn" data-cls-op="mixed" data-i18n="op_mixed">🎲 شامل</button>
+            <div class="setting-label-row">
+              <label data-i18n="lbl_operation">العملية الحسابية</label>
+              <small class="muted-note" data-i18n="multi_op_hint">يمكنك اختيار أكثر من عملية معاً!</small>
+            </div>
+            <div class="op-selector-row multi-op-row" id="cls-op-row">
+              <button type="button" class="seg-btn active" data-cls-op="mul" aria-pressed="true" data-i18n="op_mul">✖️ الضرب</button>
+              <button type="button" class="seg-btn" data-cls-op="add" aria-pressed="false" data-i18n="op_add">➕ الجمع</button>
+              <button type="button" class="seg-btn" data-cls-op="div" aria-pressed="false" data-i18n="op_div">➗ القسمة</button>
+              <button type="button" class="seg-btn" data-cls-op="sub" aria-pressed="false" data-i18n="op_sub">➖ الطرح</button>
+              <button type="button" class="seg-btn" data-cls-op="mixed" aria-pressed="false" data-i18n="op_mixed">🎲 شامل</button>
             </div>
           </div>
 
@@ -806,7 +809,10 @@
     <!-- ==================== 6. MEGA REWARDS SHOP (SOLO ONLY) ==================== -->
     <section id="screen-shop" class="screen" aria-label="Rewards Shop">
       <div class="screen-header-bar">
-        <button type="button" class="back-btn" id="btn-shop-back" data-i18n="nav_back_solo">→ التدريب الفردي</button>
+        <button type="button" class="back-btn shop-back-btn" id="btn-shop-back">
+          <span class="back-arrow-dir" aria-hidden="true"></span>
+          <span data-i18n="shop_back_btn">العودة إلى التدرّب</span>
+        </button>
         <h2 data-i18n="shop_title">🛍️ متجر المكافآت (80 عنصر)</h2>
         <div class="wallet-badge big">🪙 <strong id="shop-coins">0</strong></div>
       </div>
@@ -1252,6 +1258,11 @@
           <input type="password" id="ps-upgrade-pass" class="styled-input-ps" dir="ltr" required minlength="6" data-i18n-placeholder="ps_upgrade_pass_ph" placeholder="كلمة المرور (6 أحرف+)" />
           <button type="submit" id="btn-ps-upgrade-cloud" class="btn btn-cta btn-block" data-i18n="upgrade_to_cloud">☁️ تحويل الحساب المحلي إلى سحابي</button>
         </form>
+        <div class="ps-or-divider"><span data-i18n="ps_or_divider">أو</span></div>
+        <button type="button" id="btn-ps-upgrade-google" class="btn btn-google-upgrade btn-block">
+          <span aria-hidden="true">G</span>
+          <span data-i18n="upgrade_google_btn">الترقية باستخدام Google</span>
+        </button>
       </div>
 
       <!-- Session & Danger Zone -->
@@ -1268,6 +1279,20 @@
             <button type="button" id="btn-ps-cancel-delete" class="btn btn-ghost" data-i18n="modal_cancel">إلغاء</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reusable Custom Confirm Delete Modal (Zero browser confirm()!) -->
+  <div id="modal-confirm-delete" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cfm-del-title">
+    <div class="modal-card confirm-delete-card">
+      <div class="modal-icon" id="cfm-del-icon" aria-hidden="true">⚠️</div>
+      <h3 id="cfm-del-title" data-i18n="cfm_del_title">تأكيد الحذف</h3>
+      <p class="modal-desc" id="cfm-del-message"></p>
+      <div class="cfm-item-chip hidden" id="cfm-del-item"></div>
+      <div class="modal-actions">
+        <button type="button" id="btn-cfm-del-cancel" class="btn btn-ghost" data-i18n="modal_cancel">إلغاء</button>
+        <button type="button" id="btn-cfm-del-ok" class="btn btn-danger" data-i18n="cfm_del_confirm">تأكيد الحذف</button>
       </div>
     </div>
   </div>
@@ -1381,24 +1406,24 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" defer></script>
 
   <!-- Shared i18n, Teacher i18n, Vault, TTL Guard, Catalog Translations & Session Auth -->
-  <script src="js/i18n.js?v=20261230t" defer></script>
-  <script src="js/teacher_i18n.js?v=20261230t" defer></script>
-  <script src="js/dns_vault.js?v=20261230t" defer></script>
-  <script src="js/cloud_ttl_guard.js?v=20261230t" defer></script>
-  <script src="js/i18n_catalog.js?v=20261230t" defer></script>
-  <script src="js/auth.js?v=20261230t" defer></script>
+  <script src="js/i18n.js?v=20261230v" defer></script>
+  <script src="js/teacher_i18n.js?v=20261230v" defer></script>
+  <script src="js/dns_vault.js?v=20261230v" defer></script>
+  <script src="js/cloud_ttl_guard.js?v=20261230v" defer></script>
+  <script src="js/i18n_catalog.js?v=20261230v" defer></script>
+  <script src="js/auth.js?v=20261230v" defer></script>
 
   <!-- Modular App Scripts (classic scripts so file:// works without a server!) -->
-  <script src="js/audio.js?v=20261230t" defer></script>
-  <script src="js/avatarBuilder.js?v=20261230t" defer></script>
-  <script src="js/shop.js?v=20261230t" defer></script>
-  <script src="js/coach.js?v=20261230t" defer></script>
-  <script src="js/smart_coach.js?v=20261230t" defer></script>
-  <script src="js/renderer2d.js?v=20261230t" defer></script>
-  <script src="js/renderer3d.js?v=20261230t" defer></script>
-  <script src="js/pose.js?v=20261230t" defer></script>
-  <script src="js/game.js?v=20261230t" defer></script>
-  <script src="js/classroom.js?v=20261230t" defer></script>
-  <script src="js/main.js?v=20261230t" defer></script>
+  <script src="js/audio.js?v=20261230v" defer></script>
+  <script src="js/avatarBuilder.js?v=20261230v" defer></script>
+  <script src="js/shop.js?v=20261230v" defer></script>
+  <script src="js/coach.js?v=20261230v" defer></script>
+  <script src="js/smart_coach.js?v=20261230v" defer></script>
+  <script src="js/renderer2d.js?v=20261230v" defer></script>
+  <script src="js/renderer3d.js?v=20261230v" defer></script>
+  <script src="js/pose.js?v=20261230v" defer></script>
+  <script src="js/game.js?v=20261230v" defer></script>
+  <script src="js/classroom.js?v=20261230v" defer></script>
+  <script src="js/main.js?v=20261230v" defer></script>
 </body>
 </html>

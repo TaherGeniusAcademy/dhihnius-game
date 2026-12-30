@@ -364,9 +364,12 @@
     $('tab-cloud').addEventListener('click', function () { switchAuthMode('cloud'); });
     $('tab-local').addEventListener('click', function () { switchAuthMode('local'); });
 
-    // Cloud Google Sign-In
+    // Cloud Google Sign-In (auto-upgrades existing local student profile!)
     $('btn-cloud-google').addEventListener('click', function () {
-      Auth.cloudGoogleSignIn(selectedRole).then(function (res) {
+      const localStu = selectedRole === 'student' && Auth.findAutoUpgradeLocalStudent
+        ? Auth.findAutoUpgradeLocalStudent(selectedProfileId)
+        : null;
+      Auth.cloudGoogleSignIn(selectedRole, localStu).then(function (res) {
         if (res.ok) {
           setStatusBanner(res.message, '');
           showToast(res.message, 'success');
@@ -378,10 +381,13 @@
       });
     });
 
-    // Cloud Email Login
+    // Cloud Email Login (auto-upgrades existing local student profile!)
     $('cloud-auth-form').addEventListener('submit', function (e) {
       e.preventDefault();
-      Auth.cloudEmailAuth('login', $('cloud-email').value, $('cloud-password').value, selectedRole).then(function (res) {
+      const localStu = selectedRole === 'student' && Auth.findAutoUpgradeLocalStudent
+        ? Auth.findAutoUpgradeLocalStudent(selectedProfileId)
+        : null;
+      Auth.cloudEmailAuth('login', $('cloud-email').value, $('cloud-password').value, selectedRole, localStu).then(function (res) {
         if (res.ok) {
           setStatusBanner(res.message, '');
           showToast(res.message, 'success');
@@ -393,9 +399,12 @@
       });
     });
 
-    // Cloud Email Sign Up
+    // Cloud Email Sign Up (auto-upgrades existing local student profile!)
     $('btn-cloud-signup').addEventListener('click', function () {
-      Auth.cloudEmailAuth('register', $('cloud-email').value, $('cloud-password').value, selectedRole).then(function (res) {
+      const localStu = selectedRole === 'student' && Auth.findAutoUpgradeLocalStudent
+        ? Auth.findAutoUpgradeLocalStudent(selectedProfileId)
+        : null;
+      Auth.cloudEmailAuth('register', $('cloud-email').value, $('cloud-password').value, selectedRole, localStu).then(function (res) {
         if (res.ok) {
           setStatusBanner(res.message, '');
           showToast(res.message, 'success');

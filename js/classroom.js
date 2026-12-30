@@ -36,6 +36,7 @@
       rounds: 3,
       duration: 30,
       operation: 'mul',
+      operations: ['mul'],
       subOption: 'all',
       control: 'mouse',
       render: '3d'
@@ -121,9 +122,21 @@
         this.config.rounds = Math.max(1, Math.min(20, Math.round(Number(value) || 1)));
       } else if (key === 'duration') {
         this.config.duration = Math.max(10, Math.min(300, Math.round(Number(value) || 30)));
+      } else if (key === 'operations') {
+        const arr = Array.isArray(value) ? value.filter(function (x) { return ['mul', 'add', 'sub', 'div'].indexOf(x) !== -1; }) : [];
+        this.config.operations = arr.length ? arr : ['mul'];
+        this.config.operation = this.config.operations.length === 4 ? 'mixed' : (this.config.operations.length === 1 ? this.config.operations[0] : 'multi');
       } else {
         this.config[key] = value;
       }
+    },
+
+    getOperationsList: function () {
+      if (this.config.operation === 'mixed') return ['mul', 'add', 'sub', 'div'];
+      if (Array.isArray(this.config.operations) && this.config.operations.length > 0) {
+        return this.config.operations.slice();
+      }
+      return [this.config.operation || 'mul'];
     },
 
     startCompetition: function () {
@@ -232,15 +245,22 @@
       });
     },
 
-    getOperationLabel: function (op, subOption) {
+    getOperationLabel: function (op, subOption, opsArray) {
       const tr = function (k, v) {
         return (global.DhihniusI18n && global.DhihniusI18n.t) ? global.DhihniusI18n.t(k, v) : k;
       };
-      if (op === 'mixed') return tr('op_label_mixed');
+      const list = Array.isArray(opsArray) && opsArray.length ? opsArray : null;
+      if (op === 'mixed' || (list && list.length === 4)) return tr('op_label_mixed');
+      if (list && list.length > 1) {
+        const names = list.map(function (o) { return tr('op_' + o); }).join(' + ');
+        const isAll = !subOption || subOption === 'all';
+        return names + (isAll ? '' : ' (' + subOption + ')');
+      }
+      const single = (list && list[0]) || op;
       const isAll = !subOption || subOption === 'all';
-      if (op === 'add') return tr('op_label_add', { sub: isAll ? tr('tbl_all') : tr('tbl_add_prefix') + subOption });
-      if (op === 'sub') return tr('op_label_sub', { sub: isAll ? tr('tbl_all') : tr('tbl_sub_prefix') + subOption });
-      if (op === 'div') return tr('op_label_div', { sub: isAll ? tr('tbl_all') : tr('tbl_div_prefix') + subOption });
+      if (single === 'add') return tr('op_label_add', { sub: isAll ? tr('tbl_all') : tr('tbl_add_prefix') + subOption });
+      if (single === 'sub') return tr('op_label_sub', { sub: isAll ? tr('tbl_all') : tr('tbl_sub_prefix') + subOption });
+      if (single === 'div') return tr('op_label_div', { sub: isAll ? tr('tbl_all') : tr('tbl_div_prefix') + subOption });
       return tr('op_label_mul', { sub: isAll ? tr('tbl_all') : tr('tbl_mul_prefix') + subOption });
     },
 

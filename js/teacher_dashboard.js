@@ -84,7 +84,112 @@
   var rosterSort = 'name';
   var rosterSearch = '';
   var drawerStudentUid = null;
+  var editingClassId = null;
+  var pendingTConfirmCb = null;
+  var sbSelectedOps = ['mul'];
+  var sbIsMixed = false;
   var pickedSet = {};
+
+  function openTConfirm(opts) {
+    var modal = $('t-modal-confirm-delete');
+    if (!modal) return;
+    if ($('t-cfm-icon')) $('t-cfm-icon').textContent = (opts && opts.icon) || '⚠️';
+    if ($('t-cfm-title')) $('t-cfm-title').textContent = (opts && opts.title) || tr('cfm_del_title');
+    if ($('t-cfm-message')) $('t-cfm-message').textContent = (opts && opts.message) || '';
+    var itemEl = $('t-cfm-item');
+    if (itemEl) {
+      if (opts && opts.itemName) {
+        itemEl.textContent = String(opts.itemName);
+        itemEl.classList.remove('hidden');
+      } else {
+        itemEl.classList.add('hidden');
+      }
+    }
+    if ($('btn-t-cfm-ok')) $('btn-t-cfm-ok').textContent = (opts && opts.confirmLabel) || tr('cfm_del_confirm');
+    pendingTConfirmCb = (opts && typeof opts.onConfirm === 'function') ? opts.onConfirm : null;
+    modal.classList.remove('hidden');
+  }
+
+  function closeTConfirm() {
+    pendingTConfirmCb = null;
+    if ($('t-modal-confirm-delete')) $('t-modal-confirm-delete').classList.add('hidden');
+  }
+
+  function openEditClassModal(classId) {
+    var cls = classes.find(function (c) { return c.id === classId; }) || getActiveClass();
+    if (!cls) return;
+    editingClassId = cls.id;
+    if ($('t-edit-class-name')) $('t-edit-class-name').value = cls.name || '';
+    if ($('t-edit-class-grade')) $('t-edit-class-grade').value = cls.gradeLevel || '';
+    if ($('t-edit-class-desc')) $('t-edit-class-desc').value = cls.description || '';
+    if ($('t-edit-class-code')) $('t-edit-class-code').textContent = cls.joinCode || '—';
+    if ($('t-modal-edit-class')) $('t-modal-edit-class').classList.remove('hidden');
+  }
+
+  function deleteClassById(classId) {
+    if (classes.length <= 1) {
+      toast(tr('t_cls_last_warn'), 'error');
+      return;
+    }
+    var target = classes.find(function (c) { return c.id === classId; });
+    if (!target) return;
+    openTConfirm({
+      icon: '🏫',
+      title: tr('t_cfm_del_class_title'),
+      message: tr('t_cfm_del_class_msg'),
+      itemName: target.name,
+      confirmLabel: tr('cfm_del_confirm'),
+      onConfirm: function () {
+        var db = getDb();
+        if (db && session && session.mode === 'solo-cloud') {
+          if (target.joinCode) db.collection('classCodes').doc(target.joinCode).delete().catch(function () {});
+          db.collection('classes').doc(target.id).delete().catch(function () {});
+        }
+        classes = classes.filter(function (c) { return c.id !== classId; });
+        if (activeClassId === classId) activeClassId = classes[0].id;
+        saveLocalClasses();
+        renderAll();
+        toast(tr('t_cls_deleted_ok'), 'success');
+      }
+    });
+  }
+
+  function removeStudentByUid(uid) {
+    var cls = getActiveClass();
+    if (!cls || demoMode) {
+      toast(tr('t_demo_readonly_warn'), 'error');
+      return;
+    }
+    var st = (cls.students || []).find(function (s) { return s.uid === uid; });
+    if (!st) return;
+    openTConfirm({
+      icon: '🧑‍🎓',
+      title: tr('cfm_del_student_title'),
+      message: tr('cfm_del_student_msg'),
+      itemName: st.name,
+      confirmLabel: tr('cfm_del_confirm'),
+      onConfirm: function () {
+        cls.students = (cls.students || []).filter(function (s) { return s.uid !== uid; });
+        saveLocalClasses();
+        var db = getDb();
+        if (db && session && session.mode === 'solo-cloud') {
+          db.collection('classes').doc(cls.id).collection('roster').doc(uid).delete().catch(function () {});
+        }
+        if (drawerStudentUid === uid) closeStudentDrawer();
+        renderAll();
+        toast(tr('t_stu_removed_ok'), 'success');
+      }
+    });
+  }
+
+  function syncSbOpPills() {
+    document.querySelectorAll('#t-sb-ops .t-flt-btn').forEach(function (b) {
+      var op = b.getAttribute('data-sbop');
+      var active = op === 'mixed' ? sbIsMixed : (!sbIsMixed && sbSelectedOps.indexOf(op) !== -1);
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
   var cachedAnalytics = null;
   var charts = { quad: null, ops: null, growth: null, drwRadar: null, drwTrend: null };
 
@@ -179,6 +284,7 @@
       teacherName: session.displayName || 'Teacher',
       name: cls.name,
       gradeLevel: cls.gradeLevel || '',
+      description: cls.description || '',
       joinCode: cls.joinCode,
       activeMission: (cls.missions && cls.missions[0]) || null,
       updatedAt: Date.now()
@@ -546,13 +652,17 @@
     }).join('');
   }
 
-  function launchCompetitionWithPayload(studentsList, suggestedOp, suggestedTable) {
+  function launchCompetitionWithPayload(studentsList, suggestedOpOrOps, suggestedTable) {
     var cls = getActiveClass();
+    var opsArr = Array.isArray(suggestedOpOrOps)
+      ? suggestedOpOrOps.slice()
+      : (suggestedOpOrOps === 'mixed' ? ['mul', 'add', 'sub', 'div'] : [suggestedOpOrOps || 'mul']);
     var payload = {
       classId: cls ? cls.id : 'local',
       className: cls ? cls.name : 'Class',
       students: (studentsList || []).slice(0, 30).map(function (s) { return { id: s.uid || s.id || ('stu_' + Math.random().toString(36).slice(2, 7)), name: s.name }; }),
-      suggestedOp: suggestedOp || 'mul',
+      suggestedOp: opsArr.length === 4 ? 'mixed' : opsArr[0],
+      suggestedOps: opsArr,
       suggestedTables: suggestedTable || 'all',
       launchedFromTeacher: true,
       ts: Date.now()
@@ -594,7 +704,7 @@
         '<td>' + esc(c.operation || 'mul') + (c.tables && c.tables !== 'all' ? (' ×' + esc(c.tables)) : '') + '</td>' +
         '<td><strong>🥇 ' + esc(champ) + '</strong></td>' +
         '<td>' + count + '</td>' +
-        '<td><button type="button" class="t-btn sm primary" data-view-comp="' + idx + '">' + esc(tr('t_comp_col_view')) + '</button></td>' +
+        '<td><button type="button" class="t-btn sm primary" data-view-comp="' + idx + '">' + esc(tr('t_comp_col_view')) + '</button> <button type="button" class="t-btn sm danger" data-del-comp="' + esc(c.id || String(idx)) + '" aria-label="Delete">🗑️</button></td>' +
       '</tr>';
     }).join('');
     tbody.querySelectorAll('[data-view-comp]').forEach(function (btn) {
@@ -608,6 +718,24 @@
         $('t-modal-comp-detail').classList.remove('hidden');
       });
     });
+    tbody.querySelectorAll('[data-del-comp]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var cid = btn.getAttribute('data-del-comp');
+        var rec = list.find(function (x, i) { return String(x.id || i) === cid; });
+        openTConfirm({
+          icon: '🏆',
+          title: tr('t_cfm_del_comp_title'),
+          message: tr('t_cfm_del_comp_msg'),
+          itemName: rec ? (rec.date + ' — ' + (rec.className || '')) : '',
+          confirmLabel: tr('cfm_del_confirm'),
+          onConfirm: function () {
+            var next = all.filter(function (x, i) { return String(x.id || i) !== cid; });
+            try { localStorage.setItem('dhihnius_class_competitions', JSON.stringify(next)); } catch (e) {}
+            renderPastCompetitions();
+          }
+        });
+      });
+    });
   }
 
   function renderMissionsAndClasses() {
@@ -617,14 +745,22 @@
       var ms = cls.missions || [];
       mList.innerHTML = ms.length
         ? ms.map(function (m) {
-            return '<div class="t-mission-item"><div><strong>' + esc(m.title) + '</strong><br /><small style="color:var(--t-muted);">' + esc(m.target) + ' • ' + (m.ops || []).join(',') + (m.due ? (' • ' + m.due) : '') + '</small></div><span class="t-badge blue">' + (m.duration || 60) + 's</span></div>';
+            return '<div class="t-mission-item"><div><strong>' + esc(m.title) + '</strong><br /><small style="color:var(--t-muted);">' + esc(m.target) + ' • ' + (m.ops || []).join(',') + (m.due ? (' • ' + m.due) : '') + '</small></div><div class="t-class-item-actions"><span class="t-badge blue">' + (m.duration || 60) + 's</span><button type="button" class="t-btn sm danger" data-del-mission="' + esc(m.id || '') + '" aria-label="Delete">🗑️</button></div></div>';
           }).join('')
         : '<small style="color:var(--t-muted);">' + esc(tr('t_mc_empty')) + '</small>';
     }
     var cList = $('t-classes-list');
     if (cList) {
       cList.innerHTML = classes.map(function (c) {
-        return '<div class="t-mission-item"><div><strong>' + esc(c.name) + '</strong> <small>(' + esc(c.joinCode) + ')</small></div><span class="t-badge">' + ((c.students || []).length) + '</span></div>';
+        var meta = (c.gradeLevel ? (esc(c.gradeLevel) + ' • ') : '') + esc(c.joinCode) + (c.description ? (' • ' + esc(c.description)) : '');
+        return '<div class="t-mission-item">' +
+          '<div><strong>' + esc(c.name) + '</strong> <span class="t-badge">' + ((c.students || []).length) + '</span><br /><small style="color:var(--t-muted);">' + meta + '</small></div>' +
+          '<div class="t-class-item-actions">' +
+            '<button type="button" class="t-btn sm" data-edit-cls="' + esc(c.id) + '" aria-label="Edit">✏️</button>' +
+            '<button type="button" class="t-btn sm" data-copy-cls="' + esc(c.joinCode) + '" aria-label="Copy code">📋</button>' +
+            '<button type="button" class="t-btn sm danger" data-del-cls="' + esc(c.id) + '"' + (classes.length <= 1 ? ' disabled' : '') + ' aria-label="Delete">🗑️</button>' +
+          '</div>' +
+        '</div>';
       }).join('');
     }
     renderPastCompetitions();
@@ -643,6 +779,15 @@
     var weakLabel = st.weakestTable ? ('×' + st.weakestTable.table) : tr('op_name_mul');
     $('drw-diagnosis').textContent = tr('t_diag_' + st.quadrant, { weak: weakLabel });
     $('drw-note-input').value = st.teacherNote || '';
+    if ($('drw-remedial-focus')) $('drw-remedial-focus').value = st.remedialFocus || '';
+    if ($('drw-edit-name')) $('drw-edit-name').value = st.name || '';
+    if ($('drw-move-class')) {
+      $('drw-move-class').innerHTML = classes.map(function (c) {
+        return '<option value="' + esc(c.id) + '"' + (c.id === activeClassId ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+      }).join('');
+    }
+    if ($('btn-drw-delete-stu')) $('btn-drw-delete-stu').disabled = demoMode;
+    if ($('btn-drw-move-stu')) $('btn-drw-move-stu').disabled = demoMode || classes.length <= 1;
 
     $('drw-tables-grid').innerHTML = [1,2,3,4,5,6,7,8,9,10].map(function (n) {
       var d = st.tablesStats[String(n)];
@@ -738,10 +883,34 @@
       if (cls) copyText(cls.joinCode, tr('t_code_copied', { code: cls.joinCode }));
     });
     $('btn-t-demo').addEventListener('click', function () {
-      demoMode = !demoMode;
-      try { localStorage.setItem(DEMO_KEY, demoMode ? '1' : '0'); } catch (e) {}
-      renderAll();
+      if (demoMode) {
+        openTConfirm({
+          icon: '🧪',
+          title: tr('t_cfm_clear_demo_title'),
+          message: tr('t_cfm_clear_demo_msg'),
+          itemName: tr('t_demo_btn'),
+          confirmLabel: tr('cfm_del_confirm'),
+          onConfirm: function () {
+            demoMode = false;
+            try { localStorage.setItem(DEMO_KEY, '0'); } catch (e) {}
+            renderAll();
+          }
+        });
+      } else {
+        demoMode = true;
+        try { localStorage.setItem(DEMO_KEY, '1'); } catch (e) {}
+        renderAll();
+      }
     });
+    if ($('btn-t-cfm-cancel')) $('btn-t-cfm-cancel').addEventListener('click', closeTConfirm);
+    if ($('t-modal-confirm-delete')) $('t-modal-confirm-delete').addEventListener('click', function (e) { if (e.target === $('t-modal-confirm-delete')) closeTConfirm(); });
+    if ($('btn-t-cfm-ok')) {
+      $('btn-t-cfm-ok').addEventListener('click', function () {
+        var cb = pendingTConfirmCb;
+        closeTConfirm();
+        if (typeof cb === 'function') cb();
+      });
+    }
     $('btn-t-refresh').addEventListener('click', refreshFromCloud);
     // Unified Header Controls (Menu Drawer, Language, Theme Popover, Fullscreen, Sound, 2D/3D)
     function toggleTDrawer(open) {
@@ -836,8 +1005,39 @@
       });
     });
 
-    // Delegated clicks for student drawer, certs, heatmap weak columns & tiers
+    // Delegated clicks for student drawer, certs, heatmap weak columns, tiers, class & mission CRUD
     document.addEventListener('click', function (e) {
+      var editCls = e.target.closest('[data-edit-cls]');
+      if (editCls) { openEditClassModal(editCls.getAttribute('data-edit-cls')); return; }
+      var copyCls = e.target.closest('[data-copy-cls]');
+      if (copyCls) {
+        var cd = copyCls.getAttribute('data-copy-cls');
+        copyText(cd, tr('t_code_copied', { code: cd }));
+        return;
+      }
+      var delCls = e.target.closest('[data-del-cls]');
+      if (delCls) { deleteClassById(delCls.getAttribute('data-del-cls')); return; }
+      var delMis = e.target.closest('[data-del-mission]');
+      if (delMis) {
+        var mid = delMis.getAttribute('data-del-mission');
+        var clsM = getActiveClass();
+        var mObj = clsM && (clsM.missions || []).find(function (m) { return String(m.id || '') === mid; });
+        openTConfirm({
+          icon: '🎯',
+          title: tr('t_cfm_del_mission_title'),
+          message: tr('t_cfm_del_mission_msg'),
+          itemName: mObj ? mObj.title : '',
+          confirmLabel: tr('cfm_del_confirm'),
+          onConfirm: function () {
+            if (!clsM) return;
+            clsM.missions = (clsM.missions || []).filter(function (m) { return String(m.id || '') !== mid; });
+            saveLocalClasses();
+            syncClassToCloud(clsM);
+            renderMissionsAndClasses();
+          }
+        });
+        return;
+      }
       var openEl = e.target.closest('[data-open-stu]');
       if (openEl) { openStudentDrawer(openEl.getAttribute('data-open-stu')); return; }
       var certEl = e.target.closest('[data-cert-stu]');
@@ -919,17 +1119,77 @@
     $('btn-drw-save-note').addEventListener('click', function () {
       var cls = getActiveClass();
       var note = $('drw-note-input').value.trim();
+      var focus = $('drw-remedial-focus') ? $('drw-remedial-focus').value : '';
       if (cachedAnalytics) {
         var st = cachedAnalytics.students.find(function (s) { return s.uid === drawerStudentUid; });
-        if (st) st.teacherNote = note;
+        if (st) { st.teacherNote = note; st.remedialFocus = focus; }
       }
       if (cls && !demoMode) {
         var target = (cls.students || []).find(function (s) { return s.uid === drawerStudentUid; });
-        if (target) target.teacherNote = note;
+        if (target) {
+          target.teacherNote = note;
+          target.remedialFocus = focus;
+          var db = getDb();
+          if (db && session && session.mode === 'solo-cloud') {
+            db.collection('classes').doc(cls.id).collection('roster').doc(drawerStudentUid).set({ teacherNote: note, remedialFocus: focus, updatedAt: Date.now() }, { merge: true }).catch(function () {});
+          }
+        }
         saveLocalClasses();
       }
       toast(tr('t_drw_note_saved'), 'success');
     });
+    if ($('btn-drw-save-name')) {
+      $('btn-drw-save-name').addEventListener('click', function () {
+        var newName = ($('drw-edit-name') ? $('drw-edit-name').value : '').trim();
+        if (!newName) return;
+        var cls = getActiveClass();
+        if (demoMode) { toast(tr('t_demo_readonly_warn'), 'error'); return; }
+        if (cls) {
+          var target = (cls.students || []).find(function (s) { return s.uid === drawerStudentUid; });
+          if (target) {
+            target.name = newName;
+            target.displayName = newName;
+            saveLocalClasses();
+            var db = getDb();
+            if (db && session && session.mode === 'solo-cloud') {
+              db.collection('classes').doc(cls.id).collection('roster').doc(drawerStudentUid).set({ name: newName, displayName: newName, updatedAt: Date.now() }, { merge: true }).catch(function () {});
+            }
+          }
+        }
+        renderAll();
+        if ($('drw-name')) $('drw-name').textContent = newName;
+        toast(tr('t_stu_updated_ok'), 'success');
+      });
+    }
+    if ($('btn-drw-move-stu')) {
+      $('btn-drw-move-stu').addEventListener('click', function () {
+        if (demoMode) { toast(tr('t_demo_readonly_warn'), 'error'); return; }
+        var targetClassId = $('drw-move-class') ? $('drw-move-class').value : '';
+        if (!targetClassId || targetClassId === activeClassId) return;
+        var srcCls = getActiveClass();
+        var dstCls = classes.find(function (c) { return c.id === targetClassId; });
+        if (!srcCls || !dstCls) return;
+        var stuObj = (srcCls.students || []).find(function (s) { return s.uid === drawerStudentUid; });
+        if (!stuObj) return;
+        srcCls.students = (srcCls.students || []).filter(function (s) { return s.uid !== drawerStudentUid; });
+        dstCls.students = dstCls.students || [];
+        dstCls.students.push(stuObj);
+        saveLocalClasses();
+        var db = getDb();
+        if (db && session && session.mode === 'solo-cloud') {
+          db.collection('classes').doc(dstCls.id).collection('roster').doc(drawerStudentUid).set(stuObj, { merge: true }).catch(function () {});
+          db.collection('classes').doc(srcCls.id).collection('roster').doc(drawerStudentUid).delete().catch(function () {});
+        }
+        closeStudentDrawer();
+        renderAll();
+        toast(tr('t_stu_moved_ok', { name: dstCls.name }), 'success');
+      });
+    }
+    if ($('btn-drw-delete-stu')) {
+      $('btn-drw-delete-stu').addEventListener('click', function () {
+        if (drawerStudentUid) removeStudentByUid(drawerStudentUid);
+      });
+    }
     $('btn-drw-mission').addEventListener('click', function () {
       var st = cachedAnalytics.students.find(function (s) { return s.uid === drawerStudentUid; });
       if (!st) return;
@@ -1000,12 +1260,36 @@
     }
     if ($('btn-t-close-comp-modal')) $('btn-t-close-comp-modal').addEventListener('click', function () { $('t-modal-comp-detail').classList.add('hidden'); });
 
-    // Smartboard Classroom Competition Launcher
+    // Smartboard Classroom Competition Launcher (Multi-Select Ops!)
+    document.querySelectorAll('#t-sb-ops .t-flt-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var op = b.getAttribute('data-sbop');
+        if (op === 'mixed') {
+          sbIsMixed = true;
+          sbSelectedOps = ['mul', 'add', 'sub', 'div'];
+        } else {
+          if (sbIsMixed) {
+            sbIsMixed = false;
+            sbSelectedOps = [op];
+          } else {
+            var idx = sbSelectedOps.indexOf(op);
+            if (idx !== -1) {
+              if (sbSelectedOps.length > 1) sbSelectedOps.splice(idx, 1);
+            } else {
+              sbSelectedOps.push(op);
+            }
+          }
+        }
+        syncSbOpPills();
+      });
+    });
+    syncSbOpPills();
     $('btn-t-launch-sb').addEventListener('click', function () {
       var src = $('t-sb-source').value;
-      var op = $('t-sb-op').value;
+      var tbl = $('t-sb-table') ? $('t-sb-table').value : 'all';
       var pool = src === 'all' ? cachedAnalytics.students : (cachedAnalytics.tierGroups[src] || []);
-      launchCompetitionWithPayload(pool, op, 'all');
+      var opsPayload = sbIsMixed ? ['mul', 'add', 'sub', 'div'] : (sbSelectedOps.length ? sbSelectedOps.slice() : ['mul']);
+      launchCompetitionWithPayload(pool, opsPayload, tbl);
     });
 
     // Fair Random Student Picker
@@ -1040,12 +1324,58 @@
     $('btn-t-close-class-modal').addEventListener('click', function () { $('t-modal-class').classList.add('hidden'); });
     $('t-create-class-form').addEventListener('submit', function (e) {
       e.preventDefault();
-      var nc = { id: 'cls_' + Date.now(), name: $('t-new-class-name').value.trim(), gradeLevel: $('t-new-class-grade').value.trim(), joinCode: genCode(), students: [], missions: [], createdAt: Date.now() };
+      var nc = {
+        id: 'cls_' + Date.now(),
+        name: $('t-new-class-name').value.trim(),
+        gradeLevel: $('t-new-class-grade').value.trim(),
+        description: $('t-new-class-desc') ? $('t-new-class-desc').value.trim() : '',
+        joinCode: genCode(),
+        students: [],
+        missions: [],
+        createdAt: Date.now()
+      };
       classes.push(nc); activeClassId = nc.id; demoMode = false;
       saveLocalClasses(); syncClassToCloud(nc);
-      $('t-modal-class').classList.add('hidden'); $('t-new-class-name').value = ''; $('t-new-class-grade').value = '';
+      $('t-modal-class').classList.add('hidden');
+      $('t-new-class-name').value = '';
+      $('t-new-class-grade').value = '';
+      if ($('t-new-class-desc')) $('t-new-class-desc').value = '';
       renderAll();
     });
+
+    // Edit Class Modal handlers
+    if ($('btn-t-edit-class')) $('btn-t-edit-class').addEventListener('click', function () { openEditClassModal(activeClassId); });
+    if ($('btn-t-close-edit-class-modal')) $('btn-t-close-edit-class-modal').addEventListener('click', function () { $('t-modal-edit-class').classList.add('hidden'); editingClassId = null; });
+    if ($('btn-t-modal-regen-code')) {
+      $('btn-t-modal-regen-code').addEventListener('click', function () {
+        var cls = classes.find(function (c) { return c.id === editingClassId; });
+        if (!cls) return;
+        var oldCode = cls.joinCode;
+        cls.joinCode = genCode();
+        if ($('t-edit-class-code')) $('t-edit-class-code').textContent = cls.joinCode;
+        var db = getDb();
+        if (db && session && session.mode === 'solo-cloud' && oldCode) {
+          db.collection('classCodes').doc(oldCode).delete().catch(function () {});
+        }
+        saveLocalClasses(); syncClassToCloud(cls); renderAll();
+        toast(tr('t_code_copied', { code: cls.joinCode }), 'success');
+      });
+    }
+    if ($('t-edit-class-form')) {
+      $('t-edit-class-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var cls = classes.find(function (c) { return c.id === editingClassId; });
+        if (!cls) return;
+        cls.name = $('t-edit-class-name').value.trim() || cls.name;
+        cls.gradeLevel = $('t-edit-class-grade').value.trim();
+        cls.description = $('t-edit-class-desc') ? $('t-edit-class-desc').value.trim() : '';
+        saveLocalClasses(); syncClassToCloud(cls);
+        $('t-modal-edit-class').classList.add('hidden');
+        editingClassId = null;
+        renderAll();
+        toast(tr('t_cls_updated_ok'), 'success');
+      });
+    }
 
     $('btn-t-add-local-stu').addEventListener('click', function () { $('t-modal-add-stu').classList.remove('hidden'); });
     $('btn-t-close-stu-modal').addEventListener('click', function () { $('t-modal-add-stu').classList.add('hidden'); });
@@ -1070,9 +1400,7 @@
       toast(tr('t_code_copied', { code: cls.joinCode }), 'success');
     });
     $('btn-t-del-class').addEventListener('click', function () {
-      if (classes.length <= 1) return;
-      classes = classes.filter(function (c) { return c.id !== activeClassId; });
-      activeClassId = classes[0].id; saveLocalClasses(); renderAll();
+      deleteClassById(activeClassId);
     });
 
     // .dns Vault Import/Export

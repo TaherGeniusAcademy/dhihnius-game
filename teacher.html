@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/teacher.css?v=20261230u" />
-  <link rel="stylesheet" href="css/unified_header.css?v=20261230u" />
+  <link rel="stylesheet" href="css/teacher.css?v=20261230v" />
+  <link rel="stylesheet" href="css/unified_header.css?v=20261230v" />
   <script>
     (function () {
       try {
@@ -328,13 +328,19 @@
                 <option value="tier2" data-i18n="t_tier2_title">🟡 التثبيت والسرعة</option>
                 <option value="tier3" data-i18n="t_tier3_title">🟢 التميّز والتحدي</option>
               </select>
-              <select id="t-sb-op" class="t-select">
-                <option value="mul" data-i18n="op_mul">✖️ الضرب</option>
-                <option value="add" data-i18n="op_add">➕ الجمع</option>
-                <option value="sub" data-i18n="op_sub">➖ الطرح</option>
-                <option value="div" data-i18n="op_div">➗ القسمة</option>
-                <option value="mixed" data-i18n="op_mixed">🎲 شامل</option>
+              <select id="t-sb-table" class="t-select">
+                <option value="all" data-i18n="tbl_all">الكل (1–10)</option>
+                <option value="2">2</option><option value="3">3</option><option value="4">4</option>
+                <option value="5">5</option><option value="6">6</option><option value="7">7</option>
+                <option value="8">8</option><option value="9">9</option><option value="10">10</option>
               </select>
+            </div>
+            <div class="t-pill-group" id="t-sb-ops">
+              <button type="button" class="t-flt-btn active" data-sbop="mul" data-i18n="op_mul">✖️ الضرب</button>
+              <button type="button" class="t-flt-btn" data-sbop="add" data-i18n="op_add">➕ الجمع</button>
+              <button type="button" class="t-flt-btn" data-sbop="sub" data-i18n="op_sub">➖ الطرح</button>
+              <button type="button" class="t-flt-btn" data-sbop="div" data-i18n="op_div">➗ القسمة</button>
+              <button type="button" class="t-flt-btn" data-sbop="mixed" data-i18n="op_mixed">🎲 شامل</button>
             </div>
             <button type="button" id="btn-t-launch-sb" class="t-btn success" data-i18n="t_sb_launch">▶️ فتح المسابقة الصفّية في اللعبة</button>
           </div>
@@ -408,6 +414,7 @@
         <div class="t-card">
           <h3 data-i18n="t_cls_mgmt_title">🏫 إدارة الأقسام</h3>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" id="btn-t-edit-class" class="t-btn sm" data-i18n="t_cls_edit_btn">✏️ تعديل القسم</button>
             <button type="button" id="btn-t-copy-invite" class="t-btn primary sm" data-i18n="t_cls_copy_invite">📋 نسخ رسالة الانضمام</button>
             <button type="button" id="btn-t-regen-code" class="t-btn sm" data-i18n="t_cls_regen_code">🔄 تجديد الرمز</button>
             <button type="button" id="btn-t-del-class" class="t-btn danger sm" data-i18n="t_cls_delete_btn">🗑️ حذف القسم</button>
@@ -471,8 +478,35 @@
       <div id="drw-missed-list" style="display:flex;flex-direction:column;gap:6px;"></div>
     </div>
 
+    <div class="t-crud-box">
+      <h4 style="font-size:0.86rem;" data-i18n="t_stu_manage_title">⚙️ إدارة التلميذ</h4>
+      <div class="t-crud-row">
+        <input type="text" id="drw-edit-name" class="t-input" maxlength="32" data-i18n-placeholder="cls_student_ph" placeholder="اسم التلميذ..." />
+        <button type="button" id="btn-drw-save-name" class="t-btn primary sm" data-i18n="ps_save_name">💾 حفظ</button>
+      </div>
+      <div class="t-crud-row">
+        <select id="drw-move-class" class="t-select" aria-label="Move student to class"></select>
+        <button type="button" id="btn-drw-move-stu" class="t-btn sm" data-i18n="t_stu_move_btn">↗️ نقل للقسم</button>
+      </div>
+      <div style="display:flex;justify-content:flex-end;">
+        <button type="button" id="btn-drw-delete-stu" class="t-btn danger sm" data-i18n="t_stu_remove_btn">🗑️ إزالة التلميذ</button>
+      </div>
+    </div>
+
     <div>
-      <h4 style="font-size:0.86rem;margin-bottom:6px;" data-i18n="t_drw_note">📝 ملاحظة بيداغوجية</h4>
+      <h4 style="font-size:0.86rem;margin-bottom:6px;" data-i18n="t_drw_note">📝 ملاحظة بيداغوجية وهدف علاجي</h4>
+      <select id="drw-remedial-focus" class="t-select" style="margin-bottom:7px;">
+        <option value="" data-i18n="t_focus_none">— لا يوجد هدف علاجي محدد —</option>
+        <option value="mul">✖️ الضرب (عام)</option>
+        <option value="mul:6">✖️ جدول 6</option>
+        <option value="mul:7">✖️ جدول 7</option>
+        <option value="mul:8">✖️ جدول 8</option>
+        <option value="mul:9">✖️ جدول 9</option>
+        <option value="add">➕ الجمع</option>
+        <option value="sub">➖ الطرح</option>
+        <option value="div">➗ القسمة</option>
+        <option value="speed">⚡ السرعة والطلاقة</option>
+      </select>
       <textarea id="drw-note-input" rows="2" class="t-textarea" data-i18n-placeholder="t_drw_note_ph" placeholder="اكتب ملاحظة للتلميذ وللتقرير..."></textarea>
       <button type="button" id="btn-drw-save-note" class="t-btn primary sm" style="margin-top:6px;" data-i18n="t_drw_save_note">حفظ الملاحظة</button>
     </div>
@@ -490,11 +524,46 @@
       <form id="t-create-class-form" style="display:flex;flex-direction:column;gap:10px;">
         <input type="text" id="t-new-class-name" class="t-input" required data-i18n-placeholder="t_cls_name_ph" placeholder="اسم القسم (مثال: الرابع أ)" />
         <input type="text" id="t-new-class-grade" class="t-input" data-i18n-placeholder="t_cls_grade_ph" placeholder="المستوى الدراسي" />
+        <textarea id="t-new-class-desc" rows="2" class="t-textarea" data-i18n-placeholder="t_cls_desc_ph" placeholder="وصف مختصر للقسم أو الفوج (اختياري)"></textarea>
         <div style="display:flex;gap:8px;">
           <button type="submit" class="t-btn primary" style="flex:1;" data-i18n="t_cls_create_btn">إنشاء القسم</button>
           <button type="button" id="btn-t-close-class-modal" class="t-btn" data-i18n="modal_cancel">إلغاء</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Edit Class Modal -->
+  <div id="t-modal-edit-class" class="t-modal-backdrop hidden">
+    <div class="t-modal-card">
+      <h3 data-i18n="t_cls_edit_title">✏️ تعديل بيانات القسم</h3>
+      <form id="t-edit-class-form" style="display:flex;flex-direction:column;gap:10px;">
+        <input type="text" id="t-edit-class-name" class="t-input" required data-i18n-placeholder="t_cls_name_ph" placeholder="اسم القسم" />
+        <input type="text" id="t-edit-class-grade" class="t-input" data-i18n-placeholder="t_cls_grade_ph" placeholder="المستوى الدراسي" />
+        <textarea id="t-edit-class-desc" rows="2" class="t-textarea" data-i18n-placeholder="t_cls_desc_ph" placeholder="وصف مختصر للقسم أو الفوج (اختياري)"></textarea>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:var(--t-surface-soft);border:1px solid var(--t-border);">
+          <strong id="t-edit-class-code" dir="ltr" style="font-family:monospace;">—</strong>
+          <button type="button" id="btn-t-modal-regen-code" class="t-btn sm" data-i18n="t_cls_regen_code">🔄 تجديد الرمز</button>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="submit" class="t-btn primary" style="flex:1;" data-i18n="ps_save_name">💾 حفظ</button>
+          <button type="button" id="btn-t-close-edit-class-modal" class="t-btn" data-i18n="modal_cancel">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Reusable Confirm Delete Modal -->
+  <div id="t-modal-confirm-delete" class="t-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="t-cfm-title">
+    <div class="t-modal-card" style="text-align:center;">
+      <div id="t-cfm-icon" style="font-size:2.2rem;">⚠️</div>
+      <h3 id="t-cfm-title" data-i18n="cfm_del_title">تأكيد الحذف</h3>
+      <p id="t-cfm-message" style="font-size:0.88rem;color:var(--t-muted);font-weight:700;"></p>
+      <div id="t-cfm-item" class="t-cfm-item hidden"></div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" id="btn-t-cfm-cancel" class="t-btn" style="flex:1;" data-i18n="modal_cancel">إلغاء</button>
+        <button type="button" id="btn-t-cfm-ok" class="t-btn danger" style="flex:1;" data-i18n="cfm_del_confirm">تأكيد الحذف</button>
+      </div>
     </div>
   </div>
 
@@ -547,14 +616,14 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" defer></script>
 
   <!-- Shared & Teacher Modules -->
-  <script src="js/i18n.js?v=20261230t" defer></script>
-  <script src="js/teacher_i18n.js?v=20261230t" defer></script>
-  <script src="js/dns_vault.js?v=20261230t" defer></script>
-  <script src="js/cloud_ttl_guard.js?v=20261230t" defer></script>
-  <script src="js/auth.js?v=20261230u" defer></script>
-  <script src="js/audio.js?v=20261230u" defer></script>
-  <script src="js/smart_coach.js?v=20261230u" defer></script>
-  <script src="js/teacher_analytics.js?v=20261230u" defer></script>
-  <script src="js/teacher_dashboard.js?v=20261230u" defer></script>
+  <script src="js/i18n.js?v=20261230v" defer></script>
+  <script src="js/teacher_i18n.js?v=20261230v" defer></script>
+  <script src="js/dns_vault.js?v=20261230v" defer></script>
+  <script src="js/cloud_ttl_guard.js?v=20261230v" defer></script>
+  <script src="js/auth.js?v=20261230v" defer></script>
+  <script src="js/audio.js?v=20261230v" defer></script>
+  <script src="js/smart_coach.js?v=20261230v" defer></script>
+  <script src="js/teacher_analytics.js?v=20261230v" defer></script>
+  <script src="js/teacher_dashboard.js?v=20261230v" defer></script>
 </body>
 </html>
