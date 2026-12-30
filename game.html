@@ -197,21 +197,13 @@
         </div>
 
         <div class="teacher-actions-grid">
-          <a href="teacher.html" id="btn-teacher-open-dashboard" class="teacher-action-card card-dash">
-            <span class="ta-icon" aria-hidden="true">📊</span>
-            <div class="ta-text">
-              <strong data-i18n="t_hub_card_title">لوحة تحكم الأستاذ البيداغوجية</strong>
-              <small data-i18n="t_hub_card_sub">إحصائيات القسم، الخريطة الحرارية، التفويج، المهام، أوراق العمل، والتقارير.</small>
-            </div>
-          </a>
-
-          <button type="button" id="btn-teacher-open-classroom" class="teacher-action-card card-cls">
+          <a href="teacher.html" id="btn-teacher-open-dashboard" class="teacher-action-card card-dash" style="text-decoration:none;">
             <span class="ta-icon" aria-hidden="true">🏫</span>
             <div class="ta-text">
-              <strong data-i18n="teacher_card_cls_title">مسابقة الصف</strong>
-              <small data-i18n="teacher_card_cls_sub">أضف أسماء التلاميذ، قوائم الأقسام، الجولات، لوحة الشرف والشهادة.</small>
+              <strong data-i18n="t_hub_card_title">فضاء الأستاذ</strong>
+              <small data-i18n="t_hub_card_sub">لوحة المتابعة البيداغوجية، الإحصائيات، الخريطة الحرارية، التفويج، أوراق العمل، ومسابقات الصف المترابطة.</small>
             </div>
-          </button>
+          </a>
 
           <button type="button" id="btn-teacher-try-game" class="teacher-action-card card-try">
             <span class="ta-icon" aria-hidden="true">🎮</span>
@@ -235,6 +227,8 @@
         <h2 data-i18n="cls_setup_title">🏫 إعداد مسابقة الصف</h2>
         <div></div>
       </div>
+
+      <div id="cls-linked-banner" class="cls-linked-banner hidden" role="status"></div>
 
       <div class="setup-grid">
         <!-- Students List & Saved Class Rosters Card -->
@@ -1074,7 +1068,10 @@
           <div id="lb-insights-list" class="insights-chips"></div>
         </div>
 
+        <div id="lb-saved-class-badge" class="lb-saved-badge hidden" data-i18n="t_comp_saved_badge">✅ تم حفظ نتائج المسابقة في سجل القسم!</div>
+
         <div class="lb-actions no-print">
+          <button type="button" id="btn-lb-save-class" class="btn btn-cta hidden" data-i18n="t_comp_save_btn">💾 حفظ النتائج في سجل القسم</button>
           <button type="button" id="btn-lb-certificate" class="btn btn-shop-banner" data-i18n="lb_cert_btn">🏅 طباعة شهادة الأول</button>
           <button type="button" id="btn-lb-print" class="btn btn-primary" data-i18n="lb_print_btn">🖨️ طباعة النتائج</button>
           <button type="button" id="btn-lb-replay" class="btn btn-cta" data-i18n="lb_replay_btn">🔄 إعادة المسابقة</button>

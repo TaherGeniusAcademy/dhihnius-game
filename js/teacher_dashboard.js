@@ -490,7 +490,8 @@
           ? list.map(function (st) { return '<button type="button" class="t-mini-chip" data-open-stu="' + esc(st.uid) + '">' + esc(st.name) + ' (' + st.accuracy + '%)</button>'; }).join('')
           : '<small style="color:var(--t-muted);">' + esc(tr('t_tier_empty')) + '</small>';
         var btn2Html = sp.btn2 ? '<button type="button" class="t-btn sm" data-tier-ws="' + sp.id + '">' + esc(sp.btn2) + '</button>' : '';
-        return '<div class="t-tier-card ' + sp.id + '"><h4>' + esc(sp.title) + ' (' + list.length + ')</h4><div class="t-chip-list">' + chips + '</div><div class="t-tier-actions"><button type="button" class="t-btn primary sm" data-tier-mission="' + sp.id + '">' + esc(sp.btn1) + '</button>' + btn2Html + '</div></div>';
+        var compBtn = '<button type="button" class="t-btn success sm" data-tier-comp="' + sp.id + '">' + esc(tr('t_tier_launch_comp')) + '</button>';
+        return '<div class="t-tier-card ' + sp.id + '"><h4>' + esc(sp.title) + ' (' + list.length + ')</h4><div class="t-chip-list">' + chips + '</div><div class="t-tier-actions"><button type="button" class="t-btn primary sm" data-tier-mission="' + sp.id + '">' + esc(sp.btn1) + '</button>' + compBtn + btn2Html + '</div></div>';
       }).join('');
     }
   }
@@ -538,6 +539,70 @@
     }).join('');
   }
 
+  function launchCompetitionWithPayload(studentsList, suggestedOp, suggestedTable) {
+    var cls = getActiveClass();
+    var payload = {
+      classId: cls ? cls.id : 'local',
+      className: cls ? cls.name : 'Class',
+      students: (studentsList || []).slice(0, 30).map(function (s) { return { id: s.uid || s.id || ('stu_' + Math.random().toString(36).slice(2, 7)), name: s.name }; }),
+      suggestedOp: suggestedOp || 'mul',
+      suggestedTables: suggestedTable || 'all',
+      launchedFromTeacher: true,
+      ts: Date.now()
+    };
+    try {
+      localStorage.setItem('dhihnius_class_competition_launch', JSON.stringify(payload));
+      localStorage.setItem('dhihnius_session', JSON.stringify({
+        mode: 'classroom',
+        role: 'teacher',
+        displayName: (session && session.displayName) || 'Teacher',
+        lang: I18n ? I18n.getLang() : 'ar',
+        theme: Auth ? Auth.getSavedTheme() : 'light',
+        createdAt: Date.now()
+      }));
+    } catch (e) {}
+    global.location.href = 'game.html';
+  }
+
+  function renderPastCompetitions() {
+    var tbody = $('t-comp-history-tbody');
+    if (!tbody) return;
+    var all = [];
+    try {
+      var raw = localStorage.getItem('dhihnius_class_competitions');
+      all = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(all)) all = [];
+    } catch (e) { all = []; }
+    var cls = getActiveClass();
+    var list = all.filter(function (c) { return !cls || !c.classId || c.classId === cls.id || demoMode; });
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="padding:16px;color:var(--t-muted);font-weight:700;">' + esc(tr('t_comp_history_empty')) + '</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map(function (c, idx) {
+      var champ = (c.rankings && c.rankings[0]) ? (c.rankings[0].name + ' (' + c.rankings[0].score + ')') : '—';
+      var count = Array.isArray(c.rankings) ? c.rankings.length : 0;
+      return '<tr>' +
+        '<td>' + esc(c.date || '') + '</td>' +
+        '<td>' + esc(c.operation || 'mul') + (c.tables && c.tables !== 'all' ? (' ×' + esc(c.tables)) : '') + '</td>' +
+        '<td><strong>🥇 ' + esc(champ) + '</strong></td>' +
+        '<td>' + count + '</td>' +
+        '<td><button type="button" class="t-btn sm primary" data-view-comp="' + idx + '">' + esc(tr('t_comp_col_view')) + '</button></td>' +
+      '</tr>';
+    }).join('');
+    tbody.querySelectorAll('[data-view-comp]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var rec = list[Number(btn.getAttribute('data-view-comp'))];
+        if (!rec) return;
+        $('t-comp-detail-body').innerHTML = (rec.rankings || []).map(function (r) {
+          var medal = r.rank === 1 ? '🥇' : (r.rank === 2 ? '🥈' : (r.rank === 3 ? '🥉' : ('#' + r.rank)));
+          return '<div class="t-mission-item"><strong>' + medal + ' ' + esc(r.name) + '</strong><span class="t-badge good">' + r.score + '</span></div>';
+        }).join('');
+        $('t-modal-comp-detail').classList.remove('hidden');
+      });
+    });
+  }
+
   function renderMissionsAndClasses() {
     var cls = getActiveClass();
     var mList = $('t-active-missions-list');
@@ -555,6 +620,7 @@
         return '<div class="t-mission-item"><div><strong>' + esc(c.name) + '</strong> <small>(' + esc(c.joinCode) + ')</small></div><span class="t-badge">' + ((c.students || []).length) + '</span></div>';
       }).join('');
     }
+    renderPastCompetitions();
   }
 
   function openStudentDrawer(uid) {
@@ -727,6 +793,21 @@
       }
       var tWs = e.target.closest('[data-tier-ws]');
       if (tWs) { printWorksheet(['mul', 'div'], '7', 20, 2, true, true); return; }
+      var tComp = e.target.closest('[data-tier-comp]');
+      if (tComp) {
+        var cTid = tComp.getAttribute('data-tier-comp');
+        var groupStudents = (cachedAnalytics && cachedAnalytics.tierGroups[cTid]) || [];
+        var weakOp = cTid === 'tier3' ? 'mixed' : 'mul';
+        var weakTbl = 'all';
+        if (groupStudents.length && cTid !== 'tier3') {
+          var firstWeak = groupStudents.find(function (s) { return s.weakestTable; });
+          if (firstWeak && firstWeak.weakestTable) weakTbl = String(firstWeak.weakestTable.table);
+          var firstWeakOp = groupStudents.find(function (s) { return s.weakestOp; });
+          if (firstWeakOp && firstWeakOp.weakestOp) weakOp = firstWeakOp.weakestOp.op;
+        }
+        launchCompetitionWithPayload(groupStudents, weakOp, weakTbl);
+        return;
+      }
     });
 
     // Roster controls
@@ -809,17 +890,49 @@
       $('t-mc-title-input').value = '';
     });
 
+    // Header Launch Competition, Edit Teacher Name & Teacher Logout
+    if ($('btn-t-launch-cls-comp')) {
+      $('btn-t-launch-cls-comp').addEventListener('click', function () {
+        launchCompetitionWithPayload(cachedAnalytics ? cachedAnalytics.students : [], 'mul', 'all');
+      });
+    }
+    if ($('btn-t-logout')) {
+      $('btn-t-logout').addEventListener('click', function () {
+        if (Auth && Auth.logoutToEntry) Auth.logoutToEntry();
+        else global.location.href = 'index.html';
+      });
+    }
+    if ($('btn-t-edit-name')) {
+      $('btn-t-edit-name').addEventListener('click', function () {
+        if ($('t-edit-name-input')) $('t-edit-name-input').value = (session && session.displayName) || '';
+        $('t-modal-edit-name').classList.remove('hidden');
+      });
+    }
+    if ($('btn-t-close-name-modal')) $('btn-t-close-name-modal').addEventListener('click', function () { $('t-modal-edit-name').classList.add('hidden'); });
+    if ($('t-edit-name-form')) {
+      $('t-edit-name-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var nm = $('t-edit-name-input').value.trim();
+        if (!nm) return;
+        if (Auth && Auth.updateDisplayName) {
+          Auth.updateDisplayName(null, nm);
+          session = Auth.getSession();
+        } else if (session) {
+          session.displayName = nm;
+        }
+        $('t-modal-edit-name').classList.add('hidden');
+        syncClassHeader();
+        toast(tr('t_name_saved'), 'success');
+      });
+    }
+    if ($('btn-t-close-comp-modal')) $('btn-t-close-comp-modal').addEventListener('click', function () { $('t-modal-comp-detail').classList.add('hidden'); });
+
     // Smartboard Classroom Competition Launcher
     $('btn-t-launch-sb').addEventListener('click', function () {
       var src = $('t-sb-source').value;
       var op = $('t-sb-op').value;
       var pool = src === 'all' ? cachedAnalytics.students : (cachedAnalytics.tierGroups[src] || []);
-      var names = pool.map(function (s) { return s.name; }).slice(0, 30);
-      try {
-        localStorage.setItem('dhihnius_smartboard_launch', JSON.stringify({ students: names, operation: op, subOption: 'all', ts: Date.now() }));
-        localStorage.setItem('dhihnius_session', JSON.stringify({ mode: 'classroom', role: 'teacher', displayName: (session && session.displayName) || 'Teacher', lang: I18n ? I18n.getLang() : 'ar', theme: Auth ? Auth.getSavedTheme() : 'light', createdAt: Date.now() }));
-      } catch (e) {}
-      global.location.href = 'game.html';
+      launchCompetitionWithPayload(pool, op, 'all');
     });
 
     // Fair Random Student Picker
@@ -951,6 +1064,20 @@
     if (I18n) {
       I18n.applyTranslations(document);
       I18n.onChange(function () { renderAll(); });
+    }
+    // Load persisted teacher name from Firestore if signed in via Cloud (respects load gate!)
+    if (Auth && session && session.mode === 'solo-cloud' && session.uid && typeof Auth.loadCloudProfile === 'function') {
+      Auth.loadCloudProfile(session.uid).then(function (res) {
+        if (res && res.ok) {
+          var d = res.data || {};
+          var savedName = d.name || d.displayName || (d.profile && d.profile.name) || session.displayName;
+          if (savedName) {
+            session.displayName = savedName;
+            syncClassHeader();
+          }
+          if (res.exists) Auth.markCloudProfileLoaded(session.uid, Boolean(res.hasProgress));
+        }
+      });
     }
     wireEvents();
     renderAll();

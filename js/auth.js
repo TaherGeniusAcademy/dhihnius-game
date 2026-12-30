@@ -673,9 +673,11 @@
     return global.firebase.auth().signInWithPopup(provider)
       .then(function (cred) {
         const user = cred.user;
-        const name = (user && (user.displayName || user.email)) || 'Cloud Player';
-        saveSession({ mode: 'solo-cloud', role: chosenRole, displayName: name, email: user ? user.email : null, uid: user ? user.uid : null });
-        return { ok: true, user: user, role: chosenRole, message: tr('cloud_login_ok') };
+        const fallbackName = (user && (user.displayName || user.email)) || 'Cloud Player';
+        return resolveSavedCloudName(user ? user.uid : null, fallbackName).then(function (name) {
+          saveSession({ mode: 'solo-cloud', role: chosenRole, displayName: name, email: user ? user.email : null, uid: user ? user.uid : null });
+          return { ok: true, user: user, role: chosenRole, message: tr('cloud_login_ok') };
+        });
       })
       .catch(function (err) {
         return { ok: false, reason: 'firebase-error', message: (err && err.message) || tr('cloud_login_err') };
@@ -700,9 +702,11 @@
     return op
       .then(function (cred) {
         const user = cred.user;
-        const name = (user && (user.displayName || (user.email ? user.email.split('@')[0] : ''))) || 'Cloud Player';
-        saveSession({ mode: 'solo-cloud', role: chosenRole, displayName: name, email: user ? user.email : cleanEmail, uid: user ? user.uid : null });
-        return { ok: true, user: user, role: chosenRole, message: tr(action === 'register' ? 'cloud_signup_ok' : 'cloud_login_ok') };
+        const fallbackName = (user && (user.displayName || (user.email ? user.email.split('@')[0] : ''))) || 'Cloud Player';
+        return resolveSavedCloudName(user ? user.uid : null, fallbackName).then(function (name) {
+          saveSession({ mode: 'solo-cloud', role: chosenRole, displayName: name, email: user ? user.email : cleanEmail, uid: user ? user.uid : null });
+          return { ok: true, user: user, role: chosenRole, message: tr(action === 'register' ? 'cloud_signup_ok' : 'cloud_login_ok') };
+        });
       })
       .catch(function (err) {
         return { ok: false, reason: 'firebase-error', message: (err && err.message) || tr('cloud_login_err') };
@@ -967,12 +971,26 @@
       });
   }
 
+  function resolveSavedCloudName(uid, fallbackName) {
+    const db = ensureFirestore();
+    if (!db || !uid) return Promise.resolve(fallbackName);
+    return db.collection('dhihnius_users').doc(uid).get()
+      .then(function (snap) {
+        if (snap && snap.exists) {
+          const d = snap.data() || {};
+          return d.name || d.displayName || (d.profile && d.profile.name) || fallbackName;
+        }
+        return fallbackName;
+      })
+      .catch(function () { return fallbackName; });
+  }
+
   function updateDisplayName(profileId, newName) {
     const clean = String(newName || '').trim();
     if (!clean) return { ok: false, reason: 'empty' };
     try {
       const st = ensureStateContainer();
-      const target = st.profiles.find(function (p) { return p.id === profileId; });
+      const target = profileId ? st.profiles.find(function (p) { return p.id === profileId; }) : st.profiles.find(function (p) { return p.id === st.activeProfileId; });
       if (target) {
         target.name = clean;
         writeAppState(st);
@@ -981,6 +999,17 @@
       if (sess) {
         sess.displayName = clean;
         localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+      }
+      // Persist teacher/player custom name to Firebase Auth + Firestore (respecting hard load gate!)
+      if (sess && sess.mode === 'solo-cloud' && ensureFirebaseApp()) {
+        const user = global.firebase.auth().currentUser;
+        if (user && typeof user.updateProfile === 'function') {
+          user.updateProfile({ displayName: clean }).catch(function () {});
+        }
+        const db = ensureFirestore();
+        if (db && sess.uid && cloudProfileLoadedUid === sess.uid) {
+          db.collection('dhihnius_users').doc(sess.uid).set({ name: clean, displayName: clean, updatedAt: Date.now() }, { merge: true }).catch(function () {});
+        }
       }
       return { ok: true, name: clean };
     } catch (e) {

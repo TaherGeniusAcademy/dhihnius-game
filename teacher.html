@@ -34,7 +34,10 @@
         <div class="t-brand">
           <img src="assets/genius-academy-logo.png" alt="Genius Academy" class="t-avatar" />
           <div class="t-brand-text">
-            <strong id="t-teacher-name" data-i18n="brand_name">ذِهْنيوس | Dhihnius</strong>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <strong id="t-teacher-name" data-i18n="brand_name">ذِهْنيوس | Dhihnius</strong>
+              <button type="button" id="btn-t-edit-name" class="t-edit-name-btn" data-i18n-title="t_edit_name_title" title="تعديل اسم الأستاذ" aria-label="Edit teacher name">✏️</button>
+            </div>
             <small data-i18n="t_brand_sub">فضاء الأستاذ • التحليلات البيداغوجية والتفويج الذكي</small>
           </div>
         </div>
@@ -57,8 +60,9 @@
           <button type="button" id="btn-t-refresh" class="t-pill" data-i18n="t_refresh_btn">🔄 تحديث</button>
         </div>
         <div class="t-controls-row">
+          <button type="button" id="btn-t-launch-cls-comp" class="t-pill primary" data-i18n="t_launch_cls_comp">🏆 إطلاق مسابقة لهذا القسم</button>
           <a href="game.html" class="t-pill" data-i18n="t_play_btn">🎮 ساحة اللعب</a>
-          <a href="index.html" class="t-pill" data-i18n="t_home_btn">🏠 الرئيسية</a>
+          <button type="button" id="btn-t-logout" class="t-pill logout-pill" data-i18n="t_logout_btn">🚪 خروج الأستاذ</button>
         </div>
       </div>
     </div>
@@ -280,6 +284,25 @@
         </div>
       </div>
 
+      <!-- Past Competitions History Table -->
+      <div class="t-card">
+        <h3 data-i18n="t_comp_history_title">🏆 سجل المسابقات السابقة</h3>
+        <div class="t-table-wrap">
+          <table class="t-roster-table">
+            <thead>
+              <tr>
+                <th data-i18n="t_comp_col_date">التاريخ</th>
+                <th data-i18n="lbl_operation">العملية</th>
+                <th data-i18n="t_comp_col_champ">البطل 🥇</th>
+                <th data-i18n="t_comp_col_count">المشاركون</th>
+                <th data-i18n="t_comp_col_view">التفاصيل</th>
+              </tr>
+            </thead>
+            <tbody id="t-comp-history-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- Printable A4 Worksheet Generator -->
       <div class="t-card">
         <h3 data-i18n="t_ws_title">📄 مولّد أوراق العمل الهادفة للطباعة (A4)</h3>
@@ -414,6 +437,31 @@
           <button type="button" id="btn-t-close-stu-modal" class="t-btn" data-i18n="modal_cancel">إلغاء</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Edit Teacher Name Modal -->
+  <div id="t-modal-edit-name" class="t-modal-backdrop hidden">
+    <div class="t-modal-card">
+      <h3 data-i18n="t_edit_name_title">✏️ تعديل اسم الأستاذ</h3>
+      <form id="t-edit-name-form" style="display:flex;flex-direction:column;gap:10px;">
+        <input type="text" id="t-edit-name-input" class="t-input" maxlength="32" required />
+        <div style="display:flex;gap:8px;">
+          <button type="submit" class="t-btn primary" style="flex:1;" data-i18n="ps_save_name">💾 حفظ</button>
+          <button type="button" id="btn-t-close-name-modal" class="t-btn" data-i18n="modal_cancel">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Past Competition Podium Detail Modal -->
+  <div id="t-modal-comp-detail" class="t-modal-backdrop hidden">
+    <div class="t-modal-card" style="width:min(94vw,520px);">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 data-i18n="t_comp_podium_title">🏆 منصة تتويج المسابقة</h3>
+        <button type="button" id="btn-t-close-comp-modal" class="t-btn sm">✕</button>
+      </div>
+      <div id="t-comp-detail-body" style="display:flex;flex-direction:column;gap:8px;"></div>
     </div>
   </div>
 

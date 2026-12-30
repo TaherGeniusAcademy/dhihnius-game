@@ -147,6 +147,8 @@
   let psAvatarStage = null;
   let currentSession = null;
   let activeAppSession = null;
+  let linkedClassComp = null;
+  let lbSavedOnce = false;
   let isTeacherTrial = false;
   let nextProblemTimeout = null;
   let feedbackTimeout = null;
@@ -991,6 +993,17 @@
         chip.append(num, nm, del);
         chipsWrap.appendChild(chip);
       });
+    }
+
+    // Linked class banner if launched from Teacher Space
+    const linkedBanner = $('cls-linked-banner');
+    if (linkedBanner) {
+      if (linkedClassComp && linkedClassComp.className) {
+        linkedBanner.textContent = tr('t_comp_linked_banner', { name: linkedClassComp.className });
+        linkedBanner.classList.remove('hidden');
+      } else {
+        linkedBanner.classList.add('hidden');
+      }
     }
 
     Classroom.config.subOption = populateSubOptions(
@@ -2171,10 +2184,46 @@
     launchTargetedSoloSession(effectiveOp, soloConfig.subOption, soloConfig.duration, soloConfig.untimed, false, opsList);
   }
 
+  function saveCompetitionResultsToClass(autoMode) {
+    const sorted = Classroom.getLeaderboard();
+    if (!sorted.length) return;
+    const rec = {
+      id: 'comp_' + Date.now(),
+      date: new Date().toISOString().slice(0, 10),
+      classId: (linkedClassComp && linkedClassComp.classId) || 'local',
+      className: (linkedClassComp && linkedClassComp.className) || 'Class',
+      operation: Classroom.config.operation || 'mul',
+      tables: Classroom.config.subOption || 'all',
+      rounds: Math.max(1, Classroom.maxRoundPlayed || Classroom.config.rounds),
+      rankings: sorted.map(function (s, i) { return { name: s.name, score: s.totalScore, rank: i + 1 }; })
+    };
+    try {
+      const raw = localStorage.getItem('dhihnius_class_competitions');
+      const arr = raw ? JSON.parse(raw) : [];
+      arr.unshift(rec);
+      localStorage.setItem('dhihnius_class_competitions', JSON.stringify(arr.slice(0, 50)));
+    } catch (e) {}
+
+    if (linkedClassComp && linkedClassComp.classId && linkedClassComp.classId !== 'local' && global.firebase && global.firebase.firestore && activeAppSession && activeAppSession.mode === 'solo-cloud') {
+      try {
+        global.firebase.firestore().collection('classes').doc(linkedClassComp.classId).collection('competitions').doc(rec.id).set(rec, { merge: true }).catch(function () {});
+      } catch (e) {}
+    }
+    lbSavedOnce = true;
+    if ($('lb-saved-class-badge')) $('lb-saved-class-badge').classList.remove('hidden');
+    if ($('btn-lb-save-class')) $('btn-lb-save-class').classList.add('hidden');
+    if (!autoMode) showToast(tr('t_comp_saved_badge'), 'success');
+  }
+
   /* ---------------- Final Leaderboard + Teacher Insights + Certificate ---------------- */
   function renderLeaderboard() {
     const sorted = Classroom.getLeaderboard();
     const rounds = Math.max(1, Classroom.maxRoundPlayed || Classroom.config.rounds);
+    if ($('btn-lb-save-class')) $('btn-lb-save-class').classList.toggle('hidden', lbSavedOnce);
+    if ($('lb-saved-class-badge')) $('lb-saved-class-badge').classList.toggle('hidden', !lbSavedOnce);
+    if (!lbSavedOnce && linkedClassComp && linkedClassComp.launchedFromTeacher) {
+      saveCompetitionResultsToClass(true);
+    }
 
     $('lb-subtitle').textContent = tr('lb_sub_format', {
       r: rounds,
@@ -2717,7 +2766,18 @@
         const op = btn.getAttribute('data-cls-op');
         Classroom.setConfig('operation', op);
         setExclusiveActive(document.querySelectorAll('[data-cls-op]'), btn);
-        Classroom.config.subOption = populateSubOptions(op, $('cls-subopt-group'), $('cls-subopt-label'), $('cls-table-select'), Classroom.config.subOption);
+        // Linked class banner if launched from Teacher Space
+    const linkedBanner = $('cls-linked-banner');
+    if (linkedBanner) {
+      if (linkedClassComp && linkedClassComp.className) {
+        linkedBanner.textContent = tr('t_comp_linked_banner', { name: linkedClassComp.className });
+        linkedBanner.classList.remove('hidden');
+      } else {
+        linkedBanner.classList.add('hidden');
+      }
+    }
+
+    Classroom.config.subOption = populateSubOptions(op, $('cls-subopt-group'), $('cls-subopt-label'), $('cls-table-select'), Classroom.config.subOption);
       });
     });
 
@@ -3120,6 +3180,14 @@
       }
     });
 
+    // Save Competition Results to Class History button
+    if ($('btn-lb-save-class')) {
+      $('btn-lb-save-class').addEventListener('click', function () {
+        Sound.click();
+        saveCompetitionResultsToClass(false);
+      });
+    }
+
     // Leaderboard & Printable Winner Certificate
     $('btn-lb-print').addEventListener('click', function () {
       Sound.click();
@@ -3180,17 +3248,27 @@
 
     syncHeader();
 
-    // Smartboard Classroom Competition Handoff from teacher.html
+    // Two-Way Teacher Space -> Classroom Competition Handoff
     try {
-      var sbRaw = localStorage.getItem('dhihnius_smartboard_launch');
-      if (sbRaw) {
-        var sb = JSON.parse(sbRaw);
+      var compRaw = localStorage.getItem('dhihnius_class_competition_launch') || localStorage.getItem('dhihnius_smartboard_launch');
+      if (compRaw) {
+        var sb = JSON.parse(compRaw);
+        localStorage.removeItem('dhihnius_class_competition_launch');
         localStorage.removeItem('dhihnius_smartboard_launch');
         if (sb && Array.isArray(sb.students) && sb.students.length) {
           Classroom.students = [];
-          sb.students.forEach(function (nm) { Classroom.addStudent(nm); });
-          if (sb.operation) Classroom.setConfig('operation', sb.operation);
-          if (sb.subOption) Classroom.setConfig('subOption', sb.subOption);
+          sb.students.forEach(function (item) {
+            var nm = typeof item === 'string' ? item : (item && item.name);
+            if (nm) Classroom.addStudent(nm);
+          });
+          var opPick = sb.suggestedOp || sb.operation;
+          var tblPick = sb.suggestedTables || sb.subOption;
+          if (opPick) Classroom.setConfig('operation', opPick);
+          if (tblPick) Classroom.setConfig('subOption', tblPick);
+          if (sb.launchedFromTeacher || sb.className) {
+            linkedClassComp = { classId: sb.classId || 'local', className: sb.className || 'Class', launchedFromTeacher: Boolean(sb.launchedFromTeacher) };
+            lbSavedOnce = false;
+          }
         }
       }
     } catch (e) {}
