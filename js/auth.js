@@ -25,6 +25,42 @@
   };
 
   let firebaseInitialized = false;
+  // Golden Rule 1: Hard Load Gate & Per-UID Progress Lock
+  let cloudProfileLoadedUid = null;
+  let authListenerAttached = false;
+  const cloudKnownHasProgress = Object.create(null);
+  const cloudLastHeartbeatAt = Object.create(null);
+  const cloudAccountMeta = Object.create(null);
+  const HEARTBEAT_THROTTLE_MS = 30 * 60 * 1000;
+
+  function getTTLGuard() {
+    return global.CloudTTLGuard || null;
+  }
+
+  function resetCloudGate(reason) {
+    cloudProfileLoadedUid = null;
+    if (reason) console.info('[CloudTTL] Load gate closed:', reason);
+  }
+
+  function isCloudGateOpen(uid) {
+    return Boolean(uid && cloudProfileLoadedUid === uid);
+  }
+
+  function markCloudProfileLoaded(uid, hasProgress, meta) {
+    if (!uid) return;
+    cloudProfileLoadedUid = uid;
+    if (hasProgress) cloudKnownHasProgress[uid] = true;
+    if (meta && typeof meta === 'object') {
+      cloudAccountMeta[uid] = Object.assign({}, cloudAccountMeta[uid] || {}, meta);
+    }
+  }
+
+  function getCloudAccountMeta(uid) {
+    const sess = getSession();
+    const key = uid || (sess && sess.uid);
+    if (!key) return null;
+    return cloudAccountMeta[key] || null;
+  }
 
   function tr(key, vars) {
     if (global.DhihniusI18n && global.DhihniusI18n.t) {
@@ -68,6 +104,15 @@
         global.firebase.initializeApp(FIREBASE_CONFIG);
       }
       firebaseInitialized = true;
+      if (!authListenerAttached && typeof global.firebase.auth === 'function') {
+        authListenerAttached = true;
+        global.firebase.auth().onAuthStateChanged(function (user) {
+          const nextUid = user ? user.uid : null;
+          if (!nextUid || (cloudProfileLoadedUid && cloudProfileLoadedUid !== nextUid)) {
+            resetCloudGate('auth-state-change');
+          }
+        });
+      }
       return true;
     } catch (e) {
       return false;
@@ -593,6 +638,7 @@
   }
 
   function clearSession() {
+    resetCloudGate('clear-session');
     try {
       localStorage.removeItem(SESSION_KEY);
     } catch (e) {}
@@ -672,37 +718,151 @@
     }
   }
 
+  /* ---------------- Safe Firestore TTL & Hydration (5 Golden Rules) ---------------- */
+  function getTimestampHelpers() {
+    const fs = global.firebase && global.firebase.firestore;
+    const TimestampClass = fs && fs.Timestamp ? fs.Timestamp : null;
+    const serverTimestampFn = fs && fs.FieldValue && typeof fs.FieldValue.serverTimestamp === 'function'
+      ? function () { return fs.FieldValue.serverTimestamp(); }
+      : function () { return new Date(); };
+    return { TimestampClass: TimestampClass, serverTimestampFn: serverTimestampFn };
+  }
+
   function loadCloudProfile(uid) {
     const db = ensureFirestore();
-    if (!db || !uid) return Promise.resolve(null);
+    if (!db || !uid) return Promise.resolve({ ok: false, exists: false, data: null });
+    const guard = getTTLGuard();
     return db.collection('dhihnius_users').doc(uid).get()
       .then(function (snap) {
-        if (!snap || !snap.exists) return null;
-        return snap.data() || null;
+        if (!snap || !snap.exists) {
+          return { ok: true, exists: false, data: null };
+        }
+        const data = snap.data() || {};
+        const hasProg = guard ? guard.hasDhihniusProgress(data) : Boolean(data.accountStatus === 'active');
+        if (hasProg) cloudKnownHasProgress[uid] = true;
+        cloudAccountMeta[uid] = {
+          accountStatus: (hasProg || data.accountStatus === 'active') ? 'active' : 'empty',
+          expiresAtMs: guard ? guard.extractExpiryMs(data.expiresAt || data.expiresAtMs) : (data.expiresAtMs || null),
+          ttlDays: (hasProg || data.accountStatus === 'active') ? 90 : 30
+        };
+        return { ok: true, exists: true, data: data, hasProgress: hasProg };
       })
-      .catch(function () { return null; });
+      .catch(function (err) {
+        console.warn('[CloudTTL] Failed initial getDoc (gate kept CLOSED):', err);
+        return { ok: false, exists: false, data: null };
+      });
+  }
+
+  /**
+   * Golden Rule 2: Metadata-only Heartbeat!
+   * - Existing docs: strictly updateDoc({ lastActiveAt, accountStatus, expiresAt, expiresAtMs })
+   * - Brand-new docs (!snap.exists confirmed): single setDoc(..., { merge: true })
+   */
+  function touchCloudAccountHeartbeat(uid, existingDocData, opts) {
+    const db = ensureFirestore();
+    const guard = getTTLGuard();
+    if (!db || !uid || !guard) return Promise.resolve(false);
+
+    const force = Boolean(opts && opts.force);
+    const isNewDoc = Boolean(opts && opts.isNewDoc);
+    const nowMs = Date.now();
+    if (!force && !isNewDoc && cloudLastHeartbeatAt[uid] && (nowMs - cloudLastHeartbeatAt[uid]) < HEARTBEAT_THROTTLE_MS) {
+      return Promise.resolve(false);
+    }
+
+    const ts = getTimestampHelpers();
+    const docRef = db.collection('dhihnius_users').doc(uid);
+    const knownActive = Boolean(cloudKnownHasProgress[uid]);
+    const expiry = guard.computeCloudAccountExpiry(existingDocData || null, knownActive, ts.TimestampClass, ts.serverTimestampFn);
+
+    const metaFields = {
+      accountStatus: expiry.accountStatus,
+      lastActiveAt: expiry.lastActiveAt,
+      expiresAt: expiry.expiresAt,
+      expiresAtMs: expiry.expiresAtMs
+    };
+
+    cloudAccountMeta[uid] = {
+      accountStatus: expiry.accountStatus,
+      expiresAtMs: expiry.expiresAtMs,
+      ttlDays: expiry.ttlDays
+    };
+    cloudLastHeartbeatAt[uid] = nowMs;
+
+    if (isNewDoc) {
+      const sess = getSession() || {};
+      const initPayload = Object.assign({
+        uid: uid,
+        email: sess.email || null,
+        role: sess.role || 'student',
+        displayName: sess.displayName || '',
+        createdAt: Date.now()
+      }, metaFields);
+      return docRef.set(initPayload, { merge: true })
+        .then(function () { return true; })
+        .catch(function () { return false; });
+    }
+
+    // Existing doc: STRICT update() — physically cannot touch profile/stats/gameData!
+    return docRef.update(metaFields)
+      .then(function () { return true; })
+      .catch(function () { return false; });
   }
 
   let syncDebounceTimer = null;
   function syncCloudProfile(profileSnapshot, smartCoachData, immediate) {
     const sess = getSession();
-    if (!sess || sess.mode !== 'solo-cloud' || !sess.uid) return Promise.resolve(false);
+    if (!sess || sess.mode !== 'solo-cloud' || !sess.uid) return Promise.resolve({ blocked: true, reason: 'NO_CLOUD_SESSION' });
+    const uid = sess.uid;
+
+    // Golden Rule 1: Hard Load Gate
+    if (cloudProfileLoadedUid !== uid) {
+      console.info('[CloudTTL] Blocked premature save before initial cloud hydration.');
+      return Promise.resolve({ blocked: true, reason: 'LOAD_GATE_CLOSED' });
+    }
+
     const db = ensureFirestore();
-    if (!db) return Promise.resolve(false);
+    const guard = getTTLGuard();
+    if (!db) return Promise.resolve({ blocked: true, reason: 'NO_FIRESTORE' });
 
     const doWrite = function () {
+      // Golden Rule 4: Anti-Downgrade & Anti-Empty-Overwrite Guard
+      const candidateObj = { profile: profileSnapshot || null, smartCoach: smartCoachData || null };
+      const payloadHasProgress = guard ? guard.hasDhihniusProgress(candidateObj) : Boolean(profileSnapshot && Number(profileSnapshot.coins || 0) > 0);
+      if (cloudKnownHasProgress[uid] === true && !payloadHasProgress) {
+        console.warn('[CloudTTL] BLOCKED empty overwrite on an account with known progress!', uid);
+        return Promise.resolve({ blocked: true, reason: 'NO_DOWNGRADE_PROTECTION' });
+      }
+      if (payloadHasProgress) cloudKnownHasProgress[uid] = true;
+
+      const ts = getTimestampHelpers();
+      const expiry = guard
+        ? guard.computeCloudAccountExpiry(candidateObj, cloudKnownHasProgress[uid], ts.TimestampClass, ts.serverTimestampFn)
+        : { accountStatus: payloadHasProgress ? 'active' : 'empty', ttlDays: payloadHasProgress ? 90 : 30, lastActiveAt: new Date(), expiresAt: new Date(), expiresAtMs: Date.now() + 30 * 86400000 };
+
+      cloudAccountMeta[uid] = {
+        accountStatus: expiry.accountStatus,
+        expiresAtMs: expiry.expiresAtMs,
+        ttlDays: expiry.ttlDays
+      };
+      cloudLastHeartbeatAt[uid] = Date.now();
+
       const payload = {
-        uid: sess.uid,
+        uid: uid,
         email: sess.email || null,
         role: sess.role || (profileSnapshot && profileSnapshot.role) || 'student',
         displayName: sess.displayName || (profileSnapshot && profileSnapshot.name) || '',
         profile: profileSnapshot || null,
         smartCoach: smartCoachData || null,
+        accountStatus: expiry.accountStatus,
+        lastActiveAt: expiry.lastActiveAt,
+        expiresAt: expiry.expiresAt,
+        expiresAtMs: expiry.expiresAtMs,
         updatedAt: Date.now()
       };
-      return db.collection('dhihnius_users').doc(sess.uid).set(payload, { merge: true })
-        .then(function () { return true; })
-        .catch(function () { return false; });
+      return db.collection('dhihnius_users').doc(uid).set(payload, { merge: true })
+        .then(function () { return { ok: true, accountStatus: expiry.accountStatus, expiresAtMs: expiry.expiresAtMs }; })
+        .catch(function () { return { ok: false }; });
     };
 
     if (immediate) return doWrite();
@@ -724,6 +884,7 @@
       return Promise.resolve({ ok: false, reason: 'not-configured', message: tr('upgrade_not_ready') });
     }
     const auth = global.firebase.auth();
+    const guard = getTTLGuard();
     return auth.createUserWithEmailAndPassword(cleanEmail, cleanPass)
       .catch(function (err) {
         if (err && err.code === 'auth/email-already-in-use') {
@@ -736,7 +897,7 @@
         const uid = user ? user.uid : null;
         const name = (profileSnapshot && profileSnapshot.name) || cleanEmail.split('@')[0] || 'Cloud Player';
         const db = ensureFirestore();
-        const finalize = function () {
+        const finalize = function (metaObj) {
           saveSession({
             mode: 'solo-cloud',
             role: (profileSnapshot && profileSnapshot.role) || 'student',
@@ -745,21 +906,54 @@
             email: (user && user.email) || cleanEmail,
             uid: uid
           });
+          if (uid) markCloudProfileLoaded(uid, metaObj && metaObj.accountStatus === 'active', metaObj);
           return { ok: true, user: user, message: tr('upgrade_success') };
         };
         if (db && uid) {
-          return db.collection('dhihnius_users').doc(uid).set({
-            uid: uid,
-            email: (user && user.email) || cleanEmail,
-            role: (profileSnapshot && profileSnapshot.role) || 'student',
-            displayName: name,
-            profile: profileSnapshot || null,
-            smartCoach: smartCoachData || null,
-            migratedAt: Date.now(),
-            updatedAt: Date.now()
-          }, { merge: true }).then(finalize);
+          const docRef = db.collection('dhihnius_users').doc(uid);
+          // Read existing doc first so upgrading never wipes an existing cloud profile!
+          return docRef.get().then(function (snap) {
+            const remoteData = (snap && snap.exists) ? (snap.data() || {}) : null;
+            const mergedProfile = (remoteData && remoteData.profile && profileSnapshot)
+              ? smartMergeProfiles(remoteData.profile, profileSnapshot)
+              : (profileSnapshot || (remoteData && remoteData.profile) || null);
+            const mergedSc = (remoteData && remoteData.smartCoach)
+              ? mergeSmartCoach(remoteData.smartCoach, smartCoachData)
+              : (smartCoachData || null);
+
+            const hasProg = guard
+              ? (guard.hasDhihniusProgress(remoteData) || guard.hasDhihniusProgress({ profile: mergedProfile, smartCoach: mergedSc }))
+              : Boolean(mergedProfile && Number(mergedProfile.coins || 0) > 0);
+            if (hasProg) cloudKnownHasProgress[uid] = true;
+
+            const ts = getTimestampHelpers();
+            const expiry = guard
+              ? guard.computeCloudAccountExpiry({ profile: mergedProfile, smartCoach: mergedSc }, hasProg, ts.TimestampClass, ts.serverTimestampFn)
+              : { accountStatus: hasProg ? 'active' : 'empty', ttlDays: hasProg ? 90 : 30, lastActiveAt: new Date(), expiresAt: new Date(), expiresAtMs: Date.now() + 30 * 86400000 };
+
+            const metaObj = {
+              accountStatus: expiry.accountStatus,
+              expiresAtMs: expiry.expiresAtMs,
+              ttlDays: expiry.ttlDays
+            };
+
+            return docRef.set({
+              uid: uid,
+              email: (user && user.email) || cleanEmail,
+              role: (mergedProfile && mergedProfile.role) || 'student',
+              displayName: name,
+              profile: mergedProfile,
+              smartCoach: mergedSc,
+              accountStatus: expiry.accountStatus,
+              lastActiveAt: expiry.lastActiveAt,
+              expiresAt: expiry.expiresAt,
+              expiresAtMs: expiry.expiresAtMs,
+              migratedAt: Date.now(),
+              updatedAt: Date.now()
+            }, { merge: true }).then(function () { return finalize(metaObj); });
+          });
         }
-        return finalize();
+        return finalize({ accountStatus: 'empty', expiresAtMs: null, ttlDays: 30 });
       })
       .catch(function (err) {
         return { ok: false, reason: 'firebase-error', message: (err && err.message) || tr('cloud_login_err') };
@@ -832,7 +1026,14 @@
     buildBundleExportPayload: buildBundleExportPayload,
     summarizeProfile: summarizeProfile,
     findConflictingLocalProfile: findConflictingLocalProfile,
+    smartMergeProfiles: smartMergeProfiles,
+    mergeSmartCoach: mergeSmartCoach,
     importDnsProfiles: importDnsProfiles,
+    isCloudGateOpen: isCloudGateOpen,
+    resetCloudGate: resetCloudGate,
+    markCloudProfileLoaded: markCloudProfileLoaded,
+    touchCloudAccountHeartbeat: touchCloudAccountHeartbeat,
+    getCloudAccountMeta: getCloudAccountMeta,
     saveSession: saveSession,
     getSession: getSession,
     clearSession: clearSession,

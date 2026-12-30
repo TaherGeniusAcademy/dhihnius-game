@@ -6190,3 +6190,44 @@ html, body {
 .shake-error {
   animation: shakeX 0.36s ease;
 }
+
+/* ==================== Cloud TTL Retention Badge (Player Settings) ==================== */
+.ps-cloud-ttl-box {
+  border-radius: 14px;
+  padding: 10px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.45;
+  border: 1.5px solid transparent;
+}
+
+.ps-cloud-ttl-box.is-active {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.4);
+  color: #065f46;
+}
+
+.ps-cloud-ttl-box.is-empty {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #92400e;
+}
+
+[data-ui-theme="dark"] .ps-cloud-ttl-box.is-active,
+[data-ui-theme="neon"] .ps-cloud-ttl-box.is-active {
+  color: #6ee7b7;
+}
+
+[data-ui-theme="dark"] .ps-cloud-ttl-box.is-empty,
+[data-ui-theme="neon"] .ps-cloud-ttl-box.is-empty {
+  color: #fde68a;
+}
+
+.ps-cloud-ttl-date {
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0.88;
+}

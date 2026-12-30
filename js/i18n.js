@@ -642,7 +642,10 @@
       dns_import_confirm_btn: '✅ تأكيد الاستيراد',
       dns_import_ok_one: '🎉 تم استيراد الحساب «{name}» بنجاح!',
       dns_import_ok_many: '🎉 تم استيراد {n} حسابات بنجاح!',
-      dns_no_accounts_export: 'لا توجد حسابات محلية لتصديرها بعد.'
+      dns_no_accounts_export: 'لا توجد حسابات محلية لتصديرها بعد.',
+      cloud_ttl_active: '🛡️ حساب سحابي نشط — يُحفظ تلقائياً لمدة 90 يوماً من آخر نشاط',
+      cloud_ttl_empty: '⏳ حساب سحابي جديد — مدة الحفظ 30 يوماً (تتمدد إلى 90 يوماً فور أول تمرين).',
+      cloud_ttl_expires_on: 'تاريخ الانتهاء المتوقع: {date}'
     },
 
     en: {
@@ -1231,7 +1234,10 @@
       dns_import_confirm_btn: '✅ Confirm Import',
       dns_import_ok_one: '🎉 Imported account "{name}" successfully!',
       dns_import_ok_many: '🎉 Imported {n} accounts successfully!',
-      dns_no_accounts_export: 'No local accounts to export yet.'
+      dns_no_accounts_export: 'No local accounts to export yet.',
+      cloud_ttl_active: '🛡️ Active cloud account — auto-saved for 90 days from last activity',
+      cloud_ttl_empty: '⏳ New cloud account — kept for 30 days (extends to 90 days after your first exercise).',
+      cloud_ttl_expires_on: 'Estimated expiry: {date}'
     },
 
     fr: {
@@ -1820,7 +1826,10 @@
       dns_import_confirm_btn: '✅ Confirmer l’import',
       dns_import_ok_one: '🎉 Compte « {name} » importé !',
       dns_import_ok_many: '🎉 {n} comptes importés !',
-      dns_no_accounts_export: 'Aucun compte local à exporter.'
+      dns_no_accounts_export: 'Aucun compte local à exporter.',
+      cloud_ttl_active: '🛡️ Compte cloud actif — conservé automatiquement 90 jours après la dernière activité',
+      cloud_ttl_empty: '⏳ Nouveau compte cloud — conservé 30 jours (étendu à 90 jours dès le premier exercice).',
+      cloud_ttl_expires_on: 'Expiration estimée : {date}'
     },
 
     de: {
@@ -2409,7 +2418,10 @@
       dns_import_confirm_btn: '✅ Import bestätigen',
       dns_import_ok_one: '🎉 Konto „{name}“ importiert!',
       dns_import_ok_many: '🎉 {n} Konten importiert!',
-      dns_no_accounts_export: 'Keine lokalen Konten zum Exportieren.'
+      dns_no_accounts_export: 'Keine lokalen Konten zum Exportieren.',
+      cloud_ttl_active: '🛡️ Aktives Cloud-Konto — wird 90 Tage ab letzter Aktivität gespeichert',
+      cloud_ttl_empty: '⏳ Neues Cloud-Konto — 30 Tage gespeichert (verlängert sich nach der ersten Übung auf 90 Tage).',
+      cloud_ttl_expires_on: 'Voraussichtlicher Ablauf: {date}'
     },
 
     ja: {
@@ -2998,7 +3010,10 @@
       dns_import_confirm_btn: '✅ 読み込み確定',
       dns_import_ok_one: '🎉 「{name}」を読み込みました！',
       dns_import_ok_many: '🎉 {n}件のアカウントを読み込みました！',
-      dns_no_accounts_export: '書き出すローカルアカウントがありません。'
+      dns_no_accounts_export: '書き出すローカルアカウントがありません。',
+      cloud_ttl_active: '🛡️ アクティブなクラウドアカウント — 最終利用から90日間自動保存されます',
+      cloud_ttl_empty: '⏳ 新規クラウドアカウント — 保存期間30日（最初の練習後に90日へ延長）。',
+      cloud_ttl_expires_on: '有効期限目安: {date}'
     },
 
     zh: {
@@ -3587,7 +3602,10 @@
       dns_import_confirm_btn: '✅ 确认导入',
       dns_import_ok_one: '🎉 已成功导入账户“{name}”！',
       dns_import_ok_many: '🎉 已成功导入 {n} 个账户！',
-      dns_no_accounts_export: '暂无本地账户可导出。'
+      dns_no_accounts_export: '暂无本地账户可导出。',
+      cloud_ttl_active: '🛡️ 活跃云端账户 — 自最后活跃起自动保留90天',
+      cloud_ttl_empty: '⏳ 新建云端账户 — 保留30天（完成首次练习后自动延长至90天）。',
+      cloud_ttl_expires_on: '预计到期日：{date}'
     },
 
     tr: {
@@ -4176,7 +4194,10 @@
       dns_import_confirm_btn: '✅ İçe Aktarmayı Onayla',
       dns_import_ok_one: '🎉 "{name}" hesabı aktarıldı!',
       dns_import_ok_many: '🎉 {n} hesap aktarıldı!',
-      dns_no_accounts_export: 'Dışa aktarılacak yerel hesap yok.'
+      dns_no_accounts_export: 'Dışa aktarılacak yerel hesap yok.',
+      cloud_ttl_active: '🛡️ Aktif bulut hesabı — son etkinlikten itibaren 90 gün otomatik saklanır',
+      cloud_ttl_empty: '⏳ Yeni bulut hesabı — 30 gün saklanır (ilk egzersizden sonra 90 güne uzar).',
+      cloud_ttl_expires_on: 'Tahmini bitiş: {date}'
     }
   };
 
