@@ -34,7 +34,6 @@
   let currentScreen = 'solo-hub';
   let activeStage = null;
   let activeStageMountId = null;
-  let soloPortraitStage = null;
   let headerAvatarStage = null;
   let psAvatarStage = null;
   let currentSession = null;
@@ -74,25 +73,6 @@
     const prof = Shop.getActiveProfile();
     if (!prof || prof.isVirtual) return;
     Auth.syncCloudProfile(prof, getSmartCoachRaw(prof.id), Boolean(immediate));
-  }
-
-  function disposeSoloPortrait() {
-    if (soloPortraitStage && soloPortraitStage.dispose) {
-      soloPortraitStage.dispose();
-    }
-    soloPortraitStage = null;
-  }
-
-  function mountSoloPortrait() {
-    const mount = $('solo-hero-portrait');
-    if (!mount || !App.create2DRenderer) return;
-    disposeSoloPortrait();
-    // Lightweight Canvas 2D live portrait — avoids dual WebGL contexts and mirrors exact avatar/theme/accessory!
-    soloPortraitStage = App.create2DRenderer(mount);
-    if (soloPortraitStage && soloPortraitStage.updateConfig) {
-      soloPortraitStage.updateConfig(Shop.getEquippedConfig());
-    }
-    mountHeaderAvatar();
   }
 
   function mountHeaderAvatar() {
@@ -159,7 +139,6 @@
     Sound.click();
     pauseActiveSession();
     disposeStage();
-    disposeSoloPortrait();
     PoseTracker.releaseCamera();
     if (Auth) Auth.logoutToEntry();
     else global.location.href = 'index.html';
@@ -255,6 +234,18 @@
     }).join('');
   }
 
+  function setExclusiveActive(groupOrButtons, clickedBtn) {
+    const btns = Array.isArray(groupOrButtons) || (groupOrButtons && groupOrButtons.length !== undefined)
+      ? Array.from(groupOrButtons)
+      : (groupOrButtons ? Array.from(groupOrButtons.querySelectorAll('button')) : []);
+    btns.forEach(function (btn) {
+      const isTarget = btn === clickedBtn;
+      btn.classList.remove('active', 'selected');
+      btn.setAttribute('aria-pressed', isTarget ? 'true' : 'false');
+      if (isTarget) btn.classList.add('active');
+    });
+  }
+
   function renderCommunityView() {
     const podium = $('comm-podium');
     const tbody = $('comm-leaderboard-tbody');
@@ -312,7 +303,10 @@
     });
 
     document.querySelectorAll('#comm-sort-pills [data-comm-sort]').forEach(function (btn) {
-      btn.classList.toggle('active', btn.getAttribute('data-comm-sort') === activeCommSort);
+      const isAct = btn.getAttribute('data-comm-sort') === activeCommSort;
+      btn.classList.remove('active', 'selected');
+      btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+      if (isAct) btn.classList.add('active');
     });
 
     podium.innerHTML = entries.slice(0, 3).map(function (e, i) {
@@ -399,8 +393,9 @@
       const active = op === 'mixed'
         ? isMixed
         : (!isMixed && soloConfig.selectedOps.indexOf(op) !== -1);
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-pressed', String(active));
+      btn.classList.remove('active', 'selected');
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      if (active) btn.classList.add('active');
     });
     soloConfig.subOption = populateSubOptions(
       isMixed ? 'mul' : (soloConfig.selectedOps[0] || 'mul'),
@@ -641,7 +636,6 @@
       clearShopPreview(true);
     }
     if (currentScreen === 'solo-hub' && screenId !== 'solo-hub') {
-      disposeSoloPortrait();
       stopDailyCountdown();
     }
 
@@ -666,7 +660,7 @@
     } else if (screenId === 'solo-hub') {
       disposeStage();
       renderSoloHub();
-      mountSoloPortrait();
+      mountHeaderAvatar();
     } else if (screenId === 'avatar-studio') {
       draftAvatar = Object.assign({}, Shop.getCustomAvatar());
       mountStage('studio-stage-mount');
@@ -782,7 +776,10 @@
 
   function syncPresetPills(selector, value) {
     document.querySelectorAll(selector + ' .seg-btn').forEach(function (b) {
-      b.classList.toggle('active', Number(b.getAttribute('data-val')) === Number(value));
+      const isAct = Number(b.getAttribute('data-val')) === Number(value);
+      b.classList.remove('active', 'selected');
+      b.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+      if (isAct) b.classList.add('active');
     });
   }
 
@@ -999,7 +996,10 @@
 
     // Heatmap 1-10
     document.querySelectorAll('[data-heatmap-op]').forEach(function (btn) {
-      btn.classList.toggle('active', btn.getAttribute('data-heatmap-op') === activeHeatmapOp);
+      const isAct = btn.getAttribute('data-heatmap-op') === activeHeatmapOp;
+      btn.classList.remove('active', 'selected');
+      btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+      if (isAct) btn.classList.add('active');
     });
     const hmGrid = $('tables-heatmap-grid');
     if (hmGrid) {
@@ -1060,18 +1060,13 @@
 
   function renderSoloHub() {
     const profile = Shop.getActiveProfile();
-    const displayName = (profile && !profile.isVirtual && profile.name)
-      ? profile.name
-      : ((activeAppSession && activeAppSession.displayName) || tr('default_hero'));
     $('solo-coins').textContent = String(profile.coins);
 
     const kpi = Coach ? Coach.getOverallKPIs(profile) : { accuracy: 0, streak: 0 };
     const masteredCount = Shop.getMasteredCount();
     $('solo-owned-summary').textContent = Shop.getTotalOwnedCount() + '/' + Shop.TOTAL_ITEMS;
 
-    // Populate Single Active Student Header Card
-    const nameEl = $('solo-active-name');
-    if (nameEl) nameEl.textContent = displayName;
+    // Populate Single-Row Player Summary Strip (Identity/Avatar lives in Top Header!)
     const bStreak = $('solo-banner-streak');
     if (bStreak) bStreak.textContent = tr('streak_days_badge', { n: kpi.streak || 0 });
     const bStats = $('solo-banner-stats');
@@ -1153,7 +1148,10 @@
     const opStats = Shop.getOpMasteryStats(activeMasteryOp);
     const opSym = activeMasteryOp === 'add' ? '+' : (activeMasteryOp === 'sub' ? '-' : (activeMasteryOp === 'div' ? '÷' : '×'));
     document.querySelectorAll('[data-mastery-op]').forEach(function (btn) {
-      btn.classList.toggle('active', btn.getAttribute('data-mastery-op') === activeMasteryOp);
+      const isAct = btn.getAttribute('data-mastery-op') === activeMasteryOp;
+      btn.classList.remove('active', 'selected');
+      btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+      if (isAct) btn.classList.add('active');
     });
     for (let t = 1; t <= 10; t++) {
       const stat = opStats[String(t)] || { correct: 0, streak: 0, mastered: false };
@@ -1351,10 +1349,16 @@
     }
 
     document.querySelectorAll('.shop-tab').forEach(function (tab) {
-      tab.classList.toggle('active', tab.getAttribute('data-tab') === activeShopTab);
+      const isAct = tab.getAttribute('data-tab') === activeShopTab;
+      tab.classList.remove('active', 'selected');
+      tab.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+      if (isAct) tab.classList.add('active');
     });
-    document.querySelectorAll('.filter-chip').forEach(function (ch) {
-      ch.classList.toggle('active', ch.getAttribute('data-filter') === activeShopFilter);
+    document.querySelectorAll('.filter-chip[data-filter]').forEach(function (ch) {
+      const isAct = ch.getAttribute('data-filter') === activeShopFilter;
+      ch.classList.remove('active', 'selected');
+      ch.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+      if (isAct) ch.classList.add('active');
     });
     $('btn-remove-accessory').classList.toggle('hidden', activeShopTab !== 'accessories' || profile.equipped.accessory === 'none');
 
@@ -2014,6 +2018,7 @@
     // UI Theme Switcher
     $('btn-theme-menu').addEventListener('click', function (e) {
       e.stopPropagation(); Sound.click();
+      if (I18n && typeof I18n.closeAllLangMenus === 'function') I18n.closeAllLangMenus();
       const pop = $('theme-popover');
       const willOpen = pop.classList.contains('hidden');
       pop.classList.toggle('hidden', !willOpen);
@@ -2024,11 +2029,15 @@
         e.stopPropagation();
         applyUiTheme(btn.getAttribute('data-ui-theme-pick'));
         $('theme-popover').classList.add('hidden');
+        $('btn-theme-menu').setAttribute('aria-expanded', 'false');
       });
     });
     document.addEventListener('click', function (e) {
       const pop = $('theme-popover');
-      if (!pop.classList.contains('hidden') && !e.target.closest('.theme-switcher-wrap')) pop.classList.add('hidden');
+      if (pop && !pop.classList.contains('hidden') && e.target && typeof e.target.closest === 'function' && !e.target.closest('.theme-switcher-wrap')) {
+        pop.classList.add('hidden');
+        $('btn-theme-menu').setAttribute('aria-expanded', 'false');
+      }
     });
 
     // Explicit Stop Camera handlers (ONLY place releasing camera tracks!)
@@ -2048,8 +2057,11 @@
     const langBtn = $('lang-switcher-btn');
     if (langBtn && I18n) {
       langBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
         const pop = $('theme-popover');
         if (pop) pop.classList.add('hidden');
+        const tBtn = $('btn-theme-menu');
+        if (tBtn) tBtn.setAttribute('aria-expanded', 'false');
         I18n.toggleLangMenu('lang-switcher-menu', e);
       });
     }
@@ -2075,27 +2087,11 @@
       });
     });
 
-    // Interactive Player Avatar Trigger (Header + Summary Card + Edit Pencil) -> Open Player Settings Modal!
+    // Interactive Player Avatar Trigger (Header ONLY) -> Open Player Settings Modal!
     $('btn-home').addEventListener('click', function () {
       Sound.click();
       openPlayerSettingsModal();
     });
-    const cardOpenSettings = $('btn-card-open-settings');
-    if (cardOpenSettings) {
-      cardOpenSettings.addEventListener('click', function () { Sound.click(); openPlayerSettingsModal(); });
-      cardOpenSettings.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); Sound.click(); openPlayerSettingsModal(); }
-      });
-    }
-    const cardEditName = $('btn-card-edit-name');
-    if (cardEditName) {
-      cardEditName.addEventListener('click', function () {
-        Sound.click();
-        openPlayerSettingsModal();
-        const ni = $('ps-name-input');
-        if (ni) setTimeout(function () { ni.focus(); ni.select(); }, 80);
-      });
-    }
 
     // Player Settings Modal Handlers
     const btnClosePs = $('btn-close-ps-modal');
@@ -2280,13 +2276,13 @@
       if (name) showToast(tr('roster_deleted_toast', { name: name }), 'error');
     });
 
-    // Classroom Operation selector
+    // Classroom Operation selector (single-select)
     document.querySelectorAll('[data-cls-op]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         Sound.click();
         const op = btn.getAttribute('data-cls-op');
         Classroom.setConfig('operation', op);
-        document.querySelectorAll('[data-cls-op]').forEach(function (b) { b.classList.toggle('active', b === btn); });
+        setExclusiveActive(document.querySelectorAll('[data-cls-op]'), btn);
         Classroom.config.subOption = populateSubOptions(op, $('cls-subopt-group'), $('cls-subopt-label'), $('cls-table-select'), Classroom.config.subOption);
       });
     });
@@ -2313,8 +2309,7 @@
         btn.addEventListener('click', function () {
           Sound.click();
           const val = btn.getAttribute('data-val');
-          row.querySelectorAll('.seg-btn').forEach(function (b) { b.classList.remove('active'); });
-          btn.classList.add('active');
+          setExclusiveActive(row, btn);
           Classroom.setConfig(key, val);
           if (key === 'rounds') $('cls-rounds-input').value = String(Classroom.config.rounds);
           if (key === 'duration') $('cls-duration-input').value = String(Classroom.config.duration);
@@ -2380,11 +2375,12 @@
       });
     });
 
-    // Community View Sort Pills & Share Rank
+    // Community View Sort Pills & Share Rank (single-select)
     document.querySelectorAll('#comm-sort-pills [data-comm-sort]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         Sound.click();
         activeCommSort = btn.getAttribute('data-comm-sort') || 'points';
+        setExclusiveActive($('comm-sort-pills'), btn);
         renderCommunityView();
       });
     });
@@ -2414,11 +2410,12 @@
     const btnStartDaily = $('btn-start-daily');
     if (btnStartDaily) btnStartDaily.addEventListener('click', function () { Sound.start(); startDailyChallengeSession(); });
 
-    // Heatmap operation tabs
+    // Heatmap operation tabs (single-select)
     document.querySelectorAll('[data-heatmap-op]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         Sound.click();
         activeHeatmapOp = btn.getAttribute('data-heatmap-op');
+        setExclusiveActive($('heatmap-op-tabs'), btn);
         renderAnalyticsDashboard(Shop.getActiveProfile());
       });
     });
@@ -2442,7 +2439,7 @@
       if (!pendingDeleteProfileId) return;
       const res = Shop.deleteProfile(pendingDeleteProfileId);
       closeDeleteAccountModal();
-      if (res.ok) { Sound.wrong(); showToast(tr('profile_deleted_toast', { name: res.deletedName }), 'error'); syncHeader(); renderSoloHub(); mountSoloPortrait(); }
+      if (res.ok) { Sound.wrong(); showToast(tr('profile_deleted_toast', { name: res.deletedName }), 'error'); syncHeader(); renderSoloHub(); }
     });
 
     // Solo Multi-Select Operations & Duration
@@ -2492,8 +2489,7 @@
       row.querySelectorAll('.seg-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
           Sound.click();
-          row.querySelectorAll('.seg-btn').forEach(function (b) { b.classList.remove('active'); });
-          btn.classList.add('active');
+          setExclusiveActive(row, btn);
           if (key === 'duration') {
             soloConfig.duration = Number(btn.getAttribute('data-val'));
             $('solo-duration-input').value = String(soloConfig.duration);
@@ -2507,11 +2503,12 @@
       Sound.start(); startSoloSession();
     });
 
-    // Mastery Badges per-operation tabs
+    // Mastery Badges per-operation tabs (single-select)
     document.querySelectorAll('[data-mastery-op]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         Sound.click();
         activeMasteryOp = btn.getAttribute('data-mastery-op');
+        setExclusiveActive($('mastery-op-tabs'), btn);
         renderSoloHub();
       });
     });
@@ -2577,10 +2574,10 @@
     // Mega Shop
     $('btn-shop-back').addEventListener('click', function () { Sound.click(); showScreen('solo-hub'); });
     document.querySelectorAll('.shop-tab').forEach(function (tab) {
-      tab.addEventListener('click', function () { Sound.click(); activeShopTab = tab.getAttribute('data-tab'); renderShop(); });
+      tab.addEventListener('click', function () { Sound.click(); activeShopTab = tab.getAttribute('data-tab'); setExclusiveActive(document.querySelectorAll('.shop-tab'), tab); renderShop(); });
     });
-    document.querySelectorAll('.filter-chip').forEach(function (ch) {
-      ch.addEventListener('click', function () { Sound.click(); activeShopFilter = ch.getAttribute('data-filter'); renderShop(); });
+    document.querySelectorAll('.filter-chip[data-filter]').forEach(function (ch) {
+      ch.addEventListener('click', function () { Sound.click(); activeShopFilter = ch.getAttribute('data-filter'); setExclusiveActive(document.querySelectorAll('.filter-chip[data-filter]'), ch); renderShop(); });
     });
     $('btn-shop-random').addEventListener('click', function () {
       const picked = Shop.equipRandomOwned(activeShopTab);
@@ -2739,7 +2736,7 @@
         if (currentScreen === 'teacher-hub') renderTeacherHub();
         else if (currentScreen === 'classroom-setup') renderClassroomSetup();
         else if (currentScreen === 'classroom-ready') renderClassroomReady();
-        else if (currentScreen === 'solo-hub') { renderSoloHub(); mountSoloPortrait(); }
+        else if (currentScreen === 'solo-hub') { renderSoloHub(); mountHeaderAvatar(); }
         else if (currentScreen === 'avatar-studio') renderAvatarStudio();
         else if (currentScreen === 'shop') renderShop();
         else if (currentScreen === 'leaderboard') renderLeaderboard();
@@ -2776,7 +2773,7 @@
           }
           Shop.setActiveProfile(cp.id);
           syncHeader();
-          if (currentScreen === 'solo-hub') { renderSoloHub(); mountSoloPortrait(); }
+          if (currentScreen === 'solo-hub') { renderSoloHub(); mountHeaderAvatar(); }
         } catch (e) {}
       });
     }

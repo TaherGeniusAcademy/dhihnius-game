@@ -3984,8 +3984,8 @@
     const isRtl = cur.dir === 'rtl';
 
     const pairs = [
-      { btnId: 'landing-lang-btn', menuId: 'landing-lang-menu' },
-      { btnId: 'lang-switcher-btn', menuId: 'lang-switcher-menu' }
+      { btnId: 'landing-lang-btn', menuId: 'landing-lang-menu', align: 'end' },
+      { btnId: 'lang-switcher-btn', menuId: 'lang-switcher-menu', align: 'start' }
     ];
 
     pairs.forEach(function (pair) {
@@ -3999,11 +3999,17 @@
         btn.setAttribute('aria-label', t('lang_aria'));
       }
       if (menu) {
-        menu.style.left = isRtl ? '0' : 'auto';
-        menu.style.right = isRtl ? 'auto' : '0';
+        // Anchor inward from whichever edge the button sits near so menu never clips off-screen!
+        if (pair.align === 'start') {
+          menu.style.right = isRtl ? '0' : 'auto';
+          menu.style.left = isRtl ? 'auto' : '0';
+        } else {
+          menu.style.left = isRtl ? '0' : 'auto';
+          menu.style.right = isRtl ? 'auto' : '0';
+        }
         menu.innerHTML = LANG_OPTIONS.map(function (opt) {
           const active = opt.code === currentLang;
-          return '<button type="button" class="lang-menu-item' + (active ? ' active' : '') + '" data-pick-lang="' + opt.code + '">' +
+          return '<button type="button" class="lang-menu-item' + (active ? ' active' : '') + '" data-pick-lang="' + opt.code + '" role="menuitem">' +
             '<span class="lang-menu-left">' + buildFlagHtml(opt) + '<span class="lang-menu-name">' + opt.name + '</span></span>' +
             '<span class="lang-menu-right"><span class="lang-menu-code">' + opt.short + '</span>' + (active ? '<span class="lang-check">✓</span>' : '') + '</span>' +
           '</button>';
@@ -4019,9 +4025,14 @@
   }
 
   function closeAllLangMenus() {
-    ['landing-lang-menu', 'lang-switcher-menu'].forEach(function (id) {
-      const m = document.getElementById(id);
+    [
+      { btnId: 'landing-lang-btn', menuId: 'landing-lang-menu' },
+      { btnId: 'lang-switcher-btn', menuId: 'lang-switcher-menu' }
+    ].forEach(function (pair) {
+      const m = document.getElementById(pair.menuId);
+      const b = document.getElementById(pair.btnId);
       if (m) m.classList.add('hidden');
+      if (b) b.setAttribute('aria-expanded', 'false');
     });
   }
 
@@ -4034,6 +4045,9 @@
     if (willOpen) {
       renderLangSwitchers();
       el.classList.remove('hidden');
+      const btnId = menuId === 'landing-lang-menu' ? 'landing-lang-btn' : 'lang-switcher-btn';
+      const b = document.getElementById(btnId);
+      if (b) b.setAttribute('aria-expanded', 'true');
     }
   }
 
@@ -4102,7 +4116,9 @@
   }
 
   document.addEventListener('click', function (e) {
-    if (!e.target.closest('.lang-switcher-wrap')) closeAllLangMenus();
+    if (e.target && typeof e.target.closest === 'function' && !e.target.closest('.lang-switcher-wrap')) {
+      closeAllLangMenus();
+    }
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') closeAllLangMenus();
