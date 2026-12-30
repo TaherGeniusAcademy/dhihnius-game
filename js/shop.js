@@ -352,9 +352,17 @@
 
     findItem: findCatalogItem,
 
-    getRenderMode: function () { return state.renderMode || '3d'; },
+    getRenderMode: function () {
+      try {
+        const direct = localStorage.getItem('dhihnius_render_mode');
+        if (direct === '2d' || direct === '3d') return direct;
+      } catch (e) {}
+      return state.renderMode || '3d';
+    },
     setRenderMode: function (mode) {
-      state.renderMode = mode === '2d' ? '2d' : '3d';
+      const clean = mode === '2d' ? '2d' : '3d';
+      state.renderMode = clean;
+      try { localStorage.setItem('dhihnius_render_mode', clean); } catch (e) {}
       saveState();
       return state.renderMode;
     },

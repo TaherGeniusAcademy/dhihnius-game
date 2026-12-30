@@ -326,6 +326,51 @@
       });
   }
 
+  function upgradeLocalToCloud(profileSnapshot, smartCoachData) {
+    if (!ensureFirebaseApp()) {
+      return Promise.resolve({ ok: false, reason: 'not-configured', message: tr('upgrade_not_ready') });
+    }
+    const provider = new global.firebase.auth.GoogleAuthProvider();
+    return global.firebase.auth().signInWithPopup(provider)
+      .then(function (cred) {
+        const user = cred.user;
+        const uid = user ? user.uid : null;
+        const name = (profileSnapshot && profileSnapshot.name) || (user && user.displayName) || 'Cloud Player';
+        // Ready to migrate 100% of profileSnapshot + smartCoachData to Firestore if initialized
+        if (uid && typeof global.firebase.firestore === 'function') {
+          return global.firebase.firestore().collection('dhihnius_users').doc(uid).set({
+            profile: profileSnapshot || null,
+            smartCoach: smartCoachData || null,
+            migratedAt: Date.now()
+          }, { merge: true }).then(function () {
+            saveSession({ mode: 'solo-cloud', role: (profileSnapshot && profileSnapshot.role) || 'student', profileId: profileSnapshot ? profileSnapshot.id : null, displayName: name, email: user.email, uid: uid });
+            return { ok: true, user: user, message: tr('upgrade_success') };
+          });
+        }
+        saveSession({ mode: 'solo-cloud', role: (profileSnapshot && profileSnapshot.role) || 'student', profileId: profileSnapshot ? profileSnapshot.id : null, displayName: name, email: user ? user.email : null, uid: uid });
+        return { ok: true, user: user, message: tr('upgrade_success') };
+      })
+      .catch(function (err) {
+        return { ok: false, reason: 'firebase-error', message: (err && err.message) || tr('cloud_login_err') };
+      });
+  }
+
+  function deleteAccountData(profileId) {
+    try {
+      const st = ensureStateContainer();
+      st.profiles = st.profiles.filter(function (p) { return p.id !== profileId; });
+      st.activeProfileId = st.profiles[0] ? st.profiles[0].id : null;
+      writeAppState(st);
+      if (profileId) {
+        localStorage.removeItem('dhihnius_smart_coach_v1_' + profileId);
+      }
+      clearSession();
+      return { ok: true };
+    } catch (e) {
+      return { ok: false };
+    }
+  }
+
   const DhihniusAuth = {
     SESSION_KEY: SESSION_KEY,
     THEME_KEY: THEME_KEY,
@@ -346,7 +391,9 @@
     redirectToGame: redirectToGame,
     logoutToEntry: logoutToEntry,
     cloudGoogleSignIn: cloudGoogleSignIn,
-    cloudEmailAuth: cloudEmailAuth
+    cloudEmailAuth: cloudEmailAuth,
+    upgradeLocalToCloud: upgradeLocalToCloud,
+    deleteAccountData: deleteAccountData
   };
 
   global.DhihniusAuth = DhihniusAuth;

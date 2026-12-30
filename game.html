@@ -32,7 +32,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="style.css?v=20261230f" />
+  <link rel="stylesheet" href="style.css?v=20261230g" />
 </head>
 <body data-page-title-key="doc_title_game">
   <!-- Decorative subtle background blobs -->
@@ -61,14 +61,16 @@
     </div>
   </div>
 
-  <!-- Persistent Robot-Coder-Style Two-Row App Header -->
+  <!-- Persistent SSOT Two-Row App Header (NO duplicate Play, Store, or nav links!) -->
   <header class="app-header rc-header">
     <div class="rc-header-inner">
-      <!-- Row 1: Circular Brand/Avatar Badge + Title + Opposite Sync/Autosave Status Pills -->
+      <!-- Row 1: Interactive Player Avatar Trigger (start/right) + 2D|3D Switcher & Status Pills (end/left) -->
       <div class="rc-header-top">
-        <button type="button" id="btn-home" class="rc-brand-btn" data-i18n-title="tt_home" title="العودة للرئيسية">
+        <button type="button" id="btn-home" class="rc-brand-btn rc-avatar-trigger" data-i18n-title="player_settings" title="إعدادات اللاعب" aria-haspopup="dialog">
           <span class="rc-avatar-ring">
-            <img src="assets/genius-academy-logo.png" alt="Genius Academy" class="rc-avatar-img" />
+            <span id="header-player-avatar" class="header-player-avatar">
+              <img src="assets/genius-academy-logo.png" alt="Player" class="rc-avatar-img" />
+            </span>
             <span class="rc-online-dot" aria-hidden="true"></span>
           </span>
           <span class="rc-brand-text">
@@ -77,13 +79,22 @@
           </span>
         </button>
 
-        <div class="rc-status-stack">
-          <span id="header-sync-pill" class="rc-status-pill sync-local" data-i18n="sync_local_only">💾 حفظ محلي</span>
-          <span id="header-autosave-pill" class="rc-status-pill autosave-ok" data-i18n="autosave_ok">✓ حفظ آلي</span>
+        <div class="rc-top-end">
+          <!-- 2D | 3D Mode Switcher (Top-Left Area, persisted in dhihnius_render_mode) -->
+          <div class="render-toggle rc-top-render" role="group" aria-label="Render Mode">
+            <button type="button" class="toggle-opt" data-render="2d" id="btn-render-2d" data-i18n="mode_2d">2D</button>
+            <button type="button" class="toggle-opt active" data-render="3d" id="btn-render-3d" data-i18n="mode_3d">3D</button>
+            <span class="toggle-thumb" aria-hidden="true"></span>
+          </div>
+
+          <div class="rc-status-stack">
+            <span id="header-sync-pill" class="rc-status-pill sync-local" data-i18n="sync_local_only">💾 حفظ محلي</span>
+            <span id="header-autosave-pill" class="rc-status-pill autosave-ok" data-i18n="autosave_ok">✓ حفظ آلي</span>
+          </div>
         </div>
       </div>
 
-      <!-- Row 2: Action Pill Bar (scrollable on desktop/tablet, compact on mobile with Menu drawer!) -->
+      <!-- Row 2: Light, Focused Action Pill Bar (Single Source of Truth!) -->
       <div class="rc-action-bar">
         <button type="button" id="btn-main-menu" class="rc-pill-btn rc-menu-btn" aria-expanded="false" aria-controls="game-menu-drawer">
           <span aria-hidden="true">☰</span>
@@ -116,19 +127,11 @@
           </div>
         </div>
 
-        <!-- Home / Entry Page Pill -->
-        <button type="button" id="btn-logout" class="rc-pill-btn rc-desktop-pill" data-i18n-title="btn_logout" title="تسجيل الخروج / الصفحة الرئيسية">
+        <!-- Single Home / Training Entry Point -->
+        <button type="button" id="btn-logout" class="rc-pill-btn rc-desktop-pill" data-i18n-title="tt_home" title="الرئيسية">
           <span aria-hidden="true">🏠</span>
           <span data-i18n="header_home_short">الرئيسية</span>
         </button>
-
-        <!-- Segmented Quick View Group (Desktop/Tablet) -->
-        <div id="header-view-seg" class="rc-seg-group rc-desktop-pill hidden" role="group">
-          <button type="button" class="rc-seg-btn active" data-hview="play" data-i18n="hseg_play">🎮 اللعب</button>
-          <button type="button" class="rc-seg-btn" data-hview="stats" data-i18n="hseg_stats">📊 الإحصائيات</button>
-          <button type="button" class="rc-seg-btn" data-hview="mastery" data-i18n="hseg_mastery">🗺️ الخريطة والشارات</button>
-          <button type="button" class="rc-seg-btn" data-nav="avatar-studio" data-i18n="hseg_avatar">🎨 الأفاتار</button>
-        </div>
 
         <!-- Progress Stars & Streak Pill -->
         <div id="header-progress-pill" class="rc-pill-btn rc-progress-pill rc-desktop-pill hidden">
@@ -137,31 +140,16 @@
           <span>🔥 <strong id="header-streak-fire">0</strong></span>
         </div>
 
-        <!-- Explicit Stop Camera Button (ONLY shown while singleton stream is active) -->
-        <button type="button" id="btn-stop-camera-header" class="header-cam-stop hidden" data-i18n-title="btn_stop_cam_title" title="إيقاف الكاميرا وتحريرها">
-          <span data-i18n="btn_stop_cam">إيقاف الكاميرا 📷</span>
-        </button>
-
-        <!-- Soft Gold Shop + Coins Pill (SOLO MODE ONLY) -->
-        <button type="button" id="header-coins-btn" class="rc-pill-btn rc-shop-pill hidden" data-i18n-title="tt_coins" title="فتح متجر المكافآت">
-          <span aria-hidden="true">🛍️</span>
-          <span class="rc-shop-lbl" data-i18n="solo_shop_short">المتجر</span>
-          <span class="rc-coins-chip">🪙 <span id="header-coins-value">0</span></span>
-          <span id="header-shop-dot" class="shop-alert-dot hidden" title="New items available">✨</span>
-        </button>
-
         <!-- Badges Pill (SOLO MODE ONLY) -->
         <button type="button" id="btn-header-badges" class="rc-pill-btn rc-badges-pill rc-desktop-pill hidden">
           <span>🏅</span>
           <span id="header-badges-count">0/10</span>
         </button>
 
-        <!-- Dual Rendering Mode Toggle (2D / 3D) -->
-        <div class="render-toggle rc-desktop-pill" role="group" aria-label="Render Mode">
-          <button type="button" class="toggle-opt" data-render="2d" id="btn-render-2d">2D</button>
-          <button type="button" class="toggle-opt active" data-render="3d" id="btn-render-3d">3D</button>
-          <span class="toggle-thumb" aria-hidden="true"></span>
-        </div>
+        <!-- Explicit Stop Camera Button (ONLY shown while singleton stream is active) -->
+        <button type="button" id="btn-stop-camera-header" class="header-cam-stop hidden" data-i18n-title="btn_stop_cam_title" title="إيقاف الكاميرا وتحريرها">
+          <span data-i18n="btn_stop_cam">إيقاف الكاميرا 📷</span>
+        </button>
 
         <!-- Smartboard Fullscreen Toggle -->
         <button type="button" id="btn-fullscreen" class="icon-btn rc-desktop-pill" data-i18n-title="tt_fullscreen" title="ملء الشاشة للسبورة الذكية" aria-label="Fullscreen">
@@ -433,9 +421,9 @@
 
     <!-- ==================== 4. SOLO DASHBOARD (CLEAN MULTI-VIEW) ==================== -->
     <section id="screen-solo-hub" class="screen" aria-label="Solo Practice">
-      <!-- Slim Active Student Header (Avatar + Name + Coins + Daily Streak + Sign Out) -->
+      <!-- Slim Active Student Header (Avatar/Name open Player Settings Modal!) -->
       <div class="slim-student-header no-print">
-        <div class="ssh-identity">
+        <div class="ssh-identity ssh-open-settings" id="btn-card-open-settings" role="button" tabindex="0" data-i18n-title="player_settings" title="إعدادات اللاعب">
           <div class="ssh-portrait-box">
             <div id="solo-hero-portrait" class="solo-hero-portrait"></div>
           </div>
@@ -1085,6 +1073,61 @@
     </div>
   </div>
 
+  <!-- ==================== PLAYER SETTINGS MODAL (إعدادات اللاعب) ==================== -->
+  <div id="player-settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ps-modal-title">
+    <div class="ps-modal-card">
+      <div class="ps-modal-head">
+        <h3 id="ps-modal-title" data-i18n="player_settings">إعدادات اللاعب</h3>
+        <button type="button" id="btn-close-ps-modal" class="ps-close-btn" aria-label="Close">✕</button>
+      </div>
+
+      <!-- Profile Header -->
+      <div class="ps-profile-header">
+        <div class="ps-avatar-preview-box">
+          <div id="ps-avatar-preview" class="ps-avatar-preview"></div>
+        </div>
+        <div class="ps-profile-meta">
+          <strong id="ps-player-name" class="ps-player-name">—</strong>
+          <div class="ps-badges-row">
+            <span id="ps-role-badge" class="student-role-badge">🧑‍🎓 تلميذ</span>
+            <span id="ps-acct-badge" class="ps-acct-badge">💾 محلي</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Avatar Section -->
+      <div class="ps-section">
+        <div class="ps-section-label" data-i18n="avatar_section_label">الأفاتار والمظهر</div>
+        <button type="button" id="btn-ps-change-avatar" class="btn btn-primary btn-block" data-i18n="change_avatar">🎨 تغيير الأفاتار</button>
+      </div>
+
+      <!-- Local -> Cloud Account Upgrade (Visible ONLY for Local accounts) -->
+      <div id="ps-upgrade-card" class="ps-upgrade-card hidden">
+        <div class="ps-upgrade-text">
+          <strong data-i18n="upgrade_to_cloud">☁️ تحويل الحساب المحلي إلى سحابي</strong>
+          <small data-i18n="upgrade_to_cloud_desc">احتفظ بعملاتك، إحصائياتك، بيانات المدرب الذكي، الشارات، والأفاتار في السحابة لتلعب من أي جهاز.</small>
+        </div>
+        <button type="button" id="btn-ps-upgrade-cloud" class="btn btn-cta btn-block" data-i18n="upgrade_to_cloud">☁️ تحويل الحساب المحلي إلى سحابي</button>
+      </div>
+
+      <!-- Session & Danger Zone -->
+      <div class="ps-section ps-danger-zone">
+        <div class="ps-section-label danger" data-i18n="danger_zone">منطقة الحساب والخطر</div>
+        <button type="button" id="btn-ps-logout" class="btn btn-secondary btn-block" data-i18n="logout_player">🚪 خروج اللاعب</button>
+        <button type="button" id="btn-ps-delete" class="btn btn-danger-soft btn-block" data-i18n="delete_account">🗑️ إزالة الحساب</button>
+
+        <!-- Two-step Confirmation Panel -->
+        <div id="ps-delete-confirm-box" class="ps-delete-confirm hidden">
+          <p data-i18n="delete_confirm_msg">هل أنت متأكد من إزالة هذا الحساب وجميع بياناته نهائياً؟ لا يمكن التراجع عن هذا الإجراء.</p>
+          <div class="ps-confirm-actions">
+            <button type="button" id="btn-ps-confirm-delete" class="btn btn-danger" data-i18n="delete_confirm_yes">نعم، احذف الحساب نهائياً</button>
+            <button type="button" id="btn-ps-cancel-delete" class="btn btn-ghost" data-i18n="modal_cancel">إلغاء</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Custom In-App Confirmation Modal: Delete Local Account (NO browser confirm!) -->
   <div id="modal-delete-account" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
     <div class="modal-card">
@@ -1120,21 +1163,21 @@
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous" defer></script>
 
   <!-- Shared i18n, Catalog Translations & Session Auth -->
-  <script src="js/i18n.js?v=20261230f" defer></script>
-  <script src="js/i18n_catalog.js?v=20261230f" defer></script>
-  <script src="js/auth.js?v=20261230f" defer></script>
+  <script src="js/i18n.js?v=20261230g" defer></script>
+  <script src="js/i18n_catalog.js?v=20261230g" defer></script>
+  <script src="js/auth.js?v=20261230g" defer></script>
 
   <!-- Modular App Scripts (classic scripts so file:// works without a server!) -->
-  <script src="js/audio.js?v=20261230f" defer></script>
-  <script src="js/avatarBuilder.js?v=20261230f" defer></script>
-  <script src="js/shop.js?v=20261230f" defer></script>
-  <script src="js/coach.js?v=20261230f" defer></script>
-  <script src="js/smart_coach.js?v=20261230f" defer></script>
-  <script src="js/renderer2d.js?v=20261230f" defer></script>
-  <script src="js/renderer3d.js?v=20261230f" defer></script>
-  <script src="js/pose.js?v=20261230f" defer></script>
-  <script src="js/game.js?v=20261230f" defer></script>
-  <script src="js/classroom.js?v=20261230f" defer></script>
-  <script src="js/main.js?v=20261230f" defer></script>
+  <script src="js/audio.js?v=20261230g" defer></script>
+  <script src="js/avatarBuilder.js?v=20261230g" defer></script>
+  <script src="js/shop.js?v=20261230g" defer></script>
+  <script src="js/coach.js?v=20261230g" defer></script>
+  <script src="js/smart_coach.js?v=20261230g" defer></script>
+  <script src="js/renderer2d.js?v=20261230g" defer></script>
+  <script src="js/renderer3d.js?v=20261230g" defer></script>
+  <script src="js/pose.js?v=20261230g" defer></script>
+  <script src="js/game.js?v=20261230g" defer></script>
+  <script src="js/classroom.js?v=20261230g" defer></script>
+  <script src="js/main.js?v=20261230g" defer></script>
 </body>
 </html>

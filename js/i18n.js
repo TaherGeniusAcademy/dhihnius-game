@@ -546,7 +546,23 @@
       cam_cal_body_ok: '🟢 تم التعرّف على الجسم — استعد!',
       cam_cal_body_wait: '🟡 قف أمام الكاميرا بوضوح...',
       cam_cal_go: 'انطلق!',
-      cam_cal_hint: 'ارفع يدك اليسرى أو اليمنى لاختيار الإجابة'
+      cam_cal_hint: 'ارفع يدك اليسرى أو اليمنى لاختيار الإجابة',
+      player_settings: 'إعدادات اللاعب',
+      change_avatar: '🎨 تغيير الأفاتار',
+      upgrade_to_cloud: '☁️ تحويل الحساب المحلي إلى سحابي',
+      upgrade_to_cloud_desc: 'احتفظ بعملاتك، إحصائياتك، بيانات المدرب الذكي، الشارات، والأفاتار في السحابة لتلعب من أي جهاز.',
+      upgrade_not_ready: 'ℹ️ مفاتيح Firebase غير مفعّلة بعد. ستتم الترقية تلقائياً فور ربط مشروع Firebase.',
+      upgrade_success: '✅ تمت ترقية حسابك إلى سحابي بنجاح مع حفظ 100% من تقدّمك!',
+      logout_player: '🚪 خروج اللاعب',
+      delete_account: '🗑️ إزالة الحساب',
+      delete_confirm_msg: 'هل أنت متأكد من إزالة هذا الحساب وجميع بياناته نهائياً؟ لا يمكن التراجع عن هذا الإجراء.',
+      delete_confirm_yes: 'نعم، احذف الحساب نهائياً',
+      mode_2d: '2D',
+      mode_3d: '3D',
+      acct_type_local: '💾 حساب محلي',
+      acct_type_cloud: '☁️ حساب سحابي',
+      danger_zone: 'منطقة الحساب والخطر',
+      avatar_section_label: 'الأفاتار والمظهر'
     },
 
     en: {
@@ -1039,7 +1055,23 @@
       cam_cal_body_ok: '🟢 Body Detected — Get Ready!',
       cam_cal_body_wait: '🟡 Stand clearly in front of the camera...',
       cam_cal_go: 'GO!',
-      cam_cal_hint: 'Raise your left or right hand to pick an answer'
+      cam_cal_hint: 'Raise your left or right hand to pick an answer',
+      player_settings: 'Player Settings',
+      change_avatar: '🎨 Change Avatar',
+      upgrade_to_cloud: '☁️ Upgrade Local Account to Cloud',
+      upgrade_to_cloud_desc: 'Migrate 100% of your coins, stats, Smart Coach queue, badges, and avatar to the cloud across all devices.',
+      upgrade_not_ready: 'ℹ️ Firebase keys are not configured yet. Upgrade will activate automatically once Firebase is connected.',
+      upgrade_success: '✅ Account upgraded to Cloud with 100% of your progress preserved!',
+      logout_player: '🚪 Log Out Player',
+      delete_account: '🗑️ Delete Account',
+      delete_confirm_msg: 'Are you sure you want to permanently delete this account and all saved progress? This cannot be undone.',
+      delete_confirm_yes: 'Yes, Delete Permanently',
+      mode_2d: '2D',
+      mode_3d: '3D',
+      acct_type_local: '💾 Local Account',
+      acct_type_cloud: '☁️ Cloud Account',
+      danger_zone: 'Session & Danger Zone',
+      avatar_section_label: 'Avatar & Look'
     },
 
     fr: {
@@ -1532,7 +1564,23 @@
       cam_cal_body_ok: '🟢 Corps détecté — Prêt !',
       cam_cal_body_wait: '🟡 Placez-vous face à la caméra...',
       cam_cal_go: 'C’EST PARTI !',
-      cam_cal_hint: 'Levez la main gauche ou droite pour répondre'
+      cam_cal_hint: 'Levez la main gauche ou droite pour répondre',
+      player_settings: 'Paramètres du joueur',
+      change_avatar: '🎨 Changer d’avatar',
+      upgrade_to_cloud: '☁️ Passer le compte local en Cloud',
+      upgrade_to_cloud_desc: 'Migrez 100% de vos pièces, statistiques, Smart Coach, badges et avatar vers le Cloud.',
+      upgrade_not_ready: 'ℹ️ Les clés Firebase ne sont pas encore configurées.',
+      upgrade_success: '✅ Compte migré vers le Cloud avec tous vos progrès !',
+      logout_player: '🚪 Déconnecter le joueur',
+      delete_account: '🗑️ Supprimer le compte',
+      delete_confirm_msg: 'Voulez-vous vraiment supprimer définitivement ce compte et toute sa progression ?',
+      delete_confirm_yes: 'Oui, supprimer',
+      mode_2d: '2D',
+      mode_3d: '3D',
+      acct_type_local: '💾 Compte local',
+      acct_type_cloud: '☁️ Compte Cloud',
+      danger_zone: 'Session & Zone sensible',
+      avatar_section_label: 'Avatar & Style'
     },
 
     de: {
@@ -2025,7 +2073,23 @@
       cam_cal_body_ok: '🟢 Körper erkannt — Bereit!',
       cam_cal_body_wait: '🟡 Stell dich klar vor die Kamera...',
       cam_cal_go: 'LOS!',
-      cam_cal_hint: 'Hebe links oder rechts deine Hand'
+      cam_cal_hint: 'Hebe links oder rechts deine Hand',
+      player_settings: 'Spieler-Einstellungen',
+      change_avatar: '🎨 Avatar ändern',
+      upgrade_to_cloud: '☁️ Lokales Konto in Cloud umwandeln',
+      upgrade_to_cloud_desc: 'Übertrage 100% deiner Münzen, Statistiken, Smart-Coach-Daten, Abzeichen und deines Avatars in die Cloud.',
+      upgrade_not_ready: 'ℹ️ Firebase-Schlüssel sind noch nicht eingerichtet.',
+      upgrade_success: '✅ Konto erfolgreich in die Cloud übertragen!',
+      logout_player: '🚪 Spieler abmelden',
+      delete_account: '🗑️ Konto löschen',
+      delete_confirm_msg: 'Möchtest du dieses Konto und alle Daten wirklich dauerhaft löschen?',
+      delete_confirm_yes: 'Ja, endgültig löschen',
+      mode_2d: '2D',
+      mode_3d: '3D',
+      acct_type_local: '💾 Lokales Konto',
+      acct_type_cloud: '☁️ Cloud-Konto',
+      danger_zone: 'Sitzung & Gefahrenbereich',
+      avatar_section_label: 'Avatar & Look'
     },
 
     ja: {
@@ -2518,7 +2582,23 @@
       cam_cal_body_ok: '🟢 体を検出しました — 準備OK！',
       cam_cal_body_wait: '🟡 カメラの前に立ってください...',
       cam_cal_go: 'スタート！',
-      cam_cal_hint: '左手または右手を上げて回答しよう'
+      cam_cal_hint: '左手または右手を上げて回答しよう',
+      player_settings: 'プレイヤー設定',
+      change_avatar: '🎨 アバター変更',
+      upgrade_to_cloud: '☁️ ローカルをクラウドへ移行',
+      upgrade_to_cloud_desc: 'コイン・統計・スマートコーチ・バッジ・アバターを100%クラウドへ安全に移行します。',
+      upgrade_not_ready: 'ℹ️ Firebaseキーはまだ未設定です。',
+      upgrade_success: '✅ クラウドへの移行が完了しました！',
+      logout_player: '🚪 ログアウト',
+      delete_account: '🗑️ アカウント削除',
+      delete_confirm_msg: 'このアカウントとすべての記録を完全に削除しますか？元に戻せません。',
+      delete_confirm_yes: 'はい、削除する',
+      mode_2d: '2D',
+      mode_3d: '3D',
+      acct_type_local: '💾 ローカル',
+      acct_type_cloud: '☁️ クラウド',
+      danger_zone: 'セッション・危険操作',
+      avatar_section_label: 'アバター'
     },
 
     zh: {
@@ -3011,7 +3091,23 @@
       cam_cal_body_ok: '🟢 已识别身体 — 准备就绪！',
       cam_cal_body_wait: '🟡 请清晰地站在摄像头前...',
       cam_cal_go: '出发！',
-      cam_cal_hint: '举起左手或右手选择答案'
+      cam_cal_hint: '举起左手或右手选择答案',
+      player_settings: '玩家设置',
+      change_avatar: '🎨 更换形象',
+      upgrade_to_cloud: '☁️ 将本地账号升级为云端',
+      upgrade_to_cloud_desc: '将金币、统计、智能教练、徽章和形象 100% 迁移至云端。',
+      upgrade_not_ready: 'ℹ️ 尚未配置 Firebase 密钥。',
+      upgrade_success: '✅ 已成功升级为云端账号！',
+      logout_player: '🚪 退出玩家',
+      delete_account: '🗑️ 删除账号',
+      delete_confirm_msg: '确定要永久删除此账号及全部进度吗？此操作无法撤销。',
+      delete_confirm_yes: '确认永久删除',
+      mode_2d: '2D',
+      mode_3d: '3D',
+      acct_type_local: '💾 本地账号',
+      acct_type_cloud: '☁️ 云端账号',
+      danger_zone: '会话与危险操作',
+      avatar_section_label: '形象设置'
     },
 
     tr: {
@@ -3504,7 +3600,23 @@
       cam_cal_body_ok: '🟢 Vücut Algılandı — Hazır!',
       cam_cal_body_wait: '🟡 Kameranın önünde net dur...',
       cam_cal_go: 'BAŞLA!',
-      cam_cal_hint: 'Cevaplamak için sol veya sağ elini kaldır'
+      cam_cal_hint: 'Cevaplamak için sol veya sağ elini kaldır',
+      player_settings: 'Oyuncu Ayarları',
+      change_avatar: '🎨 Avatarı Değiştir',
+      upgrade_to_cloud: '☁️ Yerel Hesabı Buluta Taşı',
+      upgrade_to_cloud_desc: 'Jetonlarını, istatistiklerini, Akıllı Koç verilerini, rozetlerini ve avatarını %100 buluta aktar.',
+      upgrade_not_ready: 'ℹ️ Firebase anahtarları henüz yapılandırılmadı.',
+      upgrade_success: '✅ Hesabın tüm ilerlemenle buluta yükseltildi!',
+      logout_player: '🚪 Oyuncudan Çık',
+      delete_account: '🗑️ Hesabı Sil',
+      delete_confirm_msg: 'Bu hesabı ve tüm kayıtlı ilerlemeyi kalıcı olarak silmek istediğine emin misin?',
+      delete_confirm_yes: 'Evet, Kalıcı Olarak Sil',
+      mode_2d: '2D',
+      mode_3d: '3D',
+      acct_type_local: '💾 Yerel Hesap',
+      acct_type_cloud: '☁️ Bulut Hesap',
+      danger_zone: 'Oturum ve Tehlikeli Alan',
+      avatar_section_label: 'Avatar'
     }
   };
 

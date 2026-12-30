@@ -35,6 +35,8 @@
   let activeStage = null;
   let activeStageMountId = null;
   let soloPortraitStage = null;
+  let headerAvatarStage = null;
+  let psAvatarStage = null;
   let currentSession = null;
   let activeAppSession = null;
   let isTeacherTrial = false;
@@ -73,6 +75,64 @@
     if (soloPortraitStage && soloPortraitStage.updateConfig) {
       soloPortraitStage.updateConfig(Shop.getEquippedConfig());
     }
+    mountHeaderAvatar();
+  }
+
+  function mountHeaderAvatar() {
+    const mount = $('header-player-avatar');
+    if (!mount || !App.create2DRenderer) return;
+    if (headerAvatarStage && headerAvatarStage.dispose) {
+      headerAvatarStage.dispose();
+      headerAvatarStage = null;
+    }
+    mount.innerHTML = '';
+    headerAvatarStage = App.create2DRenderer(mount);
+    if (headerAvatarStage && headerAvatarStage.updateConfig) {
+      const cfg = (currentScreen === 'classroom-setup' || currentScreen === 'classroom-ready')
+        ? Shop.getDefaultConfig()
+        : Shop.getEquippedConfig();
+      headerAvatarStage.updateConfig(cfg);
+    }
+  }
+
+  function disposePsAvatar() {
+    if (psAvatarStage && psAvatarStage.dispose) psAvatarStage.dispose();
+    psAvatarStage = null;
+  }
+
+  function openPlayerSettingsModal() {
+    const modal = $('player-settings-modal');
+    if (!modal) return;
+    const profile = Shop.getActiveProfile();
+    const isCloud = Boolean(activeAppSession && activeAppSession.mode === 'solo-cloud');
+    const isTeacher = Boolean(activeAppSession && activeAppSession.role === 'teacher');
+    const displayName = (!profile.isVirtual && profile.name)
+      ? profile.name
+      : ((activeAppSession && activeAppSession.displayName) || tr('default_hero'));
+
+    if ($('ps-player-name')) $('ps-player-name').textContent = displayName;
+    if ($('ps-role-badge')) $('ps-role-badge').textContent = isTeacher ? tr('role_badge_teacher') : tr('role_badge_student');
+    if ($('ps-acct-badge')) $('ps-acct-badge').textContent = isCloud ? tr('acct_type_cloud') : tr('acct_type_local');
+    if ($('ps-upgrade-card')) $('ps-upgrade-card').classList.toggle('hidden', isCloud);
+    if ($('ps-delete-confirm-box')) $('ps-delete-confirm-box').classList.add('hidden');
+
+    const prevMount = $('ps-avatar-preview');
+    if (prevMount && App.create2DRenderer) {
+      disposePsAvatar();
+      prevMount.innerHTML = '';
+      psAvatarStage = App.create2DRenderer(prevMount);
+      if (psAvatarStage && psAvatarStage.updateConfig) {
+        psAvatarStage.updateConfig(Shop.getEquippedConfig());
+      }
+    }
+    modal.classList.remove('hidden');
+  }
+
+  function closePlayerSettingsModal() {
+    disposePsAvatar();
+    const modal = $('player-settings-modal');
+    if (modal) modal.classList.add('hidden');
+    if ($('ps-delete-confirm-box')) $('ps-delete-confirm-box').classList.add('hidden');
   }
 
   function goToPrimaryScreen() {
@@ -264,9 +324,7 @@
     const profile = Shop.getActiveProfile();
     const showCoins = isSoloModeScreen(currentScreen);
 
-    // STRICT MODE SEPARATION: hide coins/shop/solo pills outside Solo Mode!
-    $('header-coins-btn').classList.toggle('hidden', !showCoins);
-    if ($('header-view-seg')) $('header-view-seg').classList.toggle('hidden', !showCoins);
+    // STRICT MODE SEPARATION: hide solo progress/badges pills outside Solo Mode!
     if ($('header-progress-pill')) $('header-progress-pill').classList.toggle('hidden', !showCoins);
     if ($('btn-header-badges')) $('btn-header-badges').classList.toggle('hidden', !showCoins);
     if ($('drawer-solo-links')) $('drawer-solo-links').classList.toggle('hidden', !showCoins);
@@ -285,9 +343,6 @@
     if (hThemeLbl) hThemeLbl.textContent = tr('theme_' + Shop.getUiTheme());
 
     if (showCoins) {
-      $('header-coins-value').textContent = String(profile.coins);
-      const affordable = Shop.getAffordableUnownedCount();
-      $('header-shop-dot').classList.toggle('hidden', affordable <= 0 || currentScreen === 'shop');
       const mastered = Shop.getMasteredCount();
       if ($('header-mastery-stars')) $('header-mastery-stars').textContent = mastered + '/10';
       if ($('header-badges-count')) $('header-badges-count').textContent = mastered + '/10';
@@ -295,6 +350,7 @@
       if ($('header-streak-fire')) $('header-streak-fire').textContent = String(kpi.streak || 0);
     }
     syncHeaderViewSeg();
+    mountHeaderAvatar();
 
     $('mute-icon').textContent = Sound.isMuted() ? '🔇' : '🔊';
 
@@ -1831,9 +1887,13 @@
       });
     }
 
-    // Header Logout / Back to Entry button (preserves local profiles/coins!)
+    // Header Home button -> single entry point to active home/play view (NOT logout!)
     const logoutBtn = $('btn-logout');
-    if (logoutBtn) logoutBtn.addEventListener('click', backToEntryPage);
+    if (logoutBtn) logoutBtn.addEventListener('click', function () {
+      Sound.click();
+      goToPrimaryScreen();
+      if (currentScreen === 'solo-hub') switchSoloView('play');
+    });
 
     // Slide-out Menu Drawer + Header Quick Action Pills
     const btnMainMenu = $('btn-main-menu');
@@ -1864,11 +1924,80 @@
       });
     });
 
-    // Header brand button navigates to role's primary dashboard (index.html is the single Home page!)
+    // Interactive Player Avatar Trigger (Header + Summary Card) -> Open Player Settings Modal!
     $('btn-home').addEventListener('click', function () {
       Sound.click();
-      goToPrimaryScreen();
+      openPlayerSettingsModal();
     });
+    const cardOpenSettings = $('btn-card-open-settings');
+    if (cardOpenSettings) {
+      cardOpenSettings.addEventListener('click', function () { Sound.click(); openPlayerSettingsModal(); });
+      cardOpenSettings.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); Sound.click(); openPlayerSettingsModal(); }
+      });
+    }
+
+    // Player Settings Modal Handlers
+    const btnClosePs = $('btn-close-ps-modal');
+    if (btnClosePs) btnClosePs.addEventListener('click', function () { Sound.click(); closePlayerSettingsModal(); });
+    const psModal = $('player-settings-modal');
+    if (psModal) psModal.addEventListener('click', function (e) { if (e.target === psModal) closePlayerSettingsModal(); });
+    const btnPsChangeAv = $('btn-ps-change-avatar');
+    if (btnPsChangeAv) {
+      btnPsChangeAv.addEventListener('click', function () {
+        Sound.click();
+        closePlayerSettingsModal();
+        showScreen('avatar-studio');
+      });
+    }
+    const btnPsUpgrade = $('btn-ps-upgrade-cloud');
+    if (btnPsUpgrade && Auth) {
+      btnPsUpgrade.addEventListener('click', function () {
+        Sound.click();
+        const prof = Shop.getActiveProfile();
+        let scData = null;
+        try {
+          const rawSc = localStorage.getItem('dhihnius_smart_coach_v1_' + (prof.id || 'guest'));
+          scData = rawSc ? JSON.parse(rawSc) : null;
+        } catch (e) {}
+        Auth.upgradeLocalToCloud(prof, scData).then(function (res) {
+          showToast(res.message, res.ok ? 'success' : 'gold');
+          if (res.ok) {
+            activeAppSession = Auth.getSession();
+            syncHeader();
+            closePlayerSettingsModal();
+          }
+        });
+      });
+    }
+    const btnPsLogout = $('btn-ps-logout');
+    if (btnPsLogout) btnPsLogout.addEventListener('click', function () { closePlayerSettingsModal(); backToEntryPage(); });
+    const btnPsDelete = $('btn-ps-delete');
+    if (btnPsDelete) {
+      btnPsDelete.addEventListener('click', function () {
+        Sound.click();
+        const box = $('ps-delete-confirm-box');
+        if (box) box.classList.remove('hidden');
+      });
+    }
+    const btnPsCancelDel = $('btn-ps-cancel-delete');
+    if (btnPsCancelDel) {
+      btnPsCancelDel.addEventListener('click', function () {
+        Sound.click();
+        const box = $('ps-delete-confirm-box');
+        if (box) box.classList.add('hidden');
+      });
+    }
+    const btnPsConfirmDel = $('btn-ps-confirm-delete');
+    if (btnPsConfirmDel && Auth) {
+      btnPsConfirmDel.addEventListener('click', function () {
+        const prof = Shop.getActiveProfile();
+        Sound.wrong();
+        Auth.deleteAccountData(prof && !prof.isVirtual ? prof.id : null);
+        closePlayerSettingsModal();
+        global.location.href = 'index.html';
+      });
+    }
 
     // Teacher Dashboard buttons
     const btnTeacherCls = $('btn-teacher-open-classroom');
@@ -1898,7 +2027,6 @@
     // Leaderboard Home button -> Entry Page (index.html)
     const btnLbHome = $('btn-lb-home');
     if (btnLbHome) btnLbHome.addEventListener('click', backToEntryPage);
-    $('header-coins-btn').addEventListener('click', function () { Sound.click(); showScreen('shop'); });
     $('btn-render-2d').addEventListener('click', function () { setRenderMode('2d'); });
     $('btn-render-3d').addEventListener('click', function () { setRenderMode('3d'); });
     $('btn-mute').addEventListener('click', function () { Sound.toggleMute(); syncHeader(); });
@@ -2220,6 +2348,7 @@
       Sound.mastery();
       showToast(tr('studio_saved_toast'), 'gold');
       renderAvatarStudio();
+      mountHeaderAvatar();
       if (activeStage) activeStage.playDance();
     });
 
@@ -2316,6 +2445,7 @@
     // Keyboard shortcuts (Space on Ready Gate, 1-4 Mouse, Arrows Camera)
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
+        if ($('player-settings-modal') && !$('player-settings-modal').classList.contains('hidden')) { closePlayerSettingsModal(); return; }
         if (!$('modal-delete-account').classList.contains('hidden')) { closeDeleteAccountModal(); return; }
         if (!$('modal-delete-roster').classList.contains('hidden')) { $('modal-delete-roster').classList.add('hidden'); return; }
       }
