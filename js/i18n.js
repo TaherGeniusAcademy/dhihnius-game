@@ -521,7 +521,16 @@
       coach_ch_recall_title: 'مراجعة الأخطاء الذكية',
       coach_ch_recall_sub: '{n} حقائق تنتظر إتقانك',
       coach_ch_mixed_title: 'جولة شاملة متوازنة',
-      coach_ch_mixed_sub: '× + − ÷ • 45 ثانية'
+      coach_ch_mixed_sub: '× + − ÷ • 45 ثانية',
+      snav_play: '🏠 التدريب',
+      snav_stats: '📊 الإحصائيات',
+      snav_mastery: '🗺️ الإتقان والشارات',
+      snav_avatar: '🎨 صانع الأفاتار',
+      solo_quick_setup_title: '⚡ إعداد سريع للجولة',
+      solo_play_start_big: 'ابدأ التدريب ▶',
+      coach_view_stats_cta: 'عرض الإحصائيات ←',
+      mastery_view_title: '🗺️ الإتقان والمهام والشارات',
+      btn_signout_short: '🔄 تبديل الحساب'
     },
 
     en: {
@@ -989,7 +998,16 @@
       coach_ch_recall_title: 'Smart Mistakes Review',
       coach_ch_recall_sub: '{n} facts ready to conquer',
       coach_ch_mixed_title: 'Balanced Mixed Round',
-      coach_ch_mixed_sub: '× + − ÷ • 45s'
+      coach_ch_mixed_sub: '× + − ÷ • 45s',
+      snav_play: '🏠 Play',
+      snav_stats: '📊 Progress & Stats',
+      snav_mastery: '🗺️ Mastery & Badges',
+      snav_avatar: '🎨 Avatar Studio',
+      solo_quick_setup_title: '⚡ Quick Practice Setup',
+      solo_play_start_big: 'Start Practice ▶',
+      coach_view_stats_cta: 'View Stats →',
+      mastery_view_title: '🗺️ Mastery, Quests & Badges',
+      btn_signout_short: '🔄 Switch'
     },
 
     fr: {
@@ -1457,7 +1475,16 @@
       coach_ch_recall_title: 'Révision intelligente',
       coach_ch_recall_sub: '{n} calculs à revoir',
       coach_ch_mixed_title: 'Manche mixte équilibrée',
-      coach_ch_mixed_sub: '× + − ÷ • 45s'
+      coach_ch_mixed_sub: '× + − ÷ • 45s',
+      snav_play: '🏠 Entraînement',
+      snav_stats: '📊 Statistiques',
+      snav_mastery: '🗺️ Maîtrise & Badges',
+      snav_avatar: '🎨 Studio Avatar',
+      solo_quick_setup_title: '⚡ Réglage rapide',
+      solo_play_start_big: 'Commencer ▶',
+      coach_view_stats_cta: 'Voir stats →',
+      mastery_view_title: '🗺️ Maîtrise, Missions & Badges',
+      btn_signout_short: '🔄 Changer'
     },
 
     de: {
@@ -1925,7 +1952,16 @@
       coach_ch_recall_title: 'Fehler-Wiederholung',
       coach_ch_recall_sub: '{n} Aufgaben zum Üben',
       coach_ch_mixed_title: 'Ausgewogener Mix',
-      coach_ch_mixed_sub: '× + − ÷ • 45s'
+      coach_ch_mixed_sub: '× + − ÷ • 45s',
+      snav_play: '🏠 Training',
+      snav_stats: '📊 Statistiken',
+      snav_mastery: '🗺️ Meister & Abzeichen',
+      snav_avatar: '🎨 Avatar-Studio',
+      solo_quick_setup_title: '⚡ Schnelleinstellungen',
+      solo_play_start_big: 'Training starten ▶',
+      coach_view_stats_cta: 'Statistiken →',
+      mastery_view_title: '🗺️ Meister, Missionen & Abzeichen',
+      btn_signout_short: '🔄 Wechseln'
     },
 
     ja: {
@@ -2393,7 +2429,16 @@
       coach_ch_recall_title: '苦手問題復習',
       coach_ch_recall_sub: '{n}問を復習',
       coach_ch_mixed_title: 'バランスミックス',
-      coach_ch_mixed_sub: '× + − ÷ • 45秒'
+      coach_ch_mixed_sub: '× + − ÷ • 45秒',
+      snav_play: '🏠 トレーニング',
+      snav_stats: '📊 成績・統計',
+      snav_mastery: '🗺️ 習熟・バッジ',
+      snav_avatar: '🎨 アバター',
+      solo_quick_setup_title: '⚡ クイック設定',
+      solo_play_start_big: '練習スタート ▶',
+      coach_view_stats_cta: '統計を見る →',
+      mastery_view_title: '🗺️ 習熟・ミッション・バッジ',
+      btn_signout_short: '🔄 切替'
     },
 
     zh: {
@@ -2861,7 +2906,16 @@
       coach_ch_recall_title: '错题智能复习',
       coach_ch_recall_sub: '{n} 道题待巩固',
       coach_ch_mixed_title: '均衡混合轮',
-      coach_ch_mixed_sub: '× + − ÷ • 45秒'
+      coach_ch_mixed_sub: '× + − ÷ • 45秒',
+      snav_play: '🏠 练习',
+      snav_stats: '📊 进度与统计',
+      snav_mastery: '🗺️ 掌握与徽章',
+      snav_avatar: '🎨 形象工坊',
+      solo_quick_setup_title: '⚡ 快速练习设置',
+      solo_play_start_big: '开始练习 ▶',
+      coach_view_stats_cta: '查看统计 →',
+      mastery_view_title: '🗺️ 掌握图、任务与徽章',
+      btn_signout_short: '🔄 切换'
     },
 
     tr: {
@@ -3329,7 +3383,16 @@
       coach_ch_recall_title: 'Akıllı Tekrar',
       coach_ch_recall_sub: '{n} soru bekliyor',
       coach_ch_mixed_title: 'Dengeli Karışık Tur',
-      coach_ch_mixed_sub: '× + − ÷ • 45sn'
+      coach_ch_mixed_sub: '× + − ÷ • 45sn',
+      snav_play: '🏠 Antrenman',
+      snav_stats: '📊 İstatistikler',
+      snav_mastery: '🗺️ Ustalık & Rozet',
+      snav_avatar: '🎨 Avatar',
+      solo_quick_setup_title: '⚡ Hızlı Ayar',
+      solo_play_start_big: 'Antrenmana Başla ▶',
+      coach_view_stats_cta: 'İstatistikler →',
+      mastery_view_title: '🗺️ Ustalık, Görevler & Rozetler',
+      btn_signout_short: '🔄 Değiştir'
     }
   };
 

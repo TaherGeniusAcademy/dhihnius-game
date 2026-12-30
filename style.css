@@ -4295,4 +4295,326 @@ button {
     max-height: none !important;
     overflow: visible !important;
   }
+  body.printing-student-report #solo-view-stats {
+    display: block !important;
+  }
+  body.printing-student-report #solo-view-play,
+  body.printing-student-report #solo-view-mastery,
+  body.printing-student-report .slim-student-header,
+  body.printing-student-report .student-nav-bar {
+    display: none !important;
+  }
+}
+
+/* ==================== Clean Multi-View Student Dashboard ==================== */
+.slim-student-header {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 22px;
+  padding: 12px 18px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  box-shadow: var(--shadow-soft);
+}
+
+.ssh-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.ssh-portrait-box {
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 2.5px solid var(--blue);
+  background: var(--surface-soft);
+  flex-shrink: 0;
+  box-shadow: 0 6px 16px rgba(45, 140, 255, 0.18);
+}
+
+.ssh-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ssh-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ssh-name {
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: var(--text);
+}
+
+.ssh-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ssh-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* 4-Tab Pill Navigation Menu */
+.student-nav-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 7px;
+  margin-bottom: 20px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow-soft);
+}
+
+.snav-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1.5px solid transparent;
+  transition: all 0.16s ease;
+  white-space: nowrap;
+}
+
+.snav-tab:hover {
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+.snav-tab.active {
+  background: linear-gradient(135deg, var(--blue) 0%, var(--purple) 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(45, 140, 255, 0.28);
+}
+
+.snav-tab .snav-icon {
+  display: none;
+  font-size: 1.25rem;
+}
+
+.snav-avatar-tab {
+  color: var(--purple-dark);
+}
+
+[data-ui-theme="dark"] .snav-avatar-tab,
+[data-ui-theme="neon"] .snav-avatar-tab {
+  color: #c4b5fd;
+}
+
+/* Multi-view stack spacing */
+.solo-view {
+  animation: fadeInView 0.2s ease;
+}
+
+@keyframes fadeInView {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.play-home-stack {
+  max-width: 820px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mastery-view-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Slim Daily Challenge Card */
+.daily-slim-card {
+  background: linear-gradient(135deg, rgba(254, 243, 199, 0.94) 0%, rgba(224, 242, 254, 0.95) 100%);
+  border: 2px solid #f59e0b;
+  border-radius: 20px;
+  padding: 15px 18px;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  box-shadow: var(--shadow-soft);
+}
+
+[data-ui-theme="dark"] .daily-slim-card,
+[data-ui-theme="neon"] .daily-slim-card {
+  background: linear-gradient(135deg, rgba(69, 26, 3, 0.72) 0%, rgba(12, 74, 110, 0.72) 100%);
+  color: #f8fafc;
+}
+
+.daily-slim-main {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.daily-slim-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.98rem;
+}
+
+.daily-slim-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.daily-slim-progress-row .daily-bar-track {
+  flex: 1;
+}
+
+.daily-slim-frac {
+  font-size: 0.8rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.daily-completed-slim {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+/* 1-Line Coach Tip Pill */
+.coach-tip-pill {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: var(--shadow-soft);
+}
+
+.ctp-icon {
+  font-size: 1.2rem;
+  flex-shrink: 0;
+}
+
+.ctp-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ctp-link {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(45, 140, 255, 0.12);
+  color: var(--blue-dark);
+  font-size: 0.78rem;
+  font-weight: 900;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.14s ease;
+}
+
+[data-ui-theme="dark"] .ctp-link,
+[data-ui-theme="neon"] .ctp-link {
+  color: #93c5fd;
+}
+
+.ctp-link:hover {
+  background: rgba(45, 140, 255, 0.22);
+}
+
+/* Focused Quick Practice Setup Card */
+.quick-setup-card {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.quick-setup-title {
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: var(--text);
+}
+
+.quick-setup-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.btn-start-hero {
+  padding: 16px 24px;
+  font-size: 1.18rem;
+  border-radius: 18px;
+}
+
+@media (max-width: 720px) {
+  .quick-setup-row-2 {
+    grid-template-columns: 1fr;
+  }
+  .coach-tip-pill {
+    border-radius: 16px;
+    flex-wrap: wrap;
+  }
+  .ctp-text {
+    white-space: normal;
+  }
+  .student-nav-bar {
+    gap: 5px;
+    padding: 5px;
+  }
+  .snav-tab {
+    flex-direction: column;
+    gap: 2px;
+    padding: 9px 4px;
+    font-size: 0.7rem;
+  }
+  .snav-tab .snav-icon {
+    display: inline;
+  }
+  .ssh-identity {
+    width: 100%;
+  }
+  .ssh-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
 }

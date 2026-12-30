@@ -112,8 +112,34 @@
   let studioAutoSpin = false;
   let activeMasteryOp = 'mul';
   let activeHeatmapOp = 'mul';
+  let activeSoloView = 'play';
   let currentProblemShownAt = 0;
   let dailyCountdownInterval = null;
+
+  function switchSoloView(viewId) {
+    const clean = (viewId === 'stats' || viewId === 'mastery') ? viewId : 'play';
+    activeSoloView = clean;
+    document.querySelectorAll('[data-solo-view]').forEach(function (tab) {
+      const isAct = tab.getAttribute('data-solo-view') === clean;
+      tab.classList.toggle('active', isAct);
+      tab.setAttribute('aria-selected', String(isAct));
+    });
+    ['play', 'stats', 'mastery'].forEach(function (v) {
+      const sec = $('solo-view-' + v);
+      if (sec) {
+        sec.classList.toggle('hidden', v !== clean);
+        sec.classList.toggle('active', v === clean);
+      }
+    });
+    if (clean === 'stats') {
+      // Crisp SVG charts re-render on tab open so sizing is always exact
+      renderAnalyticsDashboard(Shop.getActiveProfile());
+      renderDailyChallengeAndCoach(Shop.getActiveProfile());
+    }
+    if (clean === 'mastery') {
+      renderAnalyticsDashboard(Shop.getActiveProfile());
+    }
+  }
 
   // Delete modal targets (NO browser confirm() / alert()!)
   let pendingDeleteProfileId = null;
@@ -214,6 +240,9 @@
 
     document.querySelectorAll('[data-setting="render"] .seg-btn').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-val') === mode);
+    });
+    document.querySelectorAll('[data-render-pick]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-render-pick') === mode);
     });
     Classroom.setConfig('render', mode);
 
@@ -608,8 +637,12 @@
       stopDailyCountdown();
     }
 
-    // Adaptive Coach Insights
+    // Adaptive Coach Insights + 1-line Coach Tip Pill on Home/Play View
     const insights = Coach.buildCoachInsights(profile, tr);
+    const tipLine = $('coach-tip-line');
+    if (tipLine && insights.messages && insights.messages[0]) {
+      tipLine.textContent = insights.messages[0].text;
+    }
     const msgWrap = $('coach-messages-list');
     if (msgWrap) {
       msgWrap.innerHTML = '';
@@ -775,6 +808,15 @@
 
     renderDailyChallengeAndCoach(profile);
     renderAnalyticsDashboard(profile);
+
+    // Sync active 2D/3D toggle inside Quick Practice Setup
+    const curRender = Shop.getRenderMode();
+    document.querySelectorAll('[data-render-pick]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-render-pick') === curRender);
+    });
+
+    // Ensure active tabbed view stays crisp
+    switchSoloView(activeSoloView);
 
     const daily = Shop.getDailyMissions();
     $('daily-missions-date').textContent = tr('mission_date', { date: daily.date });
@@ -1638,10 +1680,6 @@
       });
     }
 
-    // Solo Hub Back to Entry button
-    const btnSoloBack = $('btn-solo-back-entry');
-    if (btnSoloBack) btnSoloBack.addEventListener('click', backToEntryPage);
-
     // Leaderboard Home button -> Entry Page (index.html)
     const btnLbHome = $('btn-lb-home');
     if (btnLbHome) btnLbHome.addEventListener('click', backToEntryPage);
@@ -1792,6 +1830,34 @@
 
     $('btn-ready-end-to-lb').addEventListener('click', function () { finishClassroomEarlyToLeaderboard(); });
     $('btn-ready-cancel').addEventListener('click', function () { Sound.click(); PoseTracker.setDetectionPaused(true); showScreen('classroom-setup'); });
+
+    // Clean Multi-View Student Dashboard Navigation Tabs
+    document.querySelectorAll('[data-solo-view]').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        Sound.click();
+        switchSoloView(tab.getAttribute('data-solo-view'));
+      });
+    });
+
+    // Quick link inside 1-line Coach Tip Pill -> Stats View
+    const btnCoachStats = $('btn-coach-open-stats');
+    if (btnCoachStats) {
+      btnCoachStats.addEventListener('click', function () {
+        Sound.click();
+        switchSoloView('stats');
+      });
+    }
+
+    // 2D / 3D quick toggle inside Practice Setup Card
+    document.querySelectorAll('[data-render-pick]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const picked = btn.getAttribute('data-render-pick');
+        setRenderMode(picked);
+        document.querySelectorAll('[data-render-pick]').forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-render-pick') === Shop.getRenderMode());
+        });
+      });
+    });
 
     // Active Student Header: Sign Out / Switch Account -> index.html
     const btnSwitchAcc = $('btn-solo-switch-account');
