@@ -175,10 +175,13 @@
   const GameEngine = {
     createSession: function (opts) {
       const duration = Math.max(10, Math.min(300, Number(opts.duration) || 30));
+      const tr = function (k) {
+        return (global.DhihniusI18n && global.DhihniusI18n.t) ? global.DhihniusI18n.t(k) : k;
+      };
       return {
         mode: opts.mode || 'solo',
-        playerName: opts.playerName || 'بطل',
-        roundLabel: opts.roundLabel || 'تدريب فردي',
+        playerName: opts.playerName || tr('default_hero'),
+        roundLabel: opts.roundLabel || tr('default_solo_label'),
         operation: opts.operation || 'mul',
         subOption: opts.subOption || 'all',
         duration: duration,

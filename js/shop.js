@@ -154,14 +154,41 @@
     };
   }
 
-  function createDefaultProfile(name, idx) {
+  function tr(key, vars) {
+    if (global.DhihniusI18n && typeof global.DhihniusI18n.t === 'function') {
+      return global.DhihniusI18n.t(key, vars);
+    }
+    return key;
+  }
+
+  function isUntouchedStarterProfile(p) {
+    return Boolean(
+      p &&
+      p.name === 'بطل الأكاديمية' &&
+      (p.totalAnswered || 0) === 0 &&
+      (p.bestStreak || 0) === 0 &&
+      (p.coins === 60 || p.coins === undefined) &&
+      !p.role
+    );
+  }
+
+  function createVirtualProfile() {
+    const vp = createDefaultProfile('', 0, 'student');
+    vp.isVirtual = true;
+    vp.id = '__virtual__';
+    vp.coins = 0;
+    return vp;
+  }
+
+  function createDefaultProfile(name, idx, role) {
     const tableStats = {};
     for (let i = 1; i <= 10; i++) {
       tableStats[String(i)] = { correct: 0, attempts: 0, streak: 0, mastered: false, recent: [] };
     }
     return {
       id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
-      name: name || 'بطل الأكاديمية',
+      name: (name || '').trim(),
+      role: role === 'teacher' ? 'teacher' : 'student',
       avatarColor: PROFILE_COLORS[(idx || 0) % PROFILE_COLORS.length],
       coins: 60,
       totalCorrect: 0,
@@ -239,13 +266,12 @@
   }
 
   function createDefaultState() {
-    const starter = createDefaultProfile('بطل الأكاديمية', 0);
     return {
       version: 2,
       renderMode: '3d',
       uiTheme: 'light',
-      activeProfileId: starter.id,
-      profiles: [starter]
+      activeProfileId: null,
+      profiles: []
     };
   }
 
@@ -256,12 +282,14 @@
       const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
       if (!raw) return createDefaultState();
       const parsed = JSON.parse(raw);
-      if (!parsed || !Array.isArray(parsed.profiles) || parsed.profiles.length === 0) {
+      if (!parsed || typeof parsed !== 'object') {
         return createDefaultState();
       }
+      if (!Array.isArray(parsed.profiles)) parsed.profiles = [];
+      parsed.profiles = parsed.profiles.filter(function (p) { return !isUntouchedStarterProfile(p); });
       parsed.profiles.forEach(normalizeProfile);
       if (!parsed.activeProfileId || !parsed.profiles.some(function (p) { return p.id === parsed.activeProfileId; })) {
-        parsed.activeProfileId = parsed.profiles[0].id;
+        parsed.activeProfileId = parsed.profiles[0] ? parsed.profiles[0].id : null;
       }
       if (parsed.renderMode !== '2d' && parsed.renderMode !== '3d') parsed.renderMode = '3d';
       if (UI_THEMES.indexOf(parsed.uiTheme) === -1) parsed.uiTheme = 'light';
@@ -279,6 +307,9 @@
   }
 
   function getActiveProfile() {
+    if (!state.profiles || state.profiles.length === 0) {
+      return createVirtualProfile();
+    }
     let found = state.profiles.find(function (p) { return p.id === state.activeProfileId; });
     if (!found) {
       found = state.profiles[0];
@@ -313,7 +344,10 @@
     UI_THEMES: UI_THEMES,
 
     getRarityLabel: function (rarity) {
-      return RARITY_LABELS[rarity] || 'عادي';
+      if (global.DhihniusI18n && typeof global.DhihniusI18n.rarityLabel === 'function') {
+        return global.DhihniusI18n.rarityLabel(rarity);
+      }
+      return RARITY_LABELS[rarity] || tr('rarity_common');
     },
 
     findItem: findCatalogItem,
@@ -332,6 +366,7 @@
       return state.uiTheme;
     },
 
+    hasProfiles: function () { return state.profiles.length > 0; },
     getProfiles: function () { return state.profiles; },
     getActiveProfile: getActiveProfile,
 
@@ -343,10 +378,10 @@
       return getActiveProfile();
     },
 
-    createProfile: function (name) {
+    createProfile: function (name, role) {
       const clean = (name || '').trim();
       if (!clean) return { ok: false, reason: 'empty' };
-      const profile = createDefaultProfile(clean, state.profiles.length);
+      const profile = createDefaultProfile(clean, state.profiles.length, role);
       state.profiles.push(profile);
       state.activeProfileId = profile.id;
       saveState();
@@ -357,24 +392,18 @@
       const target = state.profiles.find(function (p) { return p.id === id; });
       if (!target) return { ok: false };
       state.profiles = state.profiles.filter(function (p) { return p.id !== id; });
-      if (state.profiles.length === 0) {
-        const fresh = createDefaultProfile('بطل الأكاديمية', 0);
-        state.profiles.push(fresh);
-        state.activeProfileId = fresh.id;
-      } else if (state.activeProfileId === id) {
-        state.activeProfileId = state.profiles[0].id;
-      }
+      state.activeProfileId = state.profiles[0] ? state.profiles[0].id : null;
       saveState();
       return { ok: true, deletedName: target.name, activeProfile: getActiveProfile() };
     },
 
-    /* Clean default appearance used for Classroom Competition Mode & Home */
+    /* Clean default appearance used for Classroom Competition Mode & Teacher Trial */
     getDefaultConfig: function () {
       return {
         theme: findCatalogItem('themes', 'sky-hero'),
         dance: findCatalogItem('dances', 'happy-hop'),
         stage: findCatalogItem('stages', 'playful-forest'),
-        accessory: { id: 'none', name: 'بدون إكسسوار', icon: '🙂' }
+        accessory: { id: 'none', name: tr('shop_no_acc'), icon: '🙂' }
       };
     },
 
@@ -405,8 +434,8 @@
         dance: findCatalogItem('dances', danceId) || CATALOG.dances[0],
         stage: findCatalogItem('stages', stageId) || CATALOG.stages[0],
         accessory: accId === 'none'
-          ? { id: 'none', name: 'بدون إكسسوار', icon: '🙂' }
-          : (findCatalogItem('accessories', accId) || { id: 'none', name: 'بدون إكسسوار', icon: '🙂' }),
+          ? { id: 'none', name: tr('shop_no_acc'), icon: '🙂' }
+          : (findCatalogItem('accessories', accId) || { id: 'none', name: tr('shop_no_acc'), icon: '🙂' }),
         customAvatar: customData
       };
     },
@@ -578,6 +607,7 @@
 
     addCoins: function (amount) {
       const p = getActiveProfile();
+      if (p.isVirtual) return 0;
       p.coins += Math.max(0, Math.floor(amount));
       saveState();
       return p.coins;

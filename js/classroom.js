@@ -233,12 +233,15 @@
     },
 
     getOperationLabel: function (op, subOption) {
-      if (op === 'mixed') return 'تحدي الحساب الذهني الشامل (مختلط)';
+      const tr = function (k, v) {
+        return (global.DhihniusI18n && global.DhihniusI18n.t) ? global.DhihniusI18n.t(k, v) : k;
+      };
+      if (op === 'mixed') return tr('op_label_mixed');
       const isAll = !subOption || subOption === 'all';
-      if (op === 'add') return 'جدول الجمع • ' + (isAll ? 'الكل (1–10)' : 'جدول +' + subOption);
-      if (op === 'sub') return 'الطرح (من الجمع) • ' + (isAll ? 'الكل (1–10)' : 'طرح العدد ' + subOption);
-      if (op === 'div') return 'القسمة (من الضرب) • ' + (isAll ? 'الكل (1–10)' : 'القسمة على ' + subOption);
-      return 'جدول الضرب • ' + (isAll ? 'الكل (1–10)' : 'جدول ' + subOption);
+      if (op === 'add') return tr('op_label_add', { sub: isAll ? tr('tbl_all') : tr('tbl_add_prefix') + subOption });
+      if (op === 'sub') return tr('op_label_sub', { sub: isAll ? tr('tbl_all') : tr('tbl_sub_prefix') + subOption });
+      if (op === 'div') return tr('op_label_div', { sub: isAll ? tr('tbl_all') : tr('tbl_div_prefix') + subOption });
+      return tr('op_label_mul', { sub: isAll ? tr('tbl_all') : tr('tbl_mul_prefix') + subOption });
     },
 
     // Kept for backward compat

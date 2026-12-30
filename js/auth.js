@@ -1,7 +1,8 @@
 /* =========================================================
    js/auth.js — Session Manager + Firebase-Ready Cloud Auth
-   + Local Student Profile Entry (localStorage)
-   Shared by BOTH index.html (entry/auth) and game.html (session/logout)
+   + Local Profiles (localStorage) + Teacher/Student Role
+   NO default starter profile is ever auto-created!
+   Shared by BOTH index.html (entry/auth) and game.html
    ========================================================= */
 (function (global) {
   'use strict';
@@ -32,6 +33,21 @@
       return global.DhihniusI18n.t(key, vars);
     }
     return key;
+  }
+
+  function normalizeRole(role) {
+    return role === 'teacher' ? 'teacher' : 'student';
+  }
+
+  function isUntouchedStarterProfile(p) {
+    return Boolean(
+      p &&
+      p.name === 'بطل الأكاديمية' &&
+      (p.totalAnswered || 0) === 0 &&
+      (p.bestStreak || 0) === 0 &&
+      (p.coins === 60 || p.coins === undefined) &&
+      !p.role
+    );
   }
 
   function isFirebaseConfigured() {
@@ -101,7 +117,7 @@
     }
   }
 
-  /* ---------------- Local Profiles (compatible with js/shop.js) ---------------- */
+  /* ---------------- Local Profiles (EMPTY by default!) ---------------- */
   function readAppState() {
     try {
       const raw = localStorage.getItem(STATE_KEY);
@@ -119,14 +135,15 @@
     } catch (e) {}
   }
 
-  function buildStarterProfile(name, idx) {
+  function buildProfile(name, idx, role) {
     const tableStats = {};
     for (let i = 1; i <= 10; i++) {
       tableStats[String(i)] = { correct: 0, attempts: 0, streak: 0, mastered: false, recent: [] };
     }
     return {
       id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
-      name: (name || '').trim() || 'بطل الأكاديمية',
+      name: String(name || '').trim(),
+      role: normalizeRole(role),
       avatarColor: PROFILE_COLORS[(idx || 0) % PROFILE_COLORS.length],
       coins: 60,
       totalCorrect: 0,
@@ -150,40 +167,57 @@
     };
   }
 
-  function ensureLocalProfiles() {
+  function ensureStateContainer() {
     let st = readAppState();
-    if (!st || !Array.isArray(st.profiles) || st.profiles.length === 0) {
-      const starter = buildStarterProfile('بطل الأكاديمية', 0);
+    let dirty = false;
+    if (!st || typeof st !== 'object') {
       st = {
         version: 2,
         renderMode: '3d',
         uiTheme: getSavedTheme(),
-        activeProfileId: starter.id,
-        profiles: [starter]
+        activeProfileId: null,
+        profiles: []
       };
-      writeAppState(st);
+      dirty = true;
     }
+    if (!Array.isArray(st.profiles)) {
+      st.profiles = [];
+      dirty = true;
+    }
+    // Gracefully remove any untouched auto-generated starter account
+    const beforeLen = st.profiles.length;
+    st.profiles = st.profiles.filter(function (p) { return !isUntouchedStarterProfile(p); });
+    if (st.profiles.length !== beforeLen) {
+      dirty = true;
+    }
+    if (!st.activeProfileId || !st.profiles.some(function (p) { return p.id === st.activeProfileId; })) {
+      st.activeProfileId = st.profiles[0] ? st.profiles[0].id : null;
+      dirty = true;
+    }
+    if (dirty) writeAppState(st);
     return st;
   }
 
   function getLocalProfiles() {
-    return ensureLocalProfiles().profiles;
+    return ensureStateContainer().profiles;
   }
 
-  function setActiveLocalProfile(profileId) {
-    const st = ensureLocalProfiles();
+  function setActiveLocalProfile(profileId, roleOverride) {
+    const st = ensureStateContainer();
     const target = st.profiles.find(function (p) { return p.id === profileId; });
     if (!target) return null;
+    if (roleOverride) target.role = normalizeRole(roleOverride);
+    else if (!target.role) target.role = 'student';
     st.activeProfileId = target.id;
     writeAppState(st);
     return target;
   }
 
-  function createLocalProfile(name) {
+  function createLocalProfile(name, role) {
     const clean = String(name || '').trim();
     if (!clean) return { ok: false, reason: 'empty' };
-    const st = ensureLocalProfiles();
-    const profile = buildStarterProfile(clean, st.profiles.length);
+    const st = ensureStateContainer();
+    const profile = buildProfile(clean, st.profiles.length, role);
     st.profiles.push(profile);
     st.activeProfileId = profile.id;
     writeAppState(st);
@@ -194,6 +228,7 @@
   function saveSession(payload) {
     const session = {
       mode: payload.mode || 'solo-local',
+      role: payload.role ? normalizeRole(payload.role) : (payload.mode === 'classroom' ? 'teacher' : 'student'),
       profileId: payload.profileId || null,
       displayName: payload.displayName || '',
       email: payload.email || null,
@@ -231,7 +266,7 @@
   }
 
   function logoutToEntry() {
-    // IMPORTANT: clear ONLY the active session flag, preserving local profiles & coins!
+    // Clear ONLY active session flag; preserve all saved local profiles & coins!
     clearSession();
     global.location.href = 'index.html';
   }
@@ -246,7 +281,8 @@
   }
 
   /* ---------------- Cloud Auth Actions (Graceful when unconfigured) ---------------- */
-  function cloudGoogleSignIn() {
+  function cloudGoogleSignIn(role) {
+    const chosenRole = normalizeRole(role);
     if (!ensureFirebaseApp()) {
       return Promise.resolve({ ok: false, reason: 'not-configured', message: tr('cloud_not_configured') });
     }
@@ -255,15 +291,16 @@
       .then(function (cred) {
         const user = cred.user;
         const name = (user && (user.displayName || user.email)) || 'Cloud Player';
-        saveSession({ mode: 'solo-cloud', displayName: name, email: user ? user.email : null, uid: user ? user.uid : null });
-        return { ok: true, user: user, message: tr('cloud_login_ok') };
+        saveSession({ mode: 'solo-cloud', role: chosenRole, displayName: name, email: user ? user.email : null, uid: user ? user.uid : null });
+        return { ok: true, user: user, role: chosenRole, message: tr('cloud_login_ok') };
       })
       .catch(function (err) {
         return { ok: false, reason: 'firebase-error', message: (err && err.message) || tr('cloud_login_err') };
       });
   }
 
-  function cloudEmailAuth(action, email, password) {
+  function cloudEmailAuth(action, email, password, role) {
+    const chosenRole = normalizeRole(role);
     const cleanEmail = String(email || '').trim();
     const cleanPass = String(password || '');
     if (!cleanEmail || cleanPass.length < 6) {
@@ -281,8 +318,8 @@
       .then(function (cred) {
         const user = cred.user;
         const name = (user && (user.displayName || (user.email ? user.email.split('@')[0] : ''))) || 'Cloud Player';
-        saveSession({ mode: 'solo-cloud', displayName: name, email: user ? user.email : cleanEmail, uid: user ? user.uid : null });
-        return { ok: true, user: user, message: tr(action === 'register' ? 'cloud_signup_ok' : 'cloud_login_ok') };
+        saveSession({ mode: 'solo-cloud', role: chosenRole, displayName: name, email: user ? user.email : cleanEmail, uid: user ? user.uid : null });
+        return { ok: true, user: user, role: chosenRole, message: tr(action === 'register' ? 'cloud_signup_ok' : 'cloud_login_ok') };
       })
       .catch(function (err) {
         return { ok: false, reason: 'firebase-error', message: (err && err.message) || tr('cloud_login_err') };
@@ -294,6 +331,8 @@
     THEME_KEY: THEME_KEY,
     FIREBASE_CONFIG: FIREBASE_CONFIG,
     VALID_THEMES: VALID_THEMES,
+    normalizeRole: normalizeRole,
+    isUntouchedStarterProfile: isUntouchedStarterProfile,
     isFirebaseConfigured: isFirebaseConfigured,
     getSavedTheme: getSavedTheme,
     saveTheme: saveTheme,

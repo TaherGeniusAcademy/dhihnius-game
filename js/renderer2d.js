@@ -55,8 +55,9 @@
     }
 
     function getAngleLabel() {
+      const tr = function (k) { return (global.DhihniusI18n && global.DhihniusI18n.t) ? global.DhihniusI18n.t(k) : k; };
       const q = getQuadrant(rotationDeg);
-      return q === 0 ? 'أمام' : (q === 1 ? 'جانب أيمن' : (q === 2 ? 'خلف' : 'جانب أيسر'));
+      return q === 0 ? tr('angle_front') : (q === 1 ? tr('angle_right') : (q === 2 ? tr('angle_back') : tr('angle_left')));
     }
 
     function notifyAngle() {

@@ -141,48 +141,35 @@
       </div>
     </noscript>
 
-    <!-- ==================== 1. HOME SCREEN ==================== -->
-    <section id="screen-home" class="screen active" aria-label="Home">
-      <div class="home-layout">
-        <div class="home-hero-card">
-          <div class="hero-badge" data-i18n="home_badge">🧠 تعليم الحساب الذهني عبر جداول 1–10 المترابطة</div>
-          <h1 class="hero-title"><span data-i18n="home_title_1">ذِهْنيوس | Dhihnius</span><br /><span data-i18n="home_title_2">عبقريتك في حركتك!</span></h1>
-          <p class="hero-desc" data-i18n-html="home_desc">
-            تدرّب بذكاء على <strong>جداول الضرب والجمع (1–10)</strong> و<strong>عكسهما في الطرح والقسمة</strong> بدون باقٍ وبدون أعداد سالبة — بالماوس، اللمس، أو حركة يديك أمام الكاميرا!
-          </p>
-
-          <div class="mode-cards-grid">
-            <button type="button" class="mode-card mode-classroom" data-nav="classroom-setup">
-              <span class="mode-emoji" aria-hidden="true">🏫</span>
-              <span class="mode-info">
-                <strong data-i18n="mode_classroom_title">مسابقة الصف</strong>
-                <small data-i18n="mode_classroom_sub">عدة تلاميذ • قوائم محفوظة • لوحة شرف وشهادة</small>
-              </span>
-              <span class="mode-arrow" aria-hidden="true">←</span>
-            </button>
-
-            <button type="button" class="mode-card mode-solo" data-nav="solo-hub">
-              <span class="mode-emoji" aria-hidden="true">⭐</span>
-              <span class="mode-info">
-                <strong data-i18n="mode_solo_title">التدريب الفردي</strong>
-                <small data-i18n="mode_solo_sub">صانع الأفاتار • متجر 80 عنصر • مهام يومية • وضع هادئ</small>
-              </span>
-              <span class="mode-arrow" aria-hidden="true">←</span>
-            </button>
-          </div>
-
-          <div class="privacy-ribbon">
-            <span aria-hidden="true">🔒</span>
-            <span data-i18n="home_privacy">الكاميرا تعمل محلياً 100% على جهازك — لا يتم إرسال أو حفظ أي فيديو أو صورة</span>
-          </div>
+    <!-- ==================== 1. TEACHER DASHBOARD (role === 'teacher') ==================== -->
+    <section id="screen-teacher-hub" class="screen" aria-label="Teacher Dashboard">
+      <div class="teacher-hub-card">
+        <div class="teacher-hub-header">
+          <div class="teacher-badge-pill" data-i18n="role_badge_teacher">👨‍🏫 أستاذ</div>
+          <h1 id="teacher-welcome-title" data-i18n="teacher_hub_title">لوحة تحكم الأستاذ</h1>
+          <p class="teacher-hub-sub" data-i18n="teacher_hub_sub">اختر كيف تريد استخدام ذِهْنيوس الآن:</p>
         </div>
 
-        <div class="home-stage-card">
-          <div id="home-stage-mount" class="stage-mount stage-home"></div>
-          <div class="stage-caption">
-            <span id="home-render-label" class="caption-pill" data-i18n="render_label_3d">عرض ثلاثي الأبعاد 3D</span>
-            <span id="home-profile-label" class="caption-pill soft" data-i18n="home_welcome_heroes">مرحباً بالأبطال!</span>
-          </div>
+        <div class="teacher-actions-grid">
+          <button type="button" id="btn-teacher-open-classroom" class="teacher-action-card card-cls">
+            <span class="ta-icon" aria-hidden="true">🏫</span>
+            <div class="ta-text">
+              <strong data-i18n="teacher_card_cls_title">مسابقة الصف</strong>
+              <small data-i18n="teacher_card_cls_sub">أضف أسماء التلاميذ، قوائم الأقسام، الجولات، لوحة الشرف والشهادة.</small>
+            </div>
+          </button>
+
+          <button type="button" id="btn-teacher-try-game" class="teacher-action-card card-try">
+            <span class="ta-icon" aria-hidden="true">🎮</span>
+            <div class="ta-text">
+              <strong data-i18n="teacher_card_try_title">تجربة اللعبة</strong>
+              <small data-i18n="teacher_card_try_sub">جرّب الأسئلة، 2D/3D، النطق الصوتي، والكاميرا بسرعة دون التأثير على بيانات التلاميذ.</small>
+            </div>
+          </button>
+        </div>
+
+        <div class="teacher-hub-footer">
+          <button type="button" id="btn-teacher-back-entry" class="btn btn-ghost" data-i18n="nav_back_entry">→ صفحة الدخول</button>
         </div>
       </div>
     </section>
@@ -190,7 +177,7 @@
     <!-- ==================== 2. CLASSROOM SETUP ==================== -->
     <section id="screen-classroom-setup" class="screen" aria-label="Classroom Setup">
       <div class="screen-header-bar">
-        <button type="button" class="back-btn" data-nav="home" data-i18n="nav_back_home">→ الرئيسية</button>
+        <button type="button" class="back-btn" id="btn-cls-back" data-i18n="nav_back_entry">→ صفحة الدخول</button>
         <h2 data-i18n="cls_setup_title">🏫 إعداد مسابقة الصف</h2>
         <div></div>
       </div>
@@ -363,7 +350,7 @@
     <!-- ==================== 4. SOLO HUB ==================== -->
     <section id="screen-solo-hub" class="screen" aria-label="Solo Practice">
       <div class="screen-header-bar">
-        <button type="button" class="back-btn" data-nav="home" data-i18n="nav_back_home">→ الرئيسية</button>
+        <button type="button" class="back-btn" id="btn-solo-back-entry" data-i18n="nav_back_entry">→ صفحة الدخول</button>
         <h2 data-i18n="solo_title">⭐ التدريب الفردي</h2>
         <div class="solo-header-actions">
           <button type="button" class="btn btn-secondary btn-sm" data-nav="avatar-studio" data-i18n="solo_avatar_btn">🎨 صانع الأفاتار</button>
@@ -371,6 +358,29 @@
             <button type="button" class="btn btn-shop-mini" data-nav="shop" data-i18n="solo_shop_btn">🛍️ متجر المكافآت</button>
             <span id="solo-shop-promo-badge" class="floating-promo-badge hidden">✨</span>
           </div>
+        </div>
+      </div>
+
+      <!-- Student Identity & Live Avatar Portrait Banner -->
+      <div class="student-identity-banner">
+        <div class="student-portrait-box">
+          <div id="solo-hero-portrait" class="solo-hero-portrait"></div>
+        </div>
+        <div class="student-identity-info">
+          <div class="student-role-row">
+            <span class="student-role-badge" data-i18n="student_role_tag">🧑‍🎓 تلميذ</span>
+            <span class="student-portrait-sub" data-i18n="student_portrait_label">شخصيتك الحالية</span>
+          </div>
+          <h3 id="solo-active-name" class="student-active-name">—</h3>
+          <div class="student-meta-pills">
+            <span class="meta-pill-gold">🪙 <strong id="solo-banner-coins">0</strong> <span data-i18n="solo_coin_unit">عملة</span></span>
+            <span class="meta-pill-soft" id="solo-banner-stats">0% • 0/10</span>
+            <span class="meta-pill-soft" id="solo-banner-model">—</span>
+          </div>
+        </div>
+        <div class="student-banner-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-nav="avatar-studio" data-i18n="solo_avatar_btn">🎨 صانع الأفاتار</button>
+          <button type="button" class="btn btn-shop-mini btn-sm" data-nav="shop" data-i18n="solo_shop_short">🛍️ المتجر</button>
         </div>
       </div>
 
@@ -665,7 +675,7 @@
               <span class="op" id="prob-op">×</span>
               <span id="prob-b">8</span>
               <span class="eq">=</span>
-              <span class="qmark">؟</span>
+              <span class="qmark" data-i18n="qmark_char">؟</span>
             </span>
           </div>
           <button type="button" id="btn-replay-speech" class="replay-speech-btn" aria-label="Replay Audio">
@@ -821,7 +831,7 @@
           <button type="button" id="btn-lb-print" class="btn btn-primary" data-i18n="lb_print_btn">🖨️ طباعة النتائج</button>
           <button type="button" id="btn-lb-replay" class="btn btn-cta" data-i18n="lb_replay_btn">🔄 إعادة المسابقة</button>
           <button type="button" id="btn-lb-setup" class="btn btn-secondary" data-i18n="lb_setup_btn">⚙️ إعدادات جديدة</button>
-          <button type="button" data-nav="home" class="btn btn-ghost" data-i18n="lb_home_btn">🏠 الرئيسية</button>
+          <button type="button" id="btn-lb-home" class="btn btn-ghost" data-i18n="nav_back_entry">🏠 صفحة الدخول</button>
         </div>
       </div>
     </section>
@@ -833,22 +843,19 @@
       <div class="cert-inner">
         <div class="cert-medal">🏆</div>
         <div class="cert-academy">ذِهْنيوس | Dhihnius — Genius Academy</div>
-        <h1 class="cert-title">شهادة تفوّق وتميّز</h1>
-        <p class="cert-text">تُمنح هذه الشهادة بفخر وتقدير إلى البطل / البطلة:</p>
-        <div id="cert-winner-name" class="cert-winner-name">أحمد</div>
-        <p class="cert-desc">
-          لحصوله على <strong>المركز الأول</strong> في مسابقة الصف بمجموع قدره
-          <strong id="cert-winner-score">0</strong> نقطة
-          <br />
-          في تحدي <strong id="cert-challenge-name">الضرب</strong>!
+        <h1 class="cert-title" data-i18n="cert_title">شهادة تفوّق وتميّز</h1>
+        <p class="cert-text" data-i18n="cert_text">تُمنح هذه الشهادة بفخر وتقدير إلى البطل / البطلة:</p>
+        <div id="cert-winner-name" class="cert-winner-name">—</div>
+        <p class="cert-desc" id="cert-desc-box">
+          <strong id="cert-winner-score">0</strong> — <strong id="cert-challenge-name"></strong>
         </p>
         <div class="cert-footer">
           <div>
-            <span>التاريخ</span>
+            <span data-i18n="cert_date_label">التاريخ</span>
             <strong id="cert-date">2026-12-30</strong>
           </div>
           <div>
-            <span>توقيع المعلم / المعلمة</span>
+            <span data-i18n="cert_sign_label">توقيع المعلم / المعلمة</span>
             <span class="cert-sign-line"></span>
           </div>
         </div>
@@ -861,8 +868,8 @@
     <div class="modal-card">
       <div class="modal-icon" aria-hidden="true">🗑️</div>
       <h3 id="delete-modal-title" data-i18n="modal_del_acc_title">حذف حساب التلميذ؟</h3>
-      <p class="modal-desc">
-        هل أنت متأكد من حذف حساب <strong id="delete-modal-name">الاسم</strong> نهائياً؟
+      <p class="modal-desc" id="delete-modal-desc">
+        <strong id="delete-modal-name"></strong>
       </p>
       <div class="modal-actions">
         <button type="button" id="btn-confirm-delete-account" class="btn btn-danger" data-i18n="modal_del_acc_confirm">نعم، احذف الحساب</button>
@@ -876,8 +883,8 @@
     <div class="modal-card">
       <div class="modal-icon" aria-hidden="true">📂</div>
       <h3 id="delete-roster-title" data-i18n="modal_del_roster_title">حذف قائمة القسم؟</h3>
-      <p class="modal-desc">
-        هل تريد حذف قائمة القسم <strong id="delete-roster-name">القسم</strong> من القوائم المحفوظة؟
+      <p class="modal-desc" id="delete-roster-desc">
+        <strong id="delete-roster-name"></strong>
       </p>
       <div class="modal-actions">
         <button type="button" id="btn-confirm-delete-roster" class="btn btn-danger" data-i18n="modal_del_roster_confirm">نعم، احذف القائمة</button>
@@ -890,8 +897,9 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous" defer></script>
 
-  <!-- Shared i18n & Session Auth -->
+  <!-- Shared i18n, Catalog Translations & Session Auth -->
   <script src="js/i18n.js" defer></script>
+  <script src="js/i18n_catalog.js" defer></script>
   <script src="js/auth.js" defer></script>
 
   <!-- Modular App Scripts (classic scripts so file:// works without a server!) -->

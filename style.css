@@ -3529,3 +3529,266 @@ button {
     display: none;
   }
 }
+
+/* ==================== Teacher Dashboard (role === 'teacher') ==================== */
+.teacher-hub-card {
+  max-width: 820px;
+  margin: 24px auto;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 36px 28px;
+  box-shadow: var(--shadow-card);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.teacher-hub-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.teacher-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.12);
+  border: 1.5px solid rgba(37, 99, 235, 0.35);
+  color: var(--blue-dark);
+  font-size: 0.86rem;
+  font-weight: 900;
+}
+
+[data-ui-theme="dark"] .teacher-badge-pill,
+[data-ui-theme="neon"] .teacher-badge-pill {
+  color: #93c5fd;
+}
+
+.teacher-hub-header h1 {
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  font-weight: 900;
+  color: var(--text);
+}
+
+.teacher-hub-sub {
+  color: var(--text-muted);
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.teacher-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.teacher-action-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 20px;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text);
+  text-align: center;
+  box-shadow: var(--shadow-soft);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.teacher-action-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-card);
+}
+
+.teacher-action-card.card-cls:hover {
+  border-color: var(--orange);
+  background: rgba(255, 155, 38, 0.08);
+}
+
+.teacher-action-card.card-try:hover {
+  border-color: var(--blue);
+  background: rgba(45, 140, 255, 0.08);
+}
+
+.ta-icon {
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.2rem;
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+}
+
+.ta-text strong {
+  display: block;
+  font-size: 1.25rem;
+  font-weight: 900;
+  margin-bottom: 6px;
+}
+
+.ta-text small {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.teacher-hub-footer {
+  display: flex;
+  justify-content: center;
+}
+
+/* ==================== Student Identity & Live Avatar Portrait Banner ==================== */
+.student-identity-banner {
+  background: linear-gradient(135deg, var(--surface) 0%, var(--surface-soft) 100%);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  box-shadow: var(--shadow-soft);
+  flex-wrap: wrap;
+}
+
+.student-portrait-box {
+  width: 112px;
+  height: 112px;
+  border-radius: 24px;
+  overflow: hidden;
+  border: 3px solid var(--blue);
+  box-shadow: 0 10px 24px rgba(45, 140, 255, 0.22);
+  background: var(--surface);
+  flex-shrink: 0;
+  position: relative;
+}
+
+.solo-hero-portrait {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.solo-hero-portrait canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+
+.student-identity-info {
+  flex: 1;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.student-role-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.student-role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(22, 196, 127, 0.14);
+  border: 1px solid rgba(22, 196, 127, 0.35);
+  color: var(--green-dark);
+  font-size: 0.74rem;
+  font-weight: 900;
+}
+
+[data-ui-theme="dark"] .student-role-badge,
+[data-ui-theme="neon"] .student-role-badge {
+  color: #6ee7b7;
+}
+
+.student-portrait-sub {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.student-active-name {
+  font-size: 1.45rem;
+  font-weight: 900;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.student-meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.meta-pill-gold,
+.meta-pill-soft {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.meta-pill-gold {
+  background: rgba(255, 212, 59, 0.28);
+  color: #7c4a00;
+  border: 1px solid rgba(255, 155, 38, 0.45);
+}
+
+[data-ui-theme="dark"] .meta-pill-gold,
+[data-ui-theme="neon"] .meta-pill-gold {
+  color: #fde68a;
+}
+
+.meta-pill-soft {
+  background: var(--surface);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+.student-banner-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (max-width: 680px) {
+  .teacher-actions-grid {
+    grid-template-columns: 1fr;
+  }
+  .student-identity-banner {
+    justify-content: center;
+    text-align: center;
+  }
+  .student-role-row,
+  .student-meta-pills {
+    justify-content: center;
+  }
+  .student-banner-actions {
+    flex-direction: row;
+    width: 100%;
+    justify-content: center;
+  }
+}

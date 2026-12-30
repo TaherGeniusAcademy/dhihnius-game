@@ -29,13 +29,76 @@
 
   const RING_CIRCUMFERENCE = 326.73;
 
-  let currentScreen = 'home';
+  let currentScreen = 'solo-hub';
   let activeStage = null;
   let activeStageMountId = null;
+  let soloPortraitStage = null;
   let currentSession = null;
+  let activeAppSession = null;
+  let isTeacherTrial = false;
   let nextProblemTimeout = null;
   let feedbackTimeout = null;
   let hugeEqTimeout = null;
+
+  function itemNameT(item) {
+    if (!item) return '';
+    return (I18n && typeof I18n.itemName === 'function') ? I18n.itemName(item.id, item.name) : item.name;
+  }
+
+  function itemDescT(item) {
+    if (!item) return '';
+    return (I18n && typeof I18n.itemDesc === 'function') ? I18n.itemDesc(item) : item.desc;
+  }
+
+  function missionTitleT(m) {
+    if (!m) return '';
+    return (I18n && typeof I18n.missionTitle === 'function') ? I18n.missionTitle(m) : m.title;
+  }
+
+  function disposeSoloPortrait() {
+    if (soloPortraitStage && soloPortraitStage.dispose) {
+      soloPortraitStage.dispose();
+    }
+    soloPortraitStage = null;
+  }
+
+  function mountSoloPortrait() {
+    const mount = $('solo-hero-portrait');
+    if (!mount || !App.create2DRenderer) return;
+    disposeSoloPortrait();
+    // Lightweight Canvas 2D live portrait — avoids dual WebGL contexts and mirrors exact avatar/theme/accessory!
+    soloPortraitStage = App.create2DRenderer(mount);
+    if (soloPortraitStage && soloPortraitStage.updateConfig) {
+      soloPortraitStage.updateConfig(Shop.getEquippedConfig());
+    }
+  }
+
+  function goToPrimaryScreen() {
+    if (activeAppSession && activeAppSession.role === 'teacher' && activeAppSession.mode !== 'classroom') {
+      showScreen('teacher-hub');
+    } else if (activeAppSession && activeAppSession.mode === 'classroom') {
+      showScreen('classroom-setup');
+    } else {
+      showScreen('solo-hub');
+    }
+  }
+
+  function backToEntryPage() {
+    Sound.click();
+    pauseActiveSession();
+    disposeStage();
+    disposeSoloPortrait();
+    PoseTracker.releaseCamera();
+    if (Auth) Auth.logoutToEntry();
+    else global.location.href = 'index.html';
+  }
+
+  function renderTeacherHub() {
+    const titleEl = $('teacher-welcome-title');
+    if (!titleEl) return;
+    const name = (activeAppSession && activeAppSession.displayName) || '';
+    titleEl.textContent = name ? tr('teacher_welcome', { name: name }) : tr('teacher_hub_title');
+  }
 
   // Shop state
   let activeShopTab = 'themes';
@@ -150,20 +213,7 @@
     });
     Classroom.setConfig('render', mode);
 
-    const lbl = $('home-render-label');
-    if (lbl) lbl.textContent = mode === '3d' ? tr('render_label_3d') : tr('render_label_2d');
-
-    const homeProfLbl = $('home-profile-label');
-    if (homeProfLbl && Auth) {
-      const sess = Auth.getSession();
-      if (sess && sess.displayName && sess.mode !== 'classroom') {
-        homeProfLbl.textContent = tr('home_welcome_user', { name: sess.displayName });
-      } else {
-        homeProfLbl.textContent = tr('home_welcome_heroes');
-      }
-    }
-
-    // Show explicit "إيقاف الكاميرا 📷" button ONLY while singleton camera stream is live
+    // Show explicit stop camera button ONLY while singleton camera stream is live
     const camLive = PoseTracker.hasLiveStream();
     const stopHeader = $('btn-stop-camera-header');
     if (stopHeader) stopHeader.classList.toggle('hidden', !camLive);
@@ -267,7 +317,7 @@
 
   function setRenderMode(mode, silent) {
     if (mode === '3d' && (!App.isWebGLAvailable || !App.isWebGLAvailable())) {
-      showToast('عرض 3D غير متاح حالياً — تم التحويل لوضع 2D السلس', 'gold');
+      showToast(tr('render_fallback_2d'), 'gold');
       mode = '2d';
     }
     Shop.setRenderMode(mode);
@@ -285,11 +335,9 @@
     if (currentScreen === 'shop' && screenId !== 'shop') {
       clearShopPreview(true);
     }
-
-    // IMPORTANT: We DO NOT call PoseTracker.releaseCamera() on screen changes!
-    // The singleton camera stream stays warm across ALL turns, rounds, Ready Gate,
-    // Turn Result, Leaderboard, and Replay. Only explicit "إيقاف الكاميرا 📷" or
-    // switching to Mouse/Touch releases camera tracks.
+    if (currentScreen === 'solo-hub' && screenId !== 'solo-hub') {
+      disposeSoloPortrait();
+    }
 
     currentScreen = screenId;
     document.querySelectorAll('.screen').forEach(function (sec) {
@@ -299,8 +347,9 @@
     $('theme-popover').classList.add('hidden');
     syncHeader();
 
-    if (screenId === 'home') {
-      mountStage('home-stage-mount');
+    if (screenId === 'teacher-hub') {
+      disposeStage();
+      renderTeacherHub();
     } else if (screenId === 'classroom-setup') {
       disposeStage();
       renderClassroomSetup();
@@ -310,6 +359,7 @@
     } else if (screenId === 'solo-hub') {
       disposeStage();
       renderSoloHub();
+      mountSoloPortrait();
     } else if (screenId === 'avatar-studio') {
       draftAvatar = Object.assign({}, Shop.getCustomAvatar());
       mountStage('studio-stage-mount');
@@ -330,7 +380,7 @@
     listWrap.innerHTML = '';
 
     if (rosters.length === 0) {
-      listWrap.innerHTML = '<small class="muted-note">لا توجد قوائم أقسام محفوظة بعد.</small>';
+      listWrap.innerHTML = '<small class="muted-note">' + tr('rosters_empty') + '</small>';
       return;
     }
 
@@ -346,18 +396,20 @@
         Sound.click();
         Classroom.loadRoster(r.id);
         renderClassroomSetup();
-        showToast('تم تحميل قائمة: ' + r.name + ' ✅', 'success');
+        showToast(tr('roster_loaded_toast', { name: r.name }), 'success');
       });
 
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'roster-del-btn';
-      delBtn.title = 'حذف القائمة';
+      delBtn.title = tr('title_delete_roster');
       delBtn.textContent = '×';
       delBtn.addEventListener('click', function () {
         Sound.click();
         pendingDeleteRosterId = r.id;
         $('delete-roster-name').textContent = r.name;
+        const dDesc = $('delete-roster-desc');
+        if (dDesc) dDesc.textContent = tr('modal_del_roster_desc', { name: r.name });
         $('modal-delete-roster').classList.remove('hidden');
       });
 
@@ -370,8 +422,14 @@
     const chipsWrap = $('student-chips');
     $('student-count').textContent = String(Classroom.students.length);
 
+    const clsBackBtn = $('btn-cls-back');
+    if (clsBackBtn) {
+      const isTeacherDirect = activeAppSession && activeAppSession.role === 'teacher' && activeAppSession.mode !== 'classroom';
+      clsBackBtn.textContent = isTeacherDirect ? tr('nav_back_teacher') : tr('nav_back_entry');
+    }
+
     if (Classroom.students.length === 0) {
-      chipsWrap.innerHTML = '<p class="empty-hint">أضف تلميذاً واحداً على الأقل للبدء (يمكنك إضافة أسماء الصف بسهولة).</p>';
+      chipsWrap.innerHTML = '<p class="empty-hint">' + tr('cls_empty_hint') + '</p>';
     } else {
       chipsWrap.innerHTML = '';
       Classroom.students.forEach(function (stu, idx) {
@@ -388,7 +446,7 @@
         const del = document.createElement('button');
         del.type = 'button';
         del.className = 'chip-del';
-        del.title = 'حذف';
+        del.title = tr('title_delete');
         del.textContent = '×';
         del.addEventListener('click', function () {
           Sound.click();
@@ -425,10 +483,10 @@
     const stu = Classroom.getCurrentStudent();
     if (!stu) { showScreen('classroom-setup'); return; }
 
-    $('ready-round-pill').textContent = 'الجولة ' + Classroom.currentRound + ' من ' + Classroom.config.rounds;
+    $('ready-round-pill').textContent = tr('ready_round_pill', { r: Classroom.currentRound, total: Classroom.config.rounds });
     $('ready-control-pill').textContent = Classroom.config.control === 'camera'
-      ? '📷 الكاميرا الحركية (بطاقتان)'
-      : '🖱️ الماوس / اللمس (4 بطاقات)';
+      ? tr('cls_ctrl_camera')
+      : tr('cls_ctrl_mouse');
     $('ready-table-pill').textContent = Classroom.getOperationLabel(Classroom.config.operation, Classroom.config.subOption);
     $('ready-duration').textContent = String(Classroom.config.duration);
 
@@ -440,7 +498,7 @@
       prevRankBox.classList.remove('hidden');
       const medal = stu.prevRoundRank === 1 ? '🥇' : (stu.prevRoundRank === 2 ? '🥈' : (stu.prevRoundRank === 3 ? '🥉' : '🏅'));
       $('ready-rank-icon').textContent = medal;
-      $('ready-rank-text').textContent = 'الترتيب في الجولة السابقة: #' + stu.prevRoundRank + ' (المجموع: ' + stu.totalScore + ')';
+      $('ready-rank-text').textContent = tr('ready_prev_rank', { rank: stu.prevRoundRank, score: stu.totalScore });
     } else {
       prevRankBox.classList.add('hidden');
     }
@@ -451,15 +509,15 @@
       camPanel.classList.remove('hidden');
       if (PoseTracker.isStreamAlive()) {
         PoseTracker.attachPreview($('ready-pose-preview'));
-        $('ready-camera-status').textContent = 'الكاميرا جاهزة ✅ قف أمام الشاشة';
+        $('ready-camera-status').textContent = tr('ready_cam_ready');
       } else {
-        $('ready-camera-status').textContent = 'جاري تجهيز الكاميرا...';
+        $('ready-camera-status').textContent = tr('ready_cam_warming');
         PoseTracker.warmUp({
           previewEl: $('ready-pose-preview'),
           onError: function (msg) { $('ready-camera-status').textContent = msg; }
         }).then(function (ok) {
           if (ok && currentScreen === 'classroom-ready') {
-            $('ready-camera-status').textContent = 'الكاميرا جاهزة ✅ قف أمام الشاشة';
+            $('ready-camera-status').textContent = tr('ready_cam_ready');
           }
         });
       }
@@ -494,6 +552,8 @@
   function openDeleteAccountModal(profile) {
     pendingDeleteProfileId = profile.id;
     $('delete-modal-name').textContent = profile.name;
+    const dDesc = $('delete-modal-desc');
+    if (dDesc) dDesc.textContent = tr('modal_del_acc_desc', { name: profile.name });
     $('modal-delete-account').classList.remove('hidden');
   }
 
@@ -504,14 +564,37 @@
 
   function renderSoloHub() {
     const profile = Shop.getActiveProfile();
+    const displayName = (profile && !profile.isVirtual && profile.name)
+      ? profile.name
+      : ((activeAppSession && activeAppSession.displayName) || tr('default_hero'));
     $('solo-coins').textContent = String(profile.coins);
 
     const acc = profile.totalAnswered > 0 ? Math.round((profile.totalCorrect / profile.totalAnswered) * 100) : 0;
+    const masteredCount = Shop.getMasteredCount();
     $('solo-stat-accuracy').textContent = acc + '%';
     $('solo-stat-total').textContent = String(profile.totalAnswered);
     $('solo-stat-streak').textContent = String(profile.bestStreak);
-    $('solo-stat-mastered').textContent = Shop.getMasteredCount() + '/10';
+    $('solo-stat-mastered').textContent = masteredCount + '/10';
     $('solo-owned-summary').textContent = Shop.getTotalOwnedCount() + '/' + Shop.TOTAL_ITEMS;
+
+    // Populate Student Identity & Live Avatar Portrait Banner
+    const nameEl = $('solo-active-name');
+    if (nameEl) nameEl.textContent = displayName;
+    const bCoins = $('solo-banner-coins');
+    if (bCoins) bCoins.textContent = String(profile.coins);
+    const bStats = $('solo-banner-stats');
+    if (bStats) bStats.textContent = tr('student_stats_inline', { acc: acc, m: masteredCount });
+    const bModel = $('solo-banner-model');
+    if (bModel) {
+      const cfg = Shop.getEquippedConfig();
+      if (cfg.customAvatar && AvatarBuilder) {
+        const sp = AvatarBuilder.findSpecies(cfg.customAvatar.species);
+        const spLabel = (I18n && I18n.avatarSpeciesLabel) ? I18n.avatarSpeciesLabel(sp.id, sp.label) : sp.label;
+        bModel.textContent = sp.icon + ' ' + spLabel;
+      } else {
+        bModel.textContent = cfg.theme.icon + ' ' + itemNameT(cfg.theme);
+      }
+    }
 
     soloConfig.subOption = populateSubOptions(
       soloConfig.operation,
@@ -527,8 +610,8 @@
 
     const affordableCount = Shop.getAffordableUnownedCount();
     const promoBadge = $('solo-shop-promo-badge');
-    if (affordableCount > 0) {
-      promoBadge.textContent = '✨ ' + affordableCount + ' عناصر جديدة متاحة!';
+    if (affordableCount > 0 && !profile.isVirtual) {
+      promoBadge.textContent = tr('promo_new_items', { n: affordableCount });
       promoBadge.classList.remove('hidden');
     } else {
       promoBadge.classList.add('hidden');
@@ -536,7 +619,11 @@
 
     const profWrap = $('profile-list');
     profWrap.innerHTML = '';
-    Shop.getProfiles().forEach(function (p) {
+    const allProfiles = Shop.getProfiles();
+    if (allProfiles.length === 0) {
+      profWrap.innerHTML = '<small class="muted-note">' + tr('local_empty_state') + '</small>';
+    }
+    allProfiles.forEach(function (p) {
       const wrap = document.createElement('div');
       wrap.className = 'profile-pill-wrap' + (p.id === profile.id ? ' active' : '');
 
@@ -549,12 +636,12 @@
       label.textContent = p.name + ' (🪙' + p.coins + ')';
       btn.append(dot, label);
       btn.addEventListener('click', function () {
-        Sound.click(); Shop.setActiveProfile(p.id); syncHeader(); renderSoloHub();
+        Sound.click(); Shop.setActiveProfile(p.id); syncHeader(); renderSoloHub(); mountSoloPortrait();
       });
 
       const delBtn = document.createElement('button');
       delBtn.type = 'button'; delBtn.className = 'profile-del-btn';
-      delBtn.title = 'حذف حساب ' + p.name; delBtn.textContent = '🗑️';
+      delBtn.title = tr('del_profile_title', { name: p.name }); delBtn.textContent = '🗑️';
       delBtn.addEventListener('click', function (e) {
         e.stopPropagation(); Sound.click(); openDeleteAccountModal(p);
       });
@@ -568,7 +655,7 @@
     const mList = $('solo-mistakes-list');
     mList.innerHTML = '';
     if (mistakes.length === 0) {
-      mList.innerHTML = '<small class="muted-note">ممتاز! لا توجد أخطاء متكررة محفوظة حالياً 🌟</small>';
+      mList.innerHTML = '<small class="muted-note">' + tr('no_mistakes') + '</small>';
     } else {
       mistakes.slice(0, 12).forEach(function (m) {
         const chip = document.createElement('span');
@@ -579,7 +666,7 @@
     }
 
     const daily = Shop.getDailyMissions();
-    $('daily-missions-date').textContent = 'تاريخ اليوم: ' + daily.date;
+    $('daily-missions-date').textContent = tr('mission_date', { date: daily.date });
     const mGrid = $('daily-missions-grid');
     mGrid.innerHTML = '';
     daily.list.forEach(function (m) {
@@ -588,12 +675,12 @@
       const card = document.createElement('div');
       card.className = 'mission-card' + (done ? ' done' : '');
       let footAction = '';
-      if (m.claimed) footAction = '<span style="color:var(--green-dark);font-weight:900;">✓ تم الاستلام</span>';
-      else if (done) footAction = '<button type="button" class="btn btn-cta btn-sm" data-claim-mission="' + m.id + '">🎁 استلام</button>';
+      if (m.claimed) footAction = '<span style="color:var(--green-dark);font-weight:900;">' + tr('mission_claimed') + '</span>';
+      else if (done) footAction = '<button type="button" class="btn btn-cta btn-sm" data-claim-mission="' + m.id + '">' + tr('mission_claim_btn') + '</button>';
       else footAction = '<span>' + m.progress + ' / ' + m.target + '</span>';
 
       card.innerHTML =
-        '<div class="mission-head"><span class="mission-title">' + m.title + '</span><span class="mission-reward">+' + m.reward + ' 🪙</span></div>' +
+        '<div class="mission-head"><span class="mission-title">' + missionTitleT(m) + '</span><span class="mission-reward">+' + m.reward + ' 🪙</span></div>' +
         '<div class="mission-bar"><div class="mission-bar-fill" style="width:' + pct + '%"></div></div>' +
         '<div class="mission-foot"><span>' + pct + '%</span>' + footAction + '</div>';
 
@@ -603,7 +690,7 @@
           const res = Shop.claimMission(m.id);
           if (res.ok) {
             Sound.mastery();
-            showToast('🎁 ربحت +' + res.reward + ' عملة من المهمة اليومية!', 'gold');
+            showToast(tr('mission_claimed_toast', { n: res.reward }), 'gold');
             syncHeader(); renderSoloHub();
           }
         });
@@ -627,7 +714,7 @@
         '<span class="tb-icon">' + (stat.mastered ? '🏅' : '🔒') + '</span>' +
         '<span class="tb-title" dir="ltr">' + opSym + ' ' + t + '</span>' +
         '<div class="tb-bar"><div class="tb-bar-fill" style="width:' + pct + '%"></div></div>' +
-        '<span class="tb-sub">' + (stat.mastered ? 'مُتقَن! ⭐' : stat.correct + ' صحيحة • سلسلة ' + stat.streak) + '</span>';
+        '<span class="tb-sub">' + (stat.mastered ? tr('mastery_done') : tr('mastery_prog', { c: stat.correct, s: stat.streak })) + '</span>';
       bGrid.appendChild(card);
     }
   }
@@ -649,7 +736,8 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'avatar-part-btn' + (draftAvatar[propKey] === opt.id ? ' active' : '');
-      btn.innerHTML = '<span class="part-icon">' + opt.icon + '</span><span>' + opt.label + '</span>';
+      const lbl = (I18n && I18n.avatarPartLabel) ? I18n.avatarPartLabel(propKey, opt.id, opt.label) : opt.label;
+      btn.innerHTML = '<span class="part-icon">' + opt.icon + '</span><span>' + lbl + '</span>';
       btn.addEventListener('click', function () {
         Sound.click();
         draftAvatar[propKey] = opt.id;
@@ -688,7 +776,7 @@
     picker.type = 'color';
     picker.className = 'native-color-input';
     picker.value = draftAvatar[propKey];
-    picker.title = 'اختر لوناً مخصصاً';
+    picker.title = tr('studio_pick_color');
     picker.addEventListener('input', function (e) {
       draftAvatar[propKey] = e.target.value;
       refreshStudioPreview();
@@ -711,13 +799,15 @@
       AvatarBuilder.SPECIES_GROUPS.forEach(function (grp) {
         const sec = document.createElement('div');
         sec.className = 'studio-section';
-        const h = document.createElement('h4'); h.textContent = grp.label;
+        const h = document.createElement('h4');
+        h.textContent = (I18n && I18n.avatarGroupLabel) ? I18n.avatarGroupLabel(grp.id, grp.label) : grp.label;
         const grid = document.createElement('div'); grid.className = 'avatar-part-grid';
         grp.items.forEach(function (sp) {
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'avatar-part-btn' + (draftAvatar.species === sp.id ? ' active' : '');
-          btn.innerHTML = '<span class="part-icon">' + sp.icon + '</span><span>' + sp.label + '</span>';
+          const spLbl = (I18n && I18n.avatarSpeciesLabel) ? I18n.avatarSpeciesLabel(sp.id, sp.label) : sp.label;
+          btn.innerHTML = '<span class="part-icon">' + sp.icon + '</span><span>' + spLbl + '</span>';
           btn.addEventListener('click', function () {
             Sound.click();
             draftAvatar = AvatarBuilder.applySpeciesPreset(draftAvatar, sp.id);
@@ -731,23 +821,23 @@
         area.appendChild(sec);
       });
     } else if (activeAvatarTab === 'head') {
-      area.appendChild(buildPartSection('شكل الرأس', 'headShape', AvatarBuilder.OPTIONS.headShape));
-      area.appendChild(buildPartSection('الأذنان', 'ears', AvatarBuilder.OPTIONS.ears));
-      area.appendChild(buildPartSection('العيون والتعابير', 'eyes', AvatarBuilder.OPTIONS.eyes));
-      area.appendChild(buildPartSection('الشعر / القبعة', 'headgear', AvatarBuilder.OPTIONS.headgear));
+      area.appendChild(buildPartSection(tr('studio_sec_head_shape'), 'headShape', AvatarBuilder.OPTIONS.headShape));
+      area.appendChild(buildPartSection(tr('studio_sec_ears'), 'ears', AvatarBuilder.OPTIONS.ears));
+      area.appendChild(buildPartSection(tr('studio_sec_eyes'), 'eyes', AvatarBuilder.OPTIONS.eyes));
+      area.appendChild(buildPartSection(tr('studio_sec_headgear'), 'headgear', AvatarBuilder.OPTIONS.headgear));
     } else if (activeAvatarTab === 'body') {
-      area.appendChild(buildPartSection('طول الرجلين', 'legLength', AvatarBuilder.OPTIONS.legLength));
-      area.appendChild(buildPartSection('شكل الجسم', 'bodyStyle', AvatarBuilder.OPTIONS.bodyStyle));
+      area.appendChild(buildPartSection(tr('studio_sec_legs'), 'legLength', AvatarBuilder.OPTIONS.legLength));
+      area.appendChild(buildPartSection(tr('studio_sec_body'), 'bodyStyle', AvatarBuilder.OPTIONS.bodyStyle));
     } else if (activeAvatarTab === 'back') {
-      area.appendChild(buildPartSection('الذيل وإضافات الظهر', 'backProp', AvatarBuilder.OPTIONS.backProp));
+      area.appendChild(buildPartSection(tr('studio_sec_back'), 'backProp', AvatarBuilder.OPTIONS.backProp));
     } else {
-      area.appendChild(buildColorSection('لون البشرة / الرأس', 'skinColor', AvatarBuilder.COLOR_SWATCHES.skinColor));
-      area.appendChild(buildColorSection('لون الملابس', 'outfitColor', AvatarBuilder.COLOR_SWATCHES.outfitColor));
-      area.appendChild(buildColorSection('اللون الثانوي', 'secondaryColor', AvatarBuilder.COLOR_SWATCHES.secondaryColor));
-      area.appendChild(buildColorSection('لون الحذاء', 'shoeColor', AvatarBuilder.COLOR_SWATCHES.shoeColor));
+      area.appendChild(buildColorSection(tr('studio_col_skin'), 'skinColor', AvatarBuilder.COLOR_SWATCHES.skinColor));
+      area.appendChild(buildColorSection(tr('studio_col_outfit'), 'outfitColor', AvatarBuilder.COLOR_SWATCHES.outfitColor));
+      area.appendChild(buildColorSection(tr('studio_col_secondary'), 'secondaryColor', AvatarBuilder.COLOR_SWATCHES.secondaryColor));
+      area.appendChild(buildColorSection(tr('studio_col_shoe'), 'shoeColor', AvatarBuilder.COLOR_SWATCHES.shoeColor));
     }
 
-    $('avatar-status-badge').textContent = Shop.isUsingCustomAvatar() ? '✓ مُفعّل حالياً' : 'معاينة 2D & 3D';
+    $('avatar-status-badge').textContent = Shop.isUsingCustomAvatar() ? tr('studio_status_active') : tr('studio_status_preview');
   }
 
   /* ---------------- Mega Shop (80 Items) & Live Preview ---------------- */
@@ -793,17 +883,18 @@
       const cat = previewState.category, it = previewState.item;
       const owned = Shop.isOwned(cat, it.id);
       const equipped = Shop.isEquipped(cat, it.id);
+      const dispName = itemNameT(it);
 
       prevBadge.classList.remove('hidden');
-      $('live-preview-name').textContent = it.name;
+      $('live-preview-name').textContent = dispName;
       const rEl = $('live-preview-rarity');
       rEl.textContent = Shop.getRarityLabel(it.rarity);
       rEl.className = 'rarity-pill rarity-' + (it.rarity || 'common');
 
       prevActions.classList.remove('hidden');
       if (equipped) { btnPrevBuy.classList.add('hidden'); btnPrevEquip.classList.add('hidden'); }
-      else if (owned) { btnPrevBuy.classList.add('hidden'); btnPrevEquip.classList.remove('hidden'); btnPrevEquip.textContent = '✓ تجهيز ' + it.name; }
-      else { btnPrevEquip.classList.add('hidden'); btnPrevBuy.classList.remove('hidden'); btnPrevBuy.textContent = 'شراء • ' + it.price + ' 🪙'; btnPrevBuy.disabled = profile.coins < it.price; }
+      else if (owned) { btnPrevBuy.classList.add('hidden'); btnPrevEquip.classList.remove('hidden'); btnPrevEquip.textContent = tr('shop_equip_named', { name: dispName }); }
+      else { btnPrevEquip.classList.add('hidden'); btnPrevBuy.classList.remove('hidden'); btnPrevBuy.textContent = tr('shop_buy_price', { price: it.price }); btnPrevBuy.disabled = profile.coins < it.price; }
     } else {
       prevBadge.classList.add('hidden'); prevActions.classList.add('hidden');
       if (activeStage && activeStageMountId === 'shop-stage-mount') activeStage.updateConfig(Shop.getEquippedConfig());
@@ -827,7 +918,7 @@
     const grid = $('shop-items-grid');
     grid.innerHTML = '';
     if (items.length === 0) {
-      grid.innerHTML = '<p class="empty-hint" style="grid-column:1/-1;">لا توجد عناصر مطابقة لهذا الفلتر.</p>';
+      grid.innerHTML = '<p class="empty-hint" style="grid-column:1/-1;">' + tr('shop_no_items_filter') + '</p>';
       return;
     }
 
@@ -856,13 +947,13 @@
         swatchBar.style.background = 'linear-gradient(90deg,' + item.palette.skyTop + ',' + item.palette.ground + ',' + item.palette.platform + ')';
       }
 
-      const name = document.createElement('div'); name.className = 'shop-item-name'; name.textContent = item.name;
-      const desc = document.createElement('div'); desc.className = 'shop-item-desc'; desc.textContent = item.desc;
+      const name = document.createElement('div'); name.className = 'shop-item-name'; name.textContent = itemNameT(item);
+      const desc = document.createElement('div'); desc.className = 'shop-item-desc'; desc.textContent = itemDescT(item);
 
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'shop-item-btn';
-      if (equipped) { btn.classList.add('equipped'); btn.textContent = '✓ مُجهّز الآن'; }
-      else if (owned) { btn.classList.add('equip'); btn.textContent = 'تجهيز'; }
-      else { btn.classList.add('buy'); btn.textContent = 'شراء • ' + item.price + ' 🪙'; if (profile.coins < item.price) btn.disabled = true; }
+      if (equipped) { btn.classList.add('equipped'); btn.textContent = tr('shop_equipped_now'); }
+      else if (owned) { btn.classList.add('equip'); btn.textContent = tr('shop_equip'); }
+      else { btn.classList.add('buy'); btn.textContent = tr('shop_buy_price', { price: item.price }); if (profile.coins < item.price) btn.disabled = true; }
 
       btn.addEventListener('click', function (e) { e.stopPropagation(); handleShopPurchaseOrEquip(activeShopTab, item); });
 
@@ -876,8 +967,8 @@
   function handleShopPurchaseOrEquip(category, item) {
     const res = Shop.buyOrEquip(category, item.id);
     if (res.ok) {
-      if (res.action === 'bought') { Sound.buy(); showToast('مبروك! اشتريت ' + item.name + ' 🎉', 'gold'); }
-      else { Sound.equip(); showToast('تم تجهيز ' + item.name + ' ✨', 'success'); }
+      if (res.action === 'bought') { Sound.buy(); showToast(tr('shop_bought_toast', { name: itemNameT(item) }), 'gold'); }
+      else { Sound.equip(); showToast(tr('shop_equipped_toast', { name: itemNameT(item) }), 'success'); }
       previewState = null; syncHeader(); renderShop();
       if (activeStage) {
         if (activeStage.setLoopDance) activeStage.setLoopDance(null);
@@ -886,7 +977,7 @@
         else activeStage.playBurst();
       }
     } else if (res.reason === 'insufficient-coins') {
-      Sound.wrong(); showToast('تحتاج إلى ' + res.needed + ' عملة إضافية!', 'error');
+      Sound.wrong(); showToast(tr('shop_need_coins', { n: res.needed }), 'error');
     }
   }
 
@@ -935,7 +1026,7 @@
         onError: function (msg) {
           $('cam-error-text').textContent = msg;
           $('cam-error-box').classList.remove('hidden');
-          $('pose-status-pill').textContent = 'الكاميرا غير متاحة';
+          $('pose-status-pill').textContent = tr('cam_unavailable');
         }
       });
     }
@@ -966,7 +1057,7 @@
       $('hud-timer-pill').classList.remove('low');
     } else {
       $('hud-timer-value').textContent = String(currentSession.remaining);
-      $('hud-timer-unit').textContent = 'ث';
+      $('hud-timer-unit').textContent = tr('play_sec_short');
       $('hud-timer-pill').classList.toggle('low', currentSession.remaining <= 5 && currentSession.remaining > 0);
     }
   }
@@ -1058,15 +1149,15 @@
       if (currentSession.mode === 'classroom') {
         const randDance = Shop.getRandomDance();
         chosenDanceId = randDance.id;
-        bubbleTxt = randDance.icon + ' ' + randDance.name + '!';
+        bubbleTxt = randDance.icon + ' ' + itemNameT(randDance) + '!';
       } else {
-        bubbleTxt = result.coinsDelta > 0 ? 'ممتاز! +' + result.coinsDelta + ' 🪙' : 'أحسنت! ⭐';
+        bubbleTxt = result.coinsDelta > 0 ? tr('bubble_awesome_coins', { n: result.coinsDelta }) : tr('bubble_well_done');
       }
 
       if (result.streakBonusAwarded) {
         Sound.streak(); flashScreen('flash-green');
-        triggerTimerBadge('+1 ثانية! 🔥', false);
-        showCharacterBubble('سلسلة رائعة! +1 ثانية', 'streak');
+        triggerTimerBadge(tr('badge_plus_sec'), false);
+        showCharacterBubble(tr('bubble_streak'), 'streak');
       } else {
         Sound.correct();
         if (result.coinsDelta > 0) Sound.coin();
@@ -1076,13 +1167,13 @@
       if (activeStage) activeStage.playDance(chosenDanceId);
       if (result.newlyMastered.length > 0) {
         Sound.mastery();
-        showToast('🏅 أتقنت جدول ' + result.newlyMastered.join(' و ') + '!', 'gold');
+        showToast(tr('mastery_toast', { tables: result.newlyMastered.join(tr('join_and')) }), 'gold');
       }
     } else {
       // Wrong answer: HUGE high-contrast equation banner + Mental Math Fact-Family Bridge!
       Sound.wrong(); flashScreen('flash-red');
-      if (result.penaltyApplied) triggerTimerBadge('-2 ثانية!', true);
-      showCharacterBubble('حاول مجدداً! 💪', 'bad');
+      if (result.penaltyApplied) triggerTimerBadge(tr('badge_minus_sec'), true);
+      showCharacterBubble(tr('bubble_try_again'), 'bad');
       if (activeStage) activeStage.playAngry();
       showHugeEquation(result.equationFull, result.bridgeHint);
     }
@@ -1129,8 +1220,8 @@
     if (finishedSession.mode === 'classroom') {
       const stu = Classroom.recordTurnScore(finishedSession.score);
       $('result-badge-icon').textContent = finishedSession.score >= 80 ? '🌟' : '🎉';
-      $('result-title').textContent = 'أحسنت يا ' + (stu ? stu.name : finishedSession.playerName) + '!';
-      $('result-subtitle').textContent = 'أنهيت دورك في الجولة ' + Classroom.currentRound + ' من ' + Classroom.config.rounds;
+      $('result-title').textContent = tr('res_title_cls', { name: stu ? stu.name : finishedSession.playerName });
+      $('result-subtitle').textContent = tr('res_sub_cls', { r: Classroom.currentRound, total: Classroom.config.rounds });
 
       coinsBox.classList.add('hidden');
       masteryAlert.classList.add('hidden');
@@ -1141,46 +1232,57 @@
       board.forEach(function (s, i) {
         const row = document.createElement('div');
         row.className = 'mini-standing-row';
-        row.innerHTML = '<span>' + (i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '#' + (i + 1)) + ' ' + s.name + '</span><span>' + s.totalScore + ' نقطة</span>';
+        row.innerHTML = '<span>' + (i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '#' + (i + 1)) + ' ' + s.name + '</span><span>' + tr('res_pts', { n: s.totalScore }) + '</span>';
         miniList.appendChild(row);
       });
       miniStandings.classList.remove('hidden');
 
       const nextState = Classroom.advanceAfterTurn();
       if (nextState.finished) {
-        // Keep singleton camera stream warm in case teacher replays!
         PoseTracker.setDetectionPaused(true);
-        btnPrimary.textContent = '🏆 عرض لوحة الشرف النهائية';
+        btnPrimary.textContent = tr('res_btn_final_lb');
         btnPrimary.onclick = function () { Sound.victory(); showScreen('leaderboard'); };
       } else {
-        btnPrimary.textContent = nextState.newRound ? '▶️ الانتقال للجولة ' + Classroom.currentRound : '▶️ التلميذ التالي';
+        btnPrimary.textContent = nextState.newRound ? tr('res_btn_next_round', { r: Classroom.currentRound }) : tr('res_btn_next_student');
         btnPrimary.onclick = function () { Sound.click(); showScreen('classroom-ready'); };
       }
-      btnSecondary.textContent = '🏁 إنهاء اللعبة وعرض الترتيب';
+      btnSecondary.textContent = tr('res_btn_end_lb');
       btnSecondary.onclick = function () { finishClassroomEarlyToLeaderboard(); };
+    } else if (isTeacherTrial) {
+      isTeacherTrial = false;
+      $('result-badge-icon').textContent = '👨‍🏫';
+      $('result-title').textContent = tr('res_title_solo', { name: finishedSession.playerName });
+      $('result-subtitle').textContent = tr('teacher_trial_label');
+      coinsBox.classList.add('hidden');
+      masteryAlert.classList.add('hidden');
+      miniStandings.classList.add('hidden');
+      btnPrimary.textContent = tr('res_btn_play_again');
+      btnPrimary.onclick = function () { Sound.click(); startTeacherTrial(); };
+      btnSecondary.textContent = tr('res_btn_back_teacher');
+      btnSecondary.onclick = function () { Sound.click(); showScreen('teacher-hub'); };
     } else {
       const completedMission = finishedSession.operation === 'mul'
         ? Shop.trackSoloRoundFinished(finishedSession.subOption)
         : null;
 
       $('result-badge-icon').textContent = finishedSession.newlyMastered.length > 0 ? '🏅' : '🎉';
-      $('result-title').textContent = 'جولة رائعة يا ' + finishedSession.playerName + '!';
+      $('result-title').textContent = tr('res_title_solo', { name: finishedSession.playerName });
       $('result-subtitle').textContent = Classroom.getOperationLabel(finishedSession.operation, finishedSession.subOption);
 
       coinsBox.classList.remove('hidden');
-      $('res-coins-earned').textContent = '+' + finishedSession.coinsEarned + ' عملة';
+      $('res-coins-earned').textContent = tr('res_coins_val', { n: finishedSession.coinsEarned });
 
       const alerts = [];
-      if (finishedSession.newlyMastered.length > 0) alerts.push('🏅 حصلت على شارة إتقان: جدول ' + finishedSession.newlyMastered.join(' و '));
-      if (completedMission) alerts.push('🎯 أنجزت مهمة يومية! استلم مكافأتك (+' + completedMission.reward + ' 🪙)');
+      if (finishedSession.newlyMastered.length > 0) alerts.push(tr('res_mastery_alert', { tables: finishedSession.newlyMastered.join(tr('join_and')) }));
+      if (completedMission) alerts.push(tr('res_mission_alert', { n: completedMission.reward }));
 
       if (alerts.length > 0) { masteryAlert.classList.remove('hidden'); masteryAlert.textContent = alerts.join(' • '); }
       else masteryAlert.classList.add('hidden');
 
       miniStandings.classList.add('hidden');
-      btnPrimary.textContent = '🔄 العب جولة جديدة';
+      btnPrimary.textContent = tr('res_btn_play_again');
       btnPrimary.onclick = function () { Sound.click(); startSoloSession(); };
-      btnSecondary.textContent = '🏠 التدريب الفردي / المتجر';
+      btnSecondary.textContent = tr('res_btn_back_solo');
       btnSecondary.onclick = function () { Sound.click(); showScreen('solo-hub'); };
     }
 
@@ -1188,12 +1290,29 @@
     showScreen('turn-result');
   }
 
+  function startTeacherTrial() {
+    isTeacherTrial = true;
+    const tName = (activeAppSession && activeAppSession.displayName) || tr('default_hero');
+    startSession({
+      mode: 'trial',
+      playerName: tName,
+      roundLabel: tr('teacher_trial_label'),
+      operation: 'mixed',
+      subOption: 'all',
+      duration: 30,
+      untimed: false,
+      controlMode: 'mouse'
+    });
+  }
+
   function startSoloSession() {
+    isTeacherTrial = false;
     const profile = Shop.getActiveProfile();
+    const pName = (!profile.isVirtual && profile.name) ? profile.name : ((activeAppSession && activeAppSession.displayName) || tr('default_hero'));
     startSession({
       mode: 'solo',
-      playerName: profile.name,
-      roundLabel: 'تدريب فردي • ' + Classroom.getOperationLabel(soloConfig.operation, soloConfig.subOption),
+      playerName: pName,
+      roundLabel: tr('solo_round_label', { op: Classroom.getOperationLabel(soloConfig.operation, soloConfig.subOption) }),
       operation: soloConfig.operation,
       subOption: soloConfig.subOption,
       duration: soloConfig.duration,
@@ -1207,9 +1326,11 @@
     const sorted = Classroom.getLeaderboard();
     const rounds = Math.max(1, Classroom.maxRoundPlayed || Classroom.config.rounds);
 
-    $('lb-subtitle').textContent =
-      rounds + ' جولات • ' + Classroom.getOperationLabel(Classroom.config.operation, Classroom.config.subOption) + ' • ' +
-      (Classroom.config.control === 'camera' ? 'وضع الكاميرا الحركية' : 'وضع الماوس / اللمس');
+    $('lb-subtitle').textContent = tr('lb_sub_format', {
+      r: rounds,
+      op: Classroom.getOperationLabel(Classroom.config.operation, Classroom.config.subOption),
+      ctrl: Classroom.config.control === 'camera' ? tr('lb_ctrl_cam') : tr('lb_ctrl_mouse')
+    });
 
     const podium = $('lb-podium');
     podium.innerHTML = '';
@@ -1223,9 +1344,9 @@
       podium.appendChild(slot);
     });
 
-    let headHtml = '<tr><th>المركز</th><th>اسم التلميذ</th>';
-    for (let r = 1; r <= rounds; r++) headHtml += '<th>الجولة ' + r + '</th>';
-    headHtml += '<th>المجموع الكلي</th></tr>';
+    let headHtml = '<tr><th>' + tr('lb_col_rank') + '</th><th>' + tr('lb_col_name') + '</th>';
+    for (let r = 1; r <= rounds; r++) headHtml += '<th>' + tr('lb_col_round', { r: r }) + '</th>';
+    headHtml += '<th>' + tr('lb_col_total') + '</th></tr>';
     $('lb-thead').innerHTML = headHtml;
 
     const tbody = $('lb-tbody');
@@ -1261,8 +1382,9 @@
     const winner = sorted[0];
     if (winner) {
       $('cert-winner-name').textContent = winner.name;
-      $('cert-winner-score').textContent = String(winner.totalScore);
-      $('cert-challenge-name').textContent = Classroom.getOperationLabel(Classroom.config.operation, Classroom.config.subOption);
+      const opLbl = Classroom.getOperationLabel(Classroom.config.operation, Classroom.config.subOption);
+      const descBox = $('cert-desc-box');
+      if (descBox) descBox.innerHTML = tr('cert_desc_html', { score: winner.totalScore, op: opLbl });
       const d = new Date();
       $('cert-date').textContent = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     }
@@ -1310,9 +1432,9 @@
       Sound.click();
       PoseTracker.releaseCamera();
       syncHeader();
-      showToast('تم إيقاف الكاميرا وتحريرها 📷', '');
+      showToast(tr('cam_stopped_toast'), '');
       if (currentScreen === 'classroom-ready') {
-        $('ready-camera-status').textContent = 'تم إيقاف الكاميرا. اضغط ابدأ لإعادة التشغيل.';
+        $('ready-camera-status').textContent = tr('cam_stopped_ready');
       }
     }
     $('btn-stop-camera-header').addEventListener('click', explicitStopCamera);
@@ -1330,17 +1452,46 @@
 
     // Header Logout / Back to Entry button (preserves local profiles/coins!)
     const logoutBtn = $('btn-logout');
-    if (logoutBtn && Auth) {
-      logoutBtn.addEventListener('click', function () {
-        Sound.click();
-        pauseActiveSession();
-        PoseTracker.releaseCamera();
-        Auth.logoutToEntry();
+    if (logoutBtn) logoutBtn.addEventListener('click', backToEntryPage);
+
+    // Header brand button navigates to role's primary dashboard (index.html is the single Home page!)
+    $('btn-home').addEventListener('click', function () {
+      Sound.click();
+      goToPrimaryScreen();
+    });
+
+    // Teacher Dashboard buttons
+    const btnTeacherCls = $('btn-teacher-open-classroom');
+    if (btnTeacherCls) {
+      btnTeacherCls.addEventListener('click', function () { Sound.click(); showScreen('classroom-setup'); });
+    }
+    const btnTeacherTry = $('btn-teacher-try-game');
+    if (btnTeacherTry) {
+      btnTeacherTry.addEventListener('click', function () { Sound.start(); startTeacherTrial(); });
+    }
+    const btnTeacherBack = $('btn-teacher-back-entry');
+    if (btnTeacherBack) btnTeacherBack.addEventListener('click', backToEntryPage);
+
+    // Classroom Setup Back button
+    const btnClsBack = $('btn-cls-back');
+    if (btnClsBack) {
+      btnClsBack.addEventListener('click', function () {
+        if (activeAppSession && activeAppSession.role === 'teacher' && activeAppSession.mode !== 'classroom') {
+          Sound.click();
+          showScreen('teacher-hub');
+        } else {
+          backToEntryPage();
+        }
       });
     }
 
-    // Header
-    $('btn-home').addEventListener('click', function () { Sound.click(); showScreen('home'); });
+    // Solo Hub Back to Entry button
+    const btnSoloBack = $('btn-solo-back-entry');
+    if (btnSoloBack) btnSoloBack.addEventListener('click', backToEntryPage);
+
+    // Leaderboard Home button -> Entry Page (index.html)
+    const btnLbHome = $('btn-lb-home');
+    if (btnLbHome) btnLbHome.addEventListener('click', backToEntryPage);
     $('header-coins-btn').addEventListener('click', function () { Sound.click(); showScreen('shop'); });
     $('btn-render-2d').addEventListener('click', function () { setRenderMode('2d'); });
     $('btn-render-3d').addEventListener('click', function () { setRenderMode('3d'); });
@@ -1358,12 +1509,12 @@
         const p = currentSession.currentProblem;
         Sound.speakEquation(p.a, p.symbol, p.b);
       }
-      showToast(enabled ? 'تم تفعيل نطق العملية 🗣️' : 'تم إيقاف نطق العملية', '');
+      showToast(enabled ? tr('tts_on_toast') : tr('tts_off_toast'), '');
     });
     $('btn-replay-speech').addEventListener('click', function () {
       if (!currentSession || !currentSession.currentProblem) return;
       if (Sound.isMuted()) {
-        showToast('الصوت مكتوم — فعّل الصوت أولاً 🔊', '');
+        showToast(tr('tts_muted_toast'), '');
         return;
       }
       const p = currentSession.currentProblem;
@@ -1380,8 +1531,8 @@
       const input = $('student-name-input');
       const res = Classroom.addStudent(input.value);
       if (res.ok) { Sound.click(); input.value = ''; renderClassroomSetup(); }
-      else if (res.reason === 'duplicate') showToast('هذا الاسم موجود بالفعل في القائمة!', 'error');
-      else if (res.reason === 'max') showToast('الحد الأقصى 30 تلميذاً في المسابقة.', 'error');
+      else if (res.reason === 'duplicate') showToast(tr('student_dup_toast'), 'error');
+      else if (res.reason === 'max') showToast(tr('student_max_toast'), 'error');
       input.focus();
     });
 
@@ -1389,7 +1540,7 @@
       Sound.click();
       const added = Classroom.fillSampleStudents();
       renderClassroomSetup();
-      if (added > 0) showToast('تمت إضافة ' + added + ' أسماء تجريبية ✨', 'success');
+      if (added > 0) showToast(tr('sample_added_toast', { n: added }), 'success');
     });
 
     // Saved Class Rosters
@@ -1400,9 +1551,9 @@
       if (res.ok) {
         Sound.buy(); input.value = '';
         renderSavedRosters();
-        showToast('تم حفظ قائمة "' + res.name + '" (' + res.count + ' تلاميذ) 💾', 'success');
-      } else if (res.reason === 'empty-students') showToast('أضف تلاميذ أولاً قبل حفظ القائمة!', 'error');
-      else showToast('اكتب اسم القسم أولاً!', 'error');
+        showToast(tr('roster_saved_toast', { name: res.name, n: res.count }), 'success');
+      } else if (res.reason === 'empty-students') showToast(tr('roster_empty_students'), 'error');
+      else showToast(tr('roster_empty_name'), 'error');
     });
 
     $('btn-cancel-delete-roster').addEventListener('click', function () {
@@ -1414,7 +1565,7 @@
       pendingDeleteRosterId = null;
       $('modal-delete-roster').classList.add('hidden');
       renderSavedRosters();
-      if (name) showToast('تم حذف قائمة "' + name + '"', 'error');
+      if (name) showToast(tr('roster_deleted_toast', { name: name }), 'error');
     });
 
     // Classroom Operation selector
@@ -1465,7 +1616,7 @@
       Classroom.setConfig('rounds', $('cls-rounds-input').value);
       Classroom.setConfig('duration', $('cls-duration-input').value);
       if (Classroom.students.length === 0) {
-        Sound.wrong(); showToast('أضف اسم تلميذ واحد على الأقل أولاً!', 'error'); $('student-name-input').focus(); return;
+        Sound.wrong(); showToast(tr('student_min_toast'), 'error'); $('student-name-input').focus(); return;
       }
       Sound.start();
       Classroom.startCompetition();
@@ -1477,7 +1628,7 @@
       startSession({
         mode: 'classroom',
         playerName: stu.name,
-        roundLabel: 'الجولة ' + Classroom.currentRound + ' من ' + Classroom.config.rounds,
+        roundLabel: tr('ready_round_pill', { r: Classroom.currentRound, total: Classroom.config.rounds }),
         operation: Classroom.config.operation,
         subOption: Classroom.config.subOption,
         duration: Classroom.config.duration,
@@ -1493,11 +1644,11 @@
     $('create-profile-form').addEventListener('submit', function (e) {
       e.preventDefault();
       const input = $('profile-name-input');
-      const res = Shop.createProfile(input.value);
+      const res = Shop.createProfile(input.value, 'student');
       if (res.ok) {
         Sound.buy(); input.value = '';
-        showToast('تم إنشاء حساب ' + res.profile.name + ' مع 60 عملة هدية! 🪙', 'gold');
-        syncHeader(); renderSoloHub();
+        showToast(tr('profile_created_toast', { name: res.profile.name }), 'gold');
+        syncHeader(); renderSoloHub(); mountSoloPortrait();
       }
     });
 
@@ -1508,7 +1659,7 @@
       if (!pendingDeleteProfileId) return;
       const res = Shop.deleteProfile(pendingDeleteProfileId);
       closeDeleteAccountModal();
-      if (res.ok) { Sound.wrong(); showToast('تم حذف حساب ' + res.deletedName + ' نهائياً', 'error'); syncHeader(); renderSoloHub(); }
+      if (res.ok) { Sound.wrong(); showToast(tr('profile_deleted_toast', { name: res.deletedName }), 'error'); syncHeader(); renderSoloHub(); mountSoloPortrait(); }
     });
 
     // Solo Operation & Duration
@@ -1616,7 +1767,7 @@
     $('btn-avatar-save').addEventListener('click', function () {
       Shop.saveCustomAvatar(draftAvatar);
       Sound.mastery();
-      showToast('💾 تم حفظ وتجهيز الأفاتار المخصص بنجاح!', 'gold');
+      showToast(tr('studio_saved_toast'), 'gold');
       renderAvatarStudio();
       if (activeStage) activeStage.playDance();
     });
@@ -1640,14 +1791,14 @@
           if (activeShopTab === 'dances') { Shop.trackDanceTried(picked.id); activeStage.playDance(picked.id); }
           else activeStage.playBurst();
         }
-        showToast('🎲 تم اختيار: ' + picked.name, 'success');
+        showToast(tr('shop_random_toast', { name: itemNameT(picked) }), 'success');
         renderShop();
-      } else showToast('لا توجد عناصر مملوكة في هذا القسم بعد!', 'error');
+      } else showToast(tr('shop_no_owned_cat'), 'error');
     });
     $('btn-remove-accessory').addEventListener('click', function () {
       Sound.click(); Shop.unequipAccessory(); previewState = null;
       if (activeStage) activeStage.updateConfig(Shop.getEquippedConfig());
-      renderShop(); showToast('تمت إزالة الإكسسوار', '');
+      renderShop(); showToast(tr('shop_removed_acc'), '');
     });
     $('btn-preview-cancel').addEventListener('click', function () { Sound.click(); clearShopPreview(); });
     $('btn-preview-buy').addEventListener('click', function () { if (previewState) handleShopPurchaseOrEquip(previewState.category, previewState.item); });
@@ -1664,8 +1815,12 @@
     $('btn-exit-game').addEventListener('click', function () {
       Sound.click();
       const wasClass = currentSession && currentSession.mode === 'classroom';
+      const wasTrial = isTeacherTrial;
+      isTeacherTrial = false;
       pauseActiveSession(); currentSession = null;
-      showScreen(wasClass ? 'classroom-ready' : 'solo-hub');
+      if (wasClass) showScreen('classroom-ready');
+      else if (wasTrial) showScreen('teacher-hub');
+      else showScreen('solo-hub');
     });
 
     $('btn-end-game-lb').addEventListener('click', function () {
@@ -1748,10 +1903,10 @@
 
   function boot() {
     // Require active session from index.html; redirect gracefully if opened directly
-    const session = (Auth && typeof Auth.requireSessionOrRedirect === 'function')
+    activeAppSession = (Auth && typeof Auth.requireSessionOrRedirect === 'function')
       ? Auth.requireSessionOrRedirect()
       : null;
-    if (Auth && !session) return;
+    if (Auth && !activeAppSession) return;
 
     // Sync theme chosen on index.html
     const initialTheme = (Auth && typeof Auth.getSavedTheme === 'function')
@@ -1760,8 +1915,8 @@
     applyUiTheme(initialTheme, true);
 
     // Sync active local profile if chosen during login
-    if (session && session.mode === 'solo-local' && session.profileId) {
-      Shop.setActiveProfile(session.profileId);
+    if (activeAppSession && activeAppSession.mode === 'solo-local' && activeAppSession.profileId) {
+      Shop.setActiveProfile(activeAppSession.profileId);
     }
 
     if (Shop.getRenderMode() === '3d' && (!App.isWebGLAvailable || !App.isWebGLAvailable())) {
@@ -1771,14 +1926,15 @@
     PoseTracker.callbacks.onCameraState = function () { syncHeader(); };
     initEvents();
 
-    // Apply 7-language dictionary and hook live language switching
+    // Apply 7-language dictionary and hook live language switching across all dynamic views
     if (I18n) {
       I18n.applyTranslations(document);
       I18n.onChange(function () {
         syncHeader();
-        if (currentScreen === 'classroom-setup') renderClassroomSetup();
+        if (currentScreen === 'teacher-hub') renderTeacherHub();
+        else if (currentScreen === 'classroom-setup') renderClassroomSetup();
         else if (currentScreen === 'classroom-ready') renderClassroomReady();
-        else if (currentScreen === 'solo-hub') renderSoloHub();
+        else if (currentScreen === 'solo-hub') { renderSoloHub(); mountSoloPortrait(); }
         else if (currentScreen === 'avatar-studio') renderAvatarStudio();
         else if (currentScreen === 'shop') renderShop();
         else if (currentScreen === 'leaderboard') renderLeaderboard();
@@ -1787,13 +1943,13 @@
 
     syncHeader();
 
-    // Route directly to the mode selected on index.html
-    if (session && session.mode === 'classroom') {
+    // Direct role-based routing (index.html is the single Home page!)
+    if (activeAppSession && activeAppSession.mode === 'classroom') {
       showScreen('classroom-setup');
-    } else if (session && (session.mode === 'solo-local' || session.mode === 'solo-cloud')) {
-      showScreen('solo-hub');
+    } else if (activeAppSession && activeAppSession.role === 'teacher') {
+      showScreen('teacher-hub');
     } else {
-      showScreen('home');
+      showScreen('solo-hub');
     }
   }
 

@@ -712,6 +712,57 @@ button {
   gap: 6px;
 }
 
+/* Role Selector (Teacher / Student) */
+.role-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #e0f2fe;
+  border: 1px solid #bae6fd;
+}
+
+.role-btn {
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: #0c4a6e;
+  transition: all 0.14s ease;
+  white-space: nowrap;
+}
+
+.role-btn:hover {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.role-btn.active {
+  background: #0f172a;
+  color: #fde68a;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.24);
+}
+
+.local-empty-hint {
+  margin-top: 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #0369a1;
+}
+
+.btn-solid-blue:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.styled-select-light:disabled {
+  background: #f1f5f9;
+  color: #64748b;
+  border-color: #cbd5e1;
+  cursor: not-allowed;
+}
+
 .profile-chip-btn {
   display: inline-flex;
   align-items: center;

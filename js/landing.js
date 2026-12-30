@@ -18,6 +18,13 @@
   ];
 
   let selectedProfileId = null;
+  let selectedRole = 'student';
+
+  function syncRoleButtons() {
+    document.querySelectorAll('[data-role-pick]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-role-pick') === selectedRole);
+    });
+  }
 
   function $(id) { return document.getElementById(id); }
 
@@ -80,27 +87,39 @@
     const profiles = Auth.getLocalProfiles();
     const sel = $('local-profile-select');
     const listWrap = $('local-profile-chips');
+    const emptyHint = $('local-empty-hint');
+    const enterBtn = $('btn-local-enter');
     if (!sel || !listWrap) return;
-
-    if (!selectedProfileId || !profiles.some(function (p) { return p.id === selectedProfileId; })) {
-      selectedProfileId = profiles[0] ? profiles[0].id : null;
-    }
 
     sel.innerHTML = '';
     listWrap.innerHTML = '';
 
     if (profiles.length === 0) {
+      selectedProfileId = null;
       const opt = document.createElement('option');
       opt.value = '';
-      opt.textContent = I18n.t('local_no_profiles');
+      opt.textContent = I18n.t('local_empty_state');
       sel.appendChild(opt);
+      sel.disabled = true;
+      if (enterBtn) enterBtn.disabled = true;
+      if (emptyHint) emptyHint.classList.remove('hidden');
       return;
     }
 
+    sel.disabled = false;
+    if (enterBtn) enterBtn.disabled = false;
+    if (emptyHint) emptyHint.classList.add('hidden');
+
+    if (!selectedProfileId || !profiles.some(function (p) { return p.id === selectedProfileId; })) {
+      selectedProfileId = profiles[0].id;
+    }
+
     profiles.forEach(function (p) {
+      const pRole = p.role === 'teacher' ? 'teacher' : 'student';
+      const roleIcon = pRole === 'teacher' ? '👨‍🏫' : '🧑‍🎓';
       const opt = document.createElement('option');
       opt.value = p.id;
-      opt.textContent = I18n.t('local_profile_option', { name: p.name, coins: p.coins || 0 });
+      opt.textContent = roleIcon + ' ' + I18n.t('local_profile_option', { name: p.name, coins: p.coins || 0 });
       if (p.id === selectedProfileId) opt.selected = true;
       sel.appendChild(opt);
 
@@ -111,10 +130,12 @@
       dot.className = 'profile-dot';
       dot.style.backgroundColor = p.avatarColor || '#2d8cff';
       const txt = document.createElement('span');
-      txt.textContent = p.name;
+      txt.textContent = roleIcon + ' ' + p.name;
       chip.append(dot, txt);
       chip.addEventListener('click', function () {
         selectedProfileId = p.id;
+        selectedRole = pRole;
+        syncRoleButtons();
         renderLocalProfiles();
       });
       listWrap.appendChild(chip);
@@ -144,13 +165,21 @@
       }
     });
 
+    // Role Selector (Teacher / Student) synced across Cloud & Local tabs
+    document.querySelectorAll('[data-role-pick]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        selectedRole = btn.getAttribute('data-role-pick') === 'teacher' ? 'teacher' : 'student';
+        syncRoleButtons();
+      });
+    });
+
     // Segmented Cloud / Local Toggle
     $('tab-cloud').addEventListener('click', function () { switchAuthMode('cloud'); });
     $('tab-local').addEventListener('click', function () { switchAuthMode('local'); });
 
     // Cloud Google Sign-In
     $('btn-cloud-google').addEventListener('click', function () {
-      Auth.cloudGoogleSignIn().then(function (res) {
+      Auth.cloudGoogleSignIn(selectedRole).then(function (res) {
         if (res.ok) {
           setStatusBanner(res.message, '');
           showToast(res.message, 'success');
@@ -165,7 +194,7 @@
     // Cloud Email Login
     $('cloud-auth-form').addEventListener('submit', function (e) {
       e.preventDefault();
-      Auth.cloudEmailAuth('login', $('cloud-email').value, $('cloud-password').value).then(function (res) {
+      Auth.cloudEmailAuth('login', $('cloud-email').value, $('cloud-password').value, selectedRole).then(function (res) {
         if (res.ok) {
           setStatusBanner(res.message, '');
           showToast(res.message, 'success');
@@ -179,7 +208,7 @@
 
     // Cloud Email Sign Up
     $('btn-cloud-signup').addEventListener('click', function () {
-      Auth.cloudEmailAuth('register', $('cloud-email').value, $('cloud-password').value).then(function (res) {
+      Auth.cloudEmailAuth('register', $('cloud-email').value, $('cloud-password').value, selectedRole).then(function (res) {
         if (res.ok) {
           setStatusBanner(res.message, '');
           showToast(res.message, 'success');
@@ -194,15 +223,26 @@
     // Local Profile Dropdown sync
     $('local-profile-select').addEventListener('change', function (e) {
       selectedProfileId = e.target.value;
+      const found = Auth.getLocalProfiles().find(function (p) { return p.id === selectedProfileId; });
+      if (found && found.role) {
+        selectedRole = found.role === 'teacher' ? 'teacher' : 'student';
+        syncRoleButtons();
+      }
       renderLocalProfiles();
     });
 
     // Enter Selected Local Profile
     $('btn-local-enter').addEventListener('click', function () {
       const targetId = $('local-profile-select').value || selectedProfileId;
-      const profile = Auth.setActiveLocalProfile(targetId);
+      if (!targetId) {
+        const msg = I18n.t('local_select_first');
+        setStatusBanner(msg, 'warn');
+        showToast(msg, 'warn');
+        return;
+      }
+      const profile = Auth.setActiveLocalProfile(targetId, selectedRole);
       if (!profile) return;
-      Auth.saveSession({ mode: 'solo-local', profileId: profile.id, displayName: profile.name });
+      Auth.saveSession({ mode: 'solo-local', role: profile.role, profileId: profile.id, displayName: profile.name });
       const msg = I18n.t('local_enter_ok', { name: profile.name });
       setStatusBanner(msg, '');
       showToast(msg, 'success');
@@ -212,7 +252,7 @@
     // Create New Local Profile & Enter
     $('btn-local-create').addEventListener('click', function () {
       const nameInput = $('local-new-name');
-      const res = Auth.createLocalProfile(nameInput.value);
+      const res = Auth.createLocalProfile(nameInput.value, selectedRole);
       if (!res.ok) {
         const err = I18n.t('local_name_required');
         setStatusBanner(err, 'warn');
@@ -223,7 +263,7 @@
       selectedProfileId = res.profile.id;
       nameInput.value = '';
       renderLocalProfiles();
-      Auth.saveSession({ mode: 'solo-local', profileId: res.profile.id, displayName: res.profile.name });
+      Auth.saveSession({ mode: 'solo-local', role: res.profile.role, profileId: res.profile.id, displayName: res.profile.name });
       const msg = I18n.t('local_created_ok', { name: res.profile.name });
       setStatusBanner(msg, '');
       showToast(msg, 'success');
@@ -237,9 +277,9 @@
       }
     });
 
-    // Classroom Quick Action (no login required!)
+    // Classroom Quick Action (no login required — goes STRAIGHT to Classroom Setup!)
     $('btn-quick-classroom').addEventListener('click', function () {
-      Auth.saveSession({ mode: 'classroom', displayName: I18n.t('mode_classroom_title') });
+      Auth.saveSession({ mode: 'classroom', role: 'teacher', displayName: I18n.t('mode_classroom_title') });
       Auth.redirectToGame();
     });
 
@@ -254,6 +294,7 @@
   function boot() {
     Auth.saveTheme(Auth.getSavedTheme());
     I18n.applyTranslations(document);
+    syncRoleButtons();
     renderThemeMenu();
     renderLocalProfiles();
     switchAuthMode('cloud');

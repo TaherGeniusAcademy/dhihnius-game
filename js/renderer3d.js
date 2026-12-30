@@ -89,12 +89,13 @@
     let onAngleChange = null;
 
     function getAngleLabel() {
+      const tr = function (k) { return (global.DhihniusI18n && global.DhihniusI18n.t) ? global.DhihniusI18n.t(k) : k; };
       let deg = Math.round((targetRotY * 180) / Math.PI) % 360;
       if (deg < 0) deg += 360;
-      if (deg >= 45 && deg < 135) return 'جانب أيمن (' + deg + '°)';
-      if (deg >= 135 && deg < 225) return 'خلف (' + deg + '°)';
-      if (deg >= 225 && deg < 315) return 'جانب أيسر (' + deg + '°)';
-      return 'أمام (' + deg + '°)';
+      if (deg >= 45 && deg < 135) return tr('angle_right') + ' (' + deg + '°)';
+      if (deg >= 135 && deg < 225) return tr('angle_back') + ' (' + deg + '°)';
+      if (deg >= 225 && deg < 315) return tr('angle_left') + ' (' + deg + '°)';
+      return tr('angle_front') + ' (' + deg + '°)';
     }
 
     function notifyAngle() {

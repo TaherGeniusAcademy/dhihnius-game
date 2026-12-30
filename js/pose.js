@@ -19,6 +19,10 @@
   const RAISE_THRESHOLD = 0.045;
   const MIN_VISIBILITY = 0.4;
 
+  function tr(key) {
+    return (global.DhihniusI18n && global.DhihniusI18n.t) ? global.DhihniusI18n.t(key) : key;
+  }
+
   function createMasterVideo() {
     const v = document.createElement('video');
     v.setAttribute('playsinline', '');
@@ -107,7 +111,7 @@
       if (this.poseInstance) return true;
       if (typeof global.Pose === 'undefined') {
         if (this.callbacks.onError) {
-          this.callbacks.onError('لم يتم تحميل مكتبة MediaPipe Pose (تحقق من الاتصال بالإنترنت). يمكنك المتابعة بالماوس / اللمس.');
+          this.callbacks.onError(tr('cam_err_mediapipe'));
         }
         return false;
       }
@@ -154,12 +158,12 @@
         const mediaDevices = navigator.mediaDevices;
         if (!mediaDevices || !mediaDevices.getUserMedia) {
           if (self.callbacks.onError) {
-            self.callbacks.onError('متصفحك لا يدعم تشغيل الكاميرا. يمكنك المتابعة بالماوس أو اللمس.');
+            self.callbacks.onError(tr('cam_err_unsupported'));
           }
           return false;
         }
 
-        self._setStatus('جاري طلب إذن الكاميرا مرة واحدة...');
+        self._setStatus(tr('cam_status_request'));
 
         try {
           self.stream = await mediaDevices.getUserMedia({
@@ -169,8 +173,8 @@
         } catch (err) {
           self.stream = null;
           const msg = err && err.name === 'NotAllowedError'
-            ? 'تم رفض إذن الكاميرا. اسمح بالكاميرا من المتصفح أو تابع بالماوس / اللمس.'
-            : 'تعذر العثور على كاميرا متصلة. يمكنك المتابعة بالماوس / اللمس.';
+            ? tr('cam_err_denied')
+            : tr('cam_err_notfound');
           if (self.callbacks.onError) self.callbacks.onError(msg);
           self._notifyState();
           return false;
@@ -266,7 +270,7 @@
         this._stopLoop();
       } else {
         if (!this.hasLiveStream() || !this.poseInstance) return;
-        this._setStatus('جاهز! ارفع يدك اليمنى أو اليسرى ✋');
+        this._setStatus(tr('cam_status_ready'));
         this._startLoop();
       }
     },
@@ -380,7 +384,7 @@
       if (!lms) {
         this._resetHold();
         this._drawOverlay(null, null, 0);
-        this._setStatus('قف أمام الكاميرا ليظهر جسدك 👋');
+        this._setStatus(tr('cam_status_stand'));
         return;
       }
 
@@ -404,9 +408,9 @@
       if (this.requireNeutral) {
         if (!detectedSide) {
           this.requireNeutral = false;
-          this._setStatus('جاهز! ارفع يدك اليمنى أو اليسرى ✋');
+          this._setStatus(tr('cam_status_ready'));
         } else {
-          this._setStatus('أنزل يدك قليلاً للسؤال التالي');
+          this._setStatus(tr('cam_status_lower'));
         }
         this._drawOverlay(lms, null, 0);
         return;
@@ -427,7 +431,7 @@
           this.callbacks.onProgress('left', detectedSide === 'left' ? progress : 0);
         }
 
-        this._setStatus(detectedSide === 'right' ? '🤚 اليد اليمنى...' : '✋ اليد اليسرى...');
+        this._setStatus(detectedSide === 'right' ? tr('cam_status_right') : tr('cam_status_left'));
 
         if (progress >= 1) {
           const chosen = detectedSide;
@@ -439,7 +443,7 @@
         }
       } else {
         this._resetHold();
-        this._setStatus('جاهز! ارفع يدك اليمنى أو اليسرى ✋');
+        this._setStatus(tr('cam_status_ready'));
       }
 
       this._drawOverlay(lms, detectedSide, progress);
