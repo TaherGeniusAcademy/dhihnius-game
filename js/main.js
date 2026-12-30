@@ -59,6 +59,23 @@
     return (I18n && typeof I18n.missionTitle === 'function') ? I18n.missionTitle(m) : m.title;
   }
 
+  function getSmartCoachRaw(profileId) {
+    try {
+      const raw = localStorage.getItem('dhihnius_smart_coach_v1_' + (profileId || 'guest'));
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function triggerCloudSync(immediate) {
+    if (!Auth || !activeAppSession || activeAppSession.mode !== 'solo-cloud') return;
+    if (typeof Auth.syncCloudProfile !== 'function') return;
+    const prof = Shop.getActiveProfile();
+    if (!prof || prof.isVirtual) return;
+    Auth.syncCloudProfile(prof, getSmartCoachRaw(prof.id), Boolean(immediate));
+  }
+
   function disposeSoloPortrait() {
     if (soloPortraitStage && soloPortraitStage.dispose) {
       soloPortraitStage.dispose();
@@ -1260,6 +1277,7 @@
       if (res.action === 'bought') { Sound.buy(); showToast(tr('shop_bought_toast', { name: itemNameT(item) }), 'gold'); }
       else { Sound.equip(); showToast(tr('shop_equipped_toast', { name: itemNameT(item) }), 'success'); }
       previewState = null; syncHeader(); renderShop();
+      triggerCloudSync(false);
       if (activeStage) {
         if (activeStage.setLoopDance) activeStage.setLoopDance(null);
         activeStage.updateConfig(Shop.getEquippedConfig());
@@ -1686,6 +1704,7 @@
       if (Coach) {
         Coach.recordSessionSummary(Shop.getActiveProfile(), finishedSession);
       }
+      triggerCloudSync(true);
 
       $('result-badge-icon').textContent = finishedSession.newlyMastered.length > 0 ? '🏅' : '🎉';
       $('result-title').textContent = tr('res_title_solo', { name: finishedSession.playerName });
@@ -2349,6 +2368,7 @@
       showToast(tr('studio_saved_toast'), 'gold');
       renderAvatarStudio();
       mountHeaderAvatar();
+      triggerCloudSync(true);
       if (activeStage) activeStage.playDance();
     });
 
@@ -2531,6 +2551,30 @@
       showScreen('teacher-hub');
     } else {
       showScreen('solo-hub');
+    }
+
+    // Hydrate latest Cloud Firestore snapshot if signed in with Firebase Cloud
+    if (Auth && activeAppSession && activeAppSession.mode === 'solo-cloud' && activeAppSession.uid && typeof Auth.loadCloudProfile === 'function') {
+      Auth.loadCloudProfile(activeAppSession.uid).then(function (data) {
+        if (!data || !data.profile) return;
+        try {
+          const stRaw = localStorage.getItem('mulAcademy_state_v2');
+          const st = stRaw ? JSON.parse(stRaw) : { version: 2, renderMode: Shop.getRenderMode(), uiTheme: Auth.getSavedTheme(), activeProfileId: null, profiles: [] };
+          if (!Array.isArray(st.profiles)) st.profiles = [];
+          const cp = data.profile;
+          const idx = st.profiles.findIndex(function (p) { return p.id === cp.id; });
+          if (idx === -1) st.profiles.push(cp);
+          else st.profiles[idx] = cp;
+          st.activeProfileId = cp.id;
+          localStorage.setItem('mulAcademy_state_v2', JSON.stringify(st));
+          if (data.smartCoach && cp.id) {
+            localStorage.setItem('dhihnius_smart_coach_v1_' + cp.id, JSON.stringify(data.smartCoach));
+          }
+          Shop.setActiveProfile(cp.id);
+          syncHeader();
+          if (currentScreen === 'solo-hub') { renderSoloHub(); mountSoloPortrait(); }
+        } catch (e) {}
+      });
     }
   }
 

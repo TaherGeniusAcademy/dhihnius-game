@@ -14,16 +14,14 @@
   const VALID_THEMES = ['light', 'dark', 'ocean', 'forest', 'sunset', 'neon'];
   const PROFILE_COLORS = ['#2d8cff', '#16c47f', '#ff9b26', '#845ef7', '#ff5470', '#0ca678'];
 
-  /* Firebase-ready placeholder configuration.
-     Replace these placeholder strings with your real Firebase project keys
-     and include the Firebase compat SDK scripts in index.html when ready. */
+  /* Firebase Project Configuration — Dhihnius (Genius Academy) */
   const FIREBASE_CONFIG = {
-    apiKey: 'YOUR_FIREBASE_API_KEY',
-    authDomain: 'YOUR_PROJECT_ID.firebaseapp.com',
-    projectId: 'YOUR_PROJECT_ID',
-    storageBucket: 'YOUR_PROJECT_ID.appspot.com',
-    messagingSenderId: 'YOUR_SENDER_ID',
-    appId: 'YOUR_APP_ID'
+    apiKey: 'AIzaSyCVYBu1sK0tH5smMShrlCCF3Zh78CWjI1E',
+    authDomain: 'dhihnius.firebaseapp.com',
+    projectId: 'dhihnius',
+    storageBucket: 'dhihnius.firebasestorage.app',
+    messagingSenderId: '463171864559',
+    appId: '1:463171864559:web:d40925032f093a5534581a'
   };
 
   let firebaseInitialized = false;
@@ -326,6 +324,57 @@
       });
   }
 
+  function ensureFirestore() {
+    if (!ensureFirebaseApp()) return null;
+    try {
+      return typeof global.firebase.firestore === 'function' ? global.firebase.firestore() : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function loadCloudProfile(uid) {
+    const db = ensureFirestore();
+    if (!db || !uid) return Promise.resolve(null);
+    return db.collection('dhihnius_users').doc(uid).get()
+      .then(function (snap) {
+        if (!snap || !snap.exists) return null;
+        return snap.data() || null;
+      })
+      .catch(function () { return null; });
+  }
+
+  let syncDebounceTimer = null;
+  function syncCloudProfile(profileSnapshot, smartCoachData, immediate) {
+    const sess = getSession();
+    if (!sess || sess.mode !== 'solo-cloud' || !sess.uid) return Promise.resolve(false);
+    const db = ensureFirestore();
+    if (!db) return Promise.resolve(false);
+
+    const doWrite = function () {
+      const payload = {
+        uid: sess.uid,
+        email: sess.email || null,
+        role: sess.role || (profileSnapshot && profileSnapshot.role) || 'student',
+        displayName: sess.displayName || (profileSnapshot && profileSnapshot.name) || '',
+        profile: profileSnapshot || null,
+        smartCoach: smartCoachData || null,
+        updatedAt: Date.now()
+      };
+      return db.collection('dhihnius_users').doc(sess.uid).set(payload, { merge: true })
+        .then(function () { return true; })
+        .catch(function () { return false; });
+    };
+
+    if (immediate) return doWrite();
+    clearTimeout(syncDebounceTimer);
+    return new Promise(function (resolve) {
+      syncDebounceTimer = setTimeout(function () {
+        doWrite().then(resolve);
+      }, 900);
+    });
+  }
+
   function upgradeLocalToCloud(profileSnapshot, smartCoachData) {
     if (!ensureFirebaseApp()) {
       return Promise.resolve({ ok: false, reason: 'not-configured', message: tr('upgrade_not_ready') });
@@ -357,6 +406,15 @@
 
   function deleteAccountData(profileId) {
     try {
+      const sess = getSession();
+      const uid = sess && sess.mode === 'solo-cloud' ? sess.uid : null;
+      const db = uid ? ensureFirestore() : null;
+      if (db && uid) {
+        db.collection('dhihnius_users').doc(uid).delete().catch(function () {});
+        if (global.firebase && global.firebase.auth && global.firebase.auth().currentUser) {
+          global.firebase.auth().currentUser.delete().catch(function () {});
+        }
+      }
       const st = ensureStateContainer();
       st.profiles = st.profiles.filter(function (p) { return p.id !== profileId; });
       st.activeProfileId = st.profiles[0] ? st.profiles[0].id : null;
@@ -392,6 +450,8 @@
     logoutToEntry: logoutToEntry,
     cloudGoogleSignIn: cloudGoogleSignIn,
     cloudEmailAuth: cloudEmailAuth,
+    loadCloudProfile: loadCloudProfile,
+    syncCloudProfile: syncCloudProfile,
     upgradeLocalToCloud: upgradeLocalToCloud,
     deleteAccountData: deleteAccountData
   };
