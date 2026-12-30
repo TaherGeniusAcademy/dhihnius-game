@@ -1,0 +1,23 @@
+# OS & Editor temporary files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Environment & secrets (never commit real API keys!)
+.env
+.env.*
+*.local
+secrets.json
+firebase-credentials.json
+
+# Logs & temporary artifacts
+*.log
+*.tmp
+*.bak
+node_modules/
+dist/

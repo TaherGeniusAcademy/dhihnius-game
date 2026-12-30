@@ -1,0 +1,314 @@
+/* =========================================================
+   js/auth.js — Session Manager + Firebase-Ready Cloud Auth
+   + Local Student Profile Entry (localStorage)
+   Shared by BOTH index.html (entry/auth) and game.html (session/logout)
+   ========================================================= */
+(function (global) {
+  'use strict';
+
+  const SESSION_KEY = 'dhihnius_session';
+  const THEME_KEY = 'dhihnius_theme';
+  const LANG_KEY = 'dhihnius_lang';
+  const STATE_KEY = 'mulAcademy_state_v2';
+  const VALID_THEMES = ['light', 'dark', 'ocean', 'forest', 'sunset', 'neon'];
+  const PROFILE_COLORS = ['#2d8cff', '#16c47f', '#ff9b26', '#845ef7', '#ff5470', '#0ca678'];
+
+  /* Firebase-ready placeholder configuration.
+     Replace these placeholder strings with your real Firebase project keys
+     and include the Firebase compat SDK scripts in index.html when ready. */
+  const FIREBASE_CONFIG = {
+    apiKey: 'YOUR_FIREBASE_API_KEY',
+    authDomain: 'YOUR_PROJECT_ID.firebaseapp.com',
+    projectId: 'YOUR_PROJECT_ID',
+    storageBucket: 'YOUR_PROJECT_ID.appspot.com',
+    messagingSenderId: 'YOUR_SENDER_ID',
+    appId: 'YOUR_APP_ID'
+  };
+
+  let firebaseInitialized = false;
+
+  function tr(key, vars) {
+    if (global.DhihniusI18n && global.DhihniusI18n.t) {
+      return global.DhihniusI18n.t(key, vars);
+    }
+    return key;
+  }
+
+  function isFirebaseConfigured() {
+    return Boolean(
+      FIREBASE_CONFIG.apiKey &&
+      FIREBASE_CONFIG.apiKey.indexOf('YOUR_') !== 0 &&
+      FIREBASE_CONFIG.projectId &&
+      FIREBASE_CONFIG.projectId.indexOf('YOUR_') !== 0 &&
+      typeof global.firebase !== 'undefined' &&
+      global.firebase &&
+      typeof global.firebase.initializeApp === 'function' &&
+      typeof global.firebase.auth === 'function'
+    );
+  }
+
+  function ensureFirebaseApp() {
+    if (!isFirebaseConfigured()) return false;
+    try {
+      if (!firebaseInitialized && (!global.firebase.apps || global.firebase.apps.length === 0)) {
+        global.firebase.initializeApp(FIREBASE_CONFIG);
+      }
+      firebaseInitialized = true;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function getSavedTheme() {
+    try {
+      const direct = localStorage.getItem(THEME_KEY);
+      if (direct && VALID_THEMES.indexOf(direct) !== -1) return direct;
+      const rawState = localStorage.getItem(STATE_KEY);
+      if (rawState) {
+        const parsed = JSON.parse(rawState);
+        if (parsed && VALID_THEMES.indexOf(parsed.uiTheme) !== -1) return parsed.uiTheme;
+      }
+    } catch (e) {}
+    return 'light';
+  }
+
+  function saveTheme(themeId) {
+    const clean = VALID_THEMES.indexOf(themeId) !== -1 ? themeId : 'light';
+    try {
+      localStorage.setItem(THEME_KEY, clean);
+      const rawState = localStorage.getItem(STATE_KEY);
+      if (rawState) {
+        const parsed = JSON.parse(rawState);
+        if (parsed && typeof parsed === 'object') {
+          parsed.uiTheme = clean;
+          localStorage.setItem(STATE_KEY, JSON.stringify(parsed));
+        }
+      }
+    } catch (e) {}
+    document.documentElement.setAttribute('data-ui-theme', clean);
+    return clean;
+  }
+
+  function getSavedLang() {
+    if (global.DhihniusI18n && global.DhihniusI18n.getLang) {
+      return global.DhihniusI18n.getLang();
+    }
+    try {
+      return localStorage.getItem(LANG_KEY) || 'ar';
+    } catch (e) {
+      return 'ar';
+    }
+  }
+
+  /* ---------------- Local Profiles (compatible with js/shop.js) ---------------- */
+  function readAppState() {
+    try {
+      const raw = localStorage.getItem(STATE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object') ? parsed : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeAppState(stateObj) {
+    try {
+      localStorage.setItem(STATE_KEY, JSON.stringify(stateObj));
+    } catch (e) {}
+  }
+
+  function buildStarterProfile(name, idx) {
+    const tableStats = {};
+    for (let i = 1; i <= 10; i++) {
+      tableStats[String(i)] = { correct: 0, attempts: 0, streak: 0, mastered: false, recent: [] };
+    }
+    return {
+      id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
+      name: (name || '').trim() || 'بطل الأكاديمية',
+      avatarColor: PROFILE_COLORS[(idx || 0) % PROFILE_COLORS.length],
+      coins: 60,
+      totalCorrect: 0,
+      totalAnswered: 0,
+      bestStreak: 0,
+      owned: {
+        themes: ['sky-hero'],
+        dances: ['happy-hop', 'wave-party'],
+        stages: ['sunny-classroom', 'playful-forest'],
+        accessories: ['bow-tie']
+      },
+      equipped: {
+        theme: 'sky-hero',
+        dance: 'happy-hop',
+        stage: 'playful-forest',
+        accessory: 'none'
+      },
+      mistakes: {},
+      tableStats: tableStats,
+      useCustomAvatar: false
+    };
+  }
+
+  function ensureLocalProfiles() {
+    let st = readAppState();
+    if (!st || !Array.isArray(st.profiles) || st.profiles.length === 0) {
+      const starter = buildStarterProfile('بطل الأكاديمية', 0);
+      st = {
+        version: 2,
+        renderMode: '3d',
+        uiTheme: getSavedTheme(),
+        activeProfileId: starter.id,
+        profiles: [starter]
+      };
+      writeAppState(st);
+    }
+    return st;
+  }
+
+  function getLocalProfiles() {
+    return ensureLocalProfiles().profiles;
+  }
+
+  function setActiveLocalProfile(profileId) {
+    const st = ensureLocalProfiles();
+    const target = st.profiles.find(function (p) { return p.id === profileId; });
+    if (!target) return null;
+    st.activeProfileId = target.id;
+    writeAppState(st);
+    return target;
+  }
+
+  function createLocalProfile(name) {
+    const clean = String(name || '').trim();
+    if (!clean) return { ok: false, reason: 'empty' };
+    const st = ensureLocalProfiles();
+    const profile = buildStarterProfile(clean, st.profiles.length);
+    st.profiles.push(profile);
+    st.activeProfileId = profile.id;
+    writeAppState(st);
+    return { ok: true, profile: profile };
+  }
+
+  /* ---------------- Session Persistence ---------------- */
+  function saveSession(payload) {
+    const session = {
+      mode: payload.mode || 'solo-local',
+      profileId: payload.profileId || null,
+      displayName: payload.displayName || '',
+      email: payload.email || null,
+      uid: payload.uid || null,
+      lang: getSavedLang(),
+      theme: getSavedTheme(),
+      createdAt: Date.now()
+    };
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    } catch (e) {}
+    return session;
+  }
+
+  function getSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || !parsed.mode) return null;
+      return parsed;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearSession() {
+    try {
+      localStorage.removeItem(SESSION_KEY);
+    } catch (e) {}
+  }
+
+  function redirectToGame() {
+    global.location.href = 'game.html';
+  }
+
+  function logoutToEntry() {
+    // IMPORTANT: clear ONLY the active session flag, preserving local profiles & coins!
+    clearSession();
+    global.location.href = 'index.html';
+  }
+
+  function requireSessionOrRedirect() {
+    const sess = getSession();
+    if (!sess) {
+      global.location.replace('index.html');
+      return null;
+    }
+    return sess;
+  }
+
+  /* ---------------- Cloud Auth Actions (Graceful when unconfigured) ---------------- */
+  function cloudGoogleSignIn() {
+    if (!ensureFirebaseApp()) {
+      return Promise.resolve({ ok: false, reason: 'not-configured', message: tr('cloud_not_configured') });
+    }
+    const provider = new global.firebase.auth.GoogleAuthProvider();
+    return global.firebase.auth().signInWithPopup(provider)
+      .then(function (cred) {
+        const user = cred.user;
+        const name = (user && (user.displayName || user.email)) || 'Cloud Player';
+        saveSession({ mode: 'solo-cloud', displayName: name, email: user ? user.email : null, uid: user ? user.uid : null });
+        return { ok: true, user: user, message: tr('cloud_login_ok') };
+      })
+      .catch(function (err) {
+        return { ok: false, reason: 'firebase-error', message: (err && err.message) || tr('cloud_login_err') };
+      });
+  }
+
+  function cloudEmailAuth(action, email, password) {
+    const cleanEmail = String(email || '').trim();
+    const cleanPass = String(password || '');
+    if (!cleanEmail || cleanPass.length < 6) {
+      return Promise.resolve({ ok: false, reason: 'invalid-input', message: tr('cloud_empty_fields') });
+    }
+    if (!ensureFirebaseApp()) {
+      return Promise.resolve({ ok: false, reason: 'not-configured', message: tr('cloud_not_configured') });
+    }
+    const auth = global.firebase.auth();
+    const op = action === 'register'
+      ? auth.createUserWithEmailAndPassword(cleanEmail, cleanPass)
+      : auth.signInWithEmailAndPassword(cleanEmail, cleanPass);
+
+    return op
+      .then(function (cred) {
+        const user = cred.user;
+        const name = (user && (user.displayName || (user.email ? user.email.split('@')[0] : ''))) || 'Cloud Player';
+        saveSession({ mode: 'solo-cloud', displayName: name, email: user ? user.email : cleanEmail, uid: user ? user.uid : null });
+        return { ok: true, user: user, message: tr(action === 'register' ? 'cloud_signup_ok' : 'cloud_login_ok') };
+      })
+      .catch(function (err) {
+        return { ok: false, reason: 'firebase-error', message: (err && err.message) || tr('cloud_login_err') };
+      });
+  }
+
+  const DhihniusAuth = {
+    SESSION_KEY: SESSION_KEY,
+    THEME_KEY: THEME_KEY,
+    FIREBASE_CONFIG: FIREBASE_CONFIG,
+    VALID_THEMES: VALID_THEMES,
+    isFirebaseConfigured: isFirebaseConfigured,
+    getSavedTheme: getSavedTheme,
+    saveTheme: saveTheme,
+    getLocalProfiles: getLocalProfiles,
+    setActiveLocalProfile: setActiveLocalProfile,
+    createLocalProfile: createLocalProfile,
+    saveSession: saveSession,
+    getSession: getSession,
+    clearSession: clearSession,
+    requireSessionOrRedirect: requireSessionOrRedirect,
+    redirectToGame: redirectToGame,
+    logoutToEntry: logoutToEntry,
+    cloudGoogleSignIn: cloudGoogleSignIn,
+    cloudEmailAuth: cloudEmailAuth
+  };
+
+  global.DhihniusAuth = DhihniusAuth;
+})(window);

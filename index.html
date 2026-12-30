@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-ui-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ذِهْنيوس | Dhihnius — عبقريتك في حركتك! | أكاديمية العبقري</title>
+  <meta name="description" content="ذِهْنيوس | Dhihnius — لعبة تعليمية تفاعلية للحساب الذهني والحركة بالكاميرا (2D & 3D) بـ 7 لغات من إنتاج أكاديمية العبقري Genius Academy." />
+
+  <!-- Kid-Friendly Cairo Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Ultra-lightweight standalone styles (ZERO Three.js or MediaPipe Pose!) -->
+  <link rel="stylesheet" href="landing.css" />
+</head>
+<body data-page-title-key="doc_title_landing">
+  <!-- Global Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Deep Navy/Midnight Top Bar -->
+  <header class="landing-topbar">
+    <div class="topbar-inner">
+      <div class="producer-pill">
+        <span class="producer-dot" aria-hidden="true"></span>
+        <span data-i18n="producer_badge">إنتاج أكاديمية العبقري Genius Academy</span>
+      </div>
+
+      <div class="topbar-actions">
+        <!-- 6-Theme Selector -->
+        <div class="theme-switcher-wrap">
+          <button type="button" id="landing-theme-btn" class="topbar-pill-btn" data-i18n-title="theme_title" aria-label="Theme">
+            <span aria-hidden="true">🎨</span>
+            <span data-i18n="theme_label">المظهر</span>
+            <span class="lang-btn-caret" aria-hidden="true">▾</span>
+          </button>
+          <div id="landing-theme-menu" class="dropdown-popover hidden" role="menu"></div>
+        </div>
+
+        <!-- 7-Language Dropdown Pill -->
+        <div class="lang-switcher-wrap">
+          <button type="button" id="landing-lang-btn" class="topbar-pill-btn lang-pill-btn" aria-label="Select Language"></button>
+          <div id="landing-lang-menu" class="dropdown-popover hidden" role="menu"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Responsive Two-Column Split Layout -->
+  <main class="landing-main">
+    <div class="split-layout">
+      <!-- Start Column (~60%): Dark Glass Hero Card -->
+      <section class="hero-glass-card" aria-label="Dhihnius Overview">
+        <div class="hero-brand-row">
+          <!-- Swappable Logo Box: Replace the SVG below with <img src="assets/logo.png" alt="Genius Academy Logo" /> when ready -->
+          <div class="hero-logo-box" aria-label="Genius Academy Shield">
+            <svg class="hero-shield-svg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Genius Academy">
+              <defs>
+                <linearGradient id="gaShield" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#1e3a8a" />
+                  <stop offset="55%" stop-color="#2563eb" />
+                  <stop offset="100%" stop-color="#0284c7" />
+                </linearGradient>
+                <linearGradient id="gaGold" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#fde68a" />
+                  <stop offset="100%" stop-color="#f59e0b" />
+                </linearGradient>
+              </defs>
+              <path d="M60 8 L104 24 V58 C104 86 84 103 60 112 C36 103 16 86 16 58 V24 Z" fill="url(#gaShield)" stroke="url(#gaGold)" stroke-width="5" />
+              <path d="M60 22 L92 34 V57 C92 78 77 92 60 99 C43 92 28 78 28 57 V34 Z" fill="rgba(255,255,255,0.08)" />
+              <path d="M44 46 H76 L58 63 L76 80 H44" fill="none" stroke="#ffffff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" />
+              <circle cx="88" cy="24" r="9" fill="#fbbf24" />
+              <path d="M88 18 L90 22.5 L94.5 23 L91 26 L92 30.5 L88 28 L84 30.5 L85 26 L81.5 23 L86 22.5 Z" fill="#1e3a8a" />
+            </svg>
+          </div>
+
+          <div class="hero-title-group">
+            <span class="hero-tagline-chip" data-i18n="brand_tagline">عبقريتك في حركتك!</span>
+            <h1 class="hero-title" data-i18n="brand_name">ذِهْنيوس | Dhihnius</h1>
+          </div>
+        </div>
+
+        <p class="hero-desc" data-i18n="hero_desc">
+          لعبة تعليمية تفاعلية لتطوير الحساب الذهني في العمليات الأربع (× + ÷ −) عبر جداول (1–10)، بوضعي 2D و3D، مع تحكم بالماوس أو الكاميرا الحركية، مسابقات صفّية، واستوديو أفاتار ثلاثي الأبعاد!
+        </p>
+
+        <!-- 2x2 Feature Pills Grid -->
+        <div class="feature-grid">
+          <div class="feature-pill">
+            <span class="fp-icon" aria-hidden="true">🧠</span>
+            <span data-i18n="hero_f1">حساب ذهني (4 عمليات)</span>
+          </div>
+          <div class="feature-pill">
+            <span class="fp-icon" aria-hidden="true">📷</span>
+            <span data-i18n="hero_f2">كاميرا تفاعلية 2D & 3D</span>
+          </div>
+          <div class="feature-pill">
+            <span class="fp-icon" aria-hidden="true">🏫</span>
+            <span data-i18n="hero_f3">مسابقات صفّية وجولات</span>
+          </div>
+          <div class="feature-pill">
+            <span class="fp-icon" aria-hidden="true">🎨</span>
+            <span data-i18n="hero_f4">استوديو أفاتار + 80 عنصر</span>
+          </div>
+        </div>
+
+        <!-- Bottom Highlight Box -->
+        <div class="highlight-box">
+          <div class="highlight-title">
+            <span aria-hidden="true">✨</span>
+            <span data-i18n="hero_hl_title">مزايا المنصة الذكية</span>
+          </div>
+          <div class="highlight-pills">
+            <span class="white-badge-pill">📊 <span data-i18n="hero_pill_1">جداول 1–10</span></span>
+            <span class="white-badge-pill">🗣️ <span data-i18n="hero_pill_2">نطق صوتي Google TTS</span></span>
+            <span class="white-badge-pill">☁️ <span data-i18n="hero_pill_3">حفظ محلي وسحابي</span></span>
+            <span class="white-badge-pill">🔒 <span data-i18n="hero_pill_4">خصوصية 100%</span></span>
+          </div>
+        </div>
+
+        <div class="hero-footer">
+          <strong data-i18n="dev_footer_left">إنتاج أكاديمية العبقري — Genius Academy</strong>
+          <span data-i18n="dev_footer_right">ذِهْنيوس | Dhihnius • 7 لغات</span>
+        </div>
+      </section>
+
+      <!-- End Column (~40%): Crisp White Auth & Entry Card -->
+      <section class="auth-white-card" aria-label="Account Entry">
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div class="auth-header">
+            <h2 data-i18n="auth_title">تسجيل الدخول أو بدء اللعب</h2>
+            <p data-i18n="auth_sub">اختر حساباً سحابياً لمزامنة تقدّمك بين الأجهزة، أو حساباً محلياً يُحفظ مباشرة على هذا الجهاز.</p>
+          </div>
+
+          <!-- Soft Green Status Banner -->
+          <div id="auth-status-banner" class="status-banner" data-i18n="auth_status_ready">
+            ✅ النظام جاهز! اختر طريقة الدخول المناسبة للبدء فوراً.
+          </div>
+
+          <!-- Segmented Pill Toggle -->
+          <div class="auth-seg-toggle" role="tablist">
+            <button type="button" id="tab-cloud" class="seg-tab-btn active" role="tab" data-i18n="auth_tab_cloud">☁️ حساب سحابي (Cloud)</button>
+            <button type="button" id="tab-local" class="seg-tab-btn" role="tab" data-i18n="auth_tab_local">💻 حساب محلي (Local)</button>
+          </div>
+
+          <!-- Cloud Tab Panel (Firebase-ready) -->
+          <div id="panel-cloud" class="auth-inset-panel">
+            <div class="inset-title" data-i18n="cloud_panel_title">☁️ حساب سحابي (Firebase-ready)</div>
+
+            <button type="button" id="btn-cloud-google" class="google-btn">
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.6 3.9-5.4 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z"/>
+              </svg>
+              <span data-i18n="cloud_google_btn">تسجيل الدخول بحساب Google</span>
+            </button>
+
+            <form id="cloud-auth-form" style="display:flex; flex-direction:column; gap:10px;" autocomplete="on">
+              <input
+                type="email"
+                id="cloud-email"
+                class="yellow-input"
+                dir="ltr"
+                data-i18n-placeholder="cloud_email_ph"
+                placeholder="example@email.com"
+                autocomplete="email"
+              />
+              <input
+                type="password"
+                id="cloud-password"
+                class="yellow-input"
+                dir="ltr"
+                minlength="6"
+                data-i18n-placeholder="cloud_pass_ph"
+                placeholder="كلمة المرور (6 أحرف+)"
+                autocomplete="current-password"
+              />
+              <div class="auth-btn-pair">
+                <button type="submit" class="btn-solid-blue" data-i18n="cloud_login_btn">🔑 دخول سحابي</button>
+                <button type="button" id="btn-cloud-signup" class="btn-solid-green" data-i18n="cloud_signup_btn">✨ إنشاء حساب</button>
+              </div>
+            </form>
+
+            <div class="inset-notice" data-i18n="cloud_ttl_notice">
+              ℹ️ للحفاظ على سرعة الخوادم: تُحذف الحسابات السحابية غير النشطة تلقائياً بعد فترة عدم نشاط طويلة. بياناتك المحلية تبقى محفوظة دائماً.
+            </div>
+          </div>
+
+          <!-- Local Tab Panel (localStorage) -->
+          <div id="panel-local" class="auth-inset-panel hidden">
+            <div class="inset-title" data-i18n="local_panel_title">💻 حساب محلي على هذا الجهاز</div>
+
+            <div>
+              <label class="field-label" for="local-profile-select" data-i18n="local_existing_label">اختر حساب تلميذ محفوظ:</label>
+              <select id="local-profile-select" class="styled-select-light"></select>
+            </div>
+
+            <div id="local-profile-chips" class="profile-quick-list"></div>
+
+            <div>
+              <label class="field-label" for="local-new-name" data-i18n="local_new_label">أو أنشئ حساب تلميذ جديد:</label>
+              <input
+                type="text"
+                id="local-new-name"
+                class="yellow-input"
+                maxlength="24"
+                data-i18n-placeholder="local_new_ph"
+                placeholder="اكتب اسم التلميذ الجديد..."
+              />
+            </div>
+
+            <div class="auth-btn-pair">
+              <button type="button" id="btn-local-enter" class="btn-solid-blue" data-i18n="local_enter_btn">🚀 دخول بالحساب المختار</button>
+              <button type="button" id="btn-local-create" class="btn-solid-green" data-i18n="local_create_btn">✨ إنشاء حساب محلي</button>
+            </div>
+
+            <div class="inset-notice" data-i18n="local_privacy_note">
+              🔒 الحسابات المحلية والعملات والأفاتار تُحفظ 100% على هذا الجهاز داخل المتصفح دون إرسال أي بيانات.
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer Quick-Action Button -->
+        <div class="auth-footer">
+          <button type="button" id="btn-quick-classroom" class="classroom-quick-btn" data-i18n="classroom_quick_btn">
+            🏫 بدء مسابقة صفّية (بدون تسجيل دخول)
+          </button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Only lightweight i18n, auth, and landing scripts (NO Three.js / MediaPipe!) -->
+  <script src="js/i18n.js" defer></script>
+  <script src="js/auth.js" defer></script>
+  <script src="js/landing.js" defer></script>
+</body>
+</html>

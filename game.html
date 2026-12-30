@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-ui-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ذِهْنيوس | Dhihnius — ساحة التحدي التفاعلية</title>
+
+  <!-- Immediate Session Gate (prevents flash before redirecting to index.html) -->
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('dhihnius_session');
+        var sess = raw ? JSON.parse(raw) : null;
+        if (!sess || !sess.mode) {
+          window.location.replace('index.html');
+        }
+        var lang = localStorage.getItem('dhihnius_lang') || 'ar';
+        var valid = ['ar', 'en', 'fr', 'de', 'ja', 'zh', 'tr'];
+        if (valid.indexOf(lang) === -1) lang = 'ar';
+        document.documentElement.lang = lang;
+        document.documentElement.dir = (lang === 'ar') ? 'rtl' : 'ltr';
+        var theme = localStorage.getItem('dhihnius_theme');
+        if (theme) document.documentElement.setAttribute('data-ui-theme', theme);
+      } catch (e) {}
+    })();
+  </script>
+
+  <!-- Arabic Kid-Friendly Font: Cairo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-page-title-key="doc_title_game">
+  <!-- Decorative subtle background blobs -->
+  <div class="bg-decor" aria-hidden="true">
+    <span class="blob blob-1"></span>
+    <span class="blob blob-2"></span>
+    <span class="blob blob-3"></span>
+    <span class="blob blob-4"></span>
+  </div>
+
+  <!-- Global Toast Notification -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Screen Flash Overlay (red on wrong, green on 3-streak) -->
+  <div id="screen-flash" class="screen-flash" aria-hidden="true"></div>
+
+  <!-- HUGE High-Contrast Correct Equation Overlay + Mental Math Fact-Family Bridge -->
+  <div id="huge-equation-overlay" class="huge-eq-overlay hidden" role="status" aria-live="assertive">
+    <div class="huge-eq-card">
+      <div class="huge-eq-label" data-i18n="play_correct_label">الإجابة الصحيحة هي:</div>
+      <div id="huge-eq-text" class="huge-eq-text" dir="ltr">7 × 8 = 56</div>
+      <div id="huge-eq-hint" class="huge-eq-hint hidden">
+        <span data-i18n="play_remember">تذكّر:</span>
+        <strong id="huge-eq-hint-math" dir="ltr">7 × 8 = 56</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- Persistent App Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <button type="button" id="btn-home" class="brand-btn" data-i18n-title="tt_home" title="العودة للرئيسية">
+        <span class="brand-icon" aria-hidden="true">ذ</span>
+        <span class="brand-text">
+          <strong data-i18n="brand_name">ذِهْنيوس | Dhihnius</strong>
+          <small data-i18n="brand_tagline">عبقريتك في حركتك!</small>
+        </span>
+      </button>
+
+      <div class="header-controls">
+        <!-- Explicit Stop Camera Button (ONLY shown while singleton stream is active) -->
+        <button type="button" id="btn-stop-camera-header" class="header-cam-stop hidden" data-i18n-title="btn_stop_cam_title" title="إيقاف الكاميرا وتحريرها">
+          <span data-i18n="btn_stop_cam">إيقاف الكاميرا 📷</span>
+        </button>
+
+        <!-- Active Profile / Coins Pill (STRICTLY SOLO MODE ONLY) -->
+        <button type="button" id="header-coins-btn" class="header-pill coins-pill hidden" data-i18n-title="tt_coins" title="فتح متجر المكافآت">
+          <span class="coin-emoji" aria-hidden="true">🪙</span>
+          <span id="header-coins-value">0</span>
+          <span id="header-shop-dot" class="shop-alert-dot hidden" title="New items available">✨</span>
+        </button>
+
+        <!-- 7-Language Dropdown Switcher -->
+        <div class="lang-switcher-wrap">
+          <button type="button" id="lang-switcher-btn" class="header-lang-btn" aria-label="Select Language"></button>
+          <div id="lang-switcher-menu" class="lang-dropdown-popover hidden" role="menu"></div>
+        </div>
+
+        <!-- Global UI Color Theme Switcher -->
+        <div class="theme-switcher-wrap">
+          <button type="button" id="btn-theme-menu" class="icon-btn" data-i18n-title="theme_title" title="تغيير لون الواجهة" aria-label="Change Theme" aria-expanded="false">
+            <span aria-hidden="true">🎨</span>
+          </button>
+          <div id="theme-popover" class="theme-popover hidden" role="menu" aria-label="Themes">
+            <div class="theme-popover-title" data-i18n="theme_label">المظهر</div>
+            <div class="theme-options-grid">
+              <button type="button" class="theme-opt" data-ui-theme-pick="light"><span class="swatch sw-light"></span><span data-i18n="theme_light">النهاري</span></button>
+              <button type="button" class="theme-opt" data-ui-theme-pick="dark"><span class="swatch sw-dark"></span><span data-i18n="theme_dark">الليلي</span></button>
+              <button type="button" class="theme-opt" data-ui-theme-pick="ocean"><span class="swatch sw-ocean"></span><span data-i18n="theme_ocean">المحيط</span></button>
+              <button type="button" class="theme-opt" data-ui-theme-pick="forest"><span class="swatch sw-forest"></span><span data-i18n="theme_forest">الغابة</span></button>
+              <button type="button" class="theme-opt" data-ui-theme-pick="sunset"><span class="swatch sw-sunset"></span><span data-i18n="theme_sunset">غروب الشمس</span></button>
+              <button type="button" class="theme-opt" data-ui-theme-pick="neon"><span class="swatch sw-neon"></span><span data-i18n="theme_neon">النيون</span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dual Rendering Mode Toggle (2D / 3D) -->
+        <div class="render-toggle" role="group" aria-label="Render Mode">
+          <button type="button" class="toggle-opt" data-render="2d" id="btn-render-2d">2D</button>
+          <button type="button" class="toggle-opt active" data-render="3d" id="btn-render-3d">3D</button>
+          <span class="toggle-thumb" aria-hidden="true"></span>
+        </div>
+
+        <!-- Smartboard Fullscreen Toggle -->
+        <button type="button" id="btn-fullscreen" class="icon-btn" data-i18n-title="tt_fullscreen" title="ملء الشاشة للسبورة الذكية" aria-label="Fullscreen">
+          <span id="fullscreen-icon">⛶</span>
+        </button>
+
+        <!-- Mute / Unmute Toggle -->
+        <button type="button" id="btn-mute" class="icon-btn" data-i18n-title="tt_mute" title="كتم / تشغيل الصوت" aria-label="Mute">
+          <span id="mute-icon">🔊</span>
+        </button>
+
+        <!-- Logout / Back to Entry Page (clears ONLY session flag, keeps profiles/coins!) -->
+        <button type="button" id="btn-logout" class="header-logout-btn" data-i18n-title="btn_logout" title="تسجيل الخروج / الصفحة الرئيسية">
+          <span aria-hidden="true">🚪</span>
+          <span class="logout-label" data-i18n="btn_logout_short">خروج</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- Fallback link if someone opens game.html without an active session -->
+    <noscript>
+      <div class="panel-card" style="text-align:center; margin-bottom:20px;">
+        <p><a href="index.html">العودة إلى صفحة الدخول الرئيسية — index.html</a></p>
+      </div>
+    </noscript>
+
+    <!-- ==================== 1. HOME SCREEN ==================== -->
+    <section id="screen-home" class="screen active" aria-label="Home">
+      <div class="home-layout">
+        <div class="home-hero-card">
+          <div class="hero-badge" data-i18n="home_badge">🧠 تعليم الحساب الذهني عبر جداول 1–10 المترابطة</div>
+          <h1 class="hero-title"><span data-i18n="home_title_1">ذِهْنيوس | Dhihnius</span><br /><span data-i18n="home_title_2">عبقريتك في حركتك!</span></h1>
+          <p class="hero-desc" data-i18n-html="home_desc">
+            تدرّب بذكاء على <strong>جداول الضرب والجمع (1–10)</strong> و<strong>عكسهما في الطرح والقسمة</strong> بدون باقٍ وبدون أعداد سالبة — بالماوس، اللمس، أو حركة يديك أمام الكاميرا!
+          </p>
+
+          <div class="mode-cards-grid">
+            <button type="button" class="mode-card mode-classroom" data-nav="classroom-setup">
+              <span class="mode-emoji" aria-hidden="true">🏫</span>
+              <span class="mode-info">
+                <strong data-i18n="mode_classroom_title">مسابقة الصف</strong>
+                <small data-i18n="mode_classroom_sub">عدة تلاميذ • قوائم محفوظة • لوحة شرف وشهادة</small>
+              </span>
+              <span class="mode-arrow" aria-hidden="true">←</span>
+            </button>
+
+            <button type="button" class="mode-card mode-solo" data-nav="solo-hub">
+              <span class="mode-emoji" aria-hidden="true">⭐</span>
+              <span class="mode-info">
+                <strong data-i18n="mode_solo_title">التدريب الفردي</strong>
+                <small data-i18n="mode_solo_sub">صانع الأفاتار • متجر 80 عنصر • مهام يومية • وضع هادئ</small>
+              </span>
+              <span class="mode-arrow" aria-hidden="true">←</span>
+            </button>
+          </div>
+
+          <div class="privacy-ribbon">
+            <span aria-hidden="true">🔒</span>
+            <span data-i18n="home_privacy">الكاميرا تعمل محلياً 100% على جهازك — لا يتم إرسال أو حفظ أي فيديو أو صورة</span>
+          </div>
+        </div>
+
+        <div class="home-stage-card">
+          <div id="home-stage-mount" class="stage-mount stage-home"></div>
+          <div class="stage-caption">
+            <span id="home-render-label" class="caption-pill" data-i18n="render_label_3d">عرض ثلاثي الأبعاد 3D</span>
+            <span id="home-profile-label" class="caption-pill soft" data-i18n="home_welcome_heroes">مرحباً بالأبطال!</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. CLASSROOM SETUP ==================== -->
+    <section id="screen-classroom-setup" class="screen" aria-label="Classroom Setup">
+      <div class="screen-header-bar">
+        <button type="button" class="back-btn" data-nav="home" data-i18n="nav_back_home">→ الرئيسية</button>
+        <h2 data-i18n="cls_setup_title">🏫 إعداد مسابقة الصف</h2>
+        <div></div>
+      </div>
+
+      <div class="setup-grid">
+        <!-- Students List & Saved Class Rosters Card -->
+        <div class="panel-card">
+          <div class="panel-title-row">
+            <h3><span data-i18n="cls_students_heading">👥 قائمة التلاميذ</span> (<span id="student-count">0</span>)</h3>
+            <button type="button" id="btn-fill-sample" class="mini-ghost-btn" data-i18n="cls_fill_sample">إضافة أسماء تجريبية</button>
+          </div>
+
+          <form id="add-student-form" class="add-student-row" autocomplete="off">
+            <input
+              type="text"
+              id="student-name-input"
+              maxlength="24"
+              data-i18n-placeholder="cls_student_ph"
+              placeholder="اكتب اسم التلميذ ثم اضغط إضافة..."
+              aria-label="Student name"
+            />
+            <button type="submit" class="btn btn-primary" data-i18n="cls_add_btn">➕ إضافة</button>
+          </form>
+
+          <div id="student-chips" class="chips-container" aria-live="polite">
+            <p class="empty-hint" data-i18n="cls_empty_hint">أضف تلميذاً واحداً على الأقل للبدء (يمكنك إضافة أسماء الصف بسهولة).</p>
+          </div>
+
+          <!-- Saved Class Rosters -->
+          <div class="rosters-box">
+            <h4 data-i18n="cls_rosters_title">💾 قوائم الأقسام المحفوظة</h4>
+            <form id="save-roster-form" class="add-student-row" autocomplete="off">
+              <input type="text" id="roster-name-input" maxlength="28" data-i18n-placeholder="cls_roster_ph" placeholder="اسم القسم (مثال: القسم 4أ)..." aria-label="Class name" />
+              <button type="submit" class="btn btn-secondary btn-sm" data-i18n="cls_save_btn">💾 حفظ</button>
+            </form>
+            <div id="saved-rosters-list" class="rosters-list"></div>
+          </div>
+
+          <p class="helper-note" data-i18n="cls_order_note">
+            💡 الجولة الأولى تبدأ بنفس ترتيب إدخال الأسماء. ابتداءً من الجولة الثانية يُعاد الترتيب تلقائياً من الأعلى نتيجة إلى الأقل!
+          </p>
+        </div>
+
+        <!-- Competition Settings Card -->
+        <div class="panel-card">
+          <h3 data-i18n="cls_settings_title">⚙️ إعدادات المسابقة</h3>
+
+          <!-- Operation Selector -->
+          <div class="setting-group">
+            <label data-i18n="lbl_operation">العملية الحسابية</label>
+            <div class="op-selector-row" id="cls-op-row">
+              <button type="button" class="seg-btn active" data-cls-op="mul" data-i18n="op_mul">✖️ الضرب</button>
+              <button type="button" class="seg-btn" data-cls-op="add" data-i18n="op_add">➕ الجمع</button>
+              <button type="button" class="seg-btn" data-cls-op="div" data-i18n="op_div">➗ القسمة</button>
+              <button type="button" class="seg-btn" data-cls-op="sub" data-i18n="op_sub">➖ الطرح</button>
+              <button type="button" class="seg-btn" data-cls-op="mixed" data-i18n="op_mixed">🎲 شامل</button>
+            </div>
+          </div>
+
+          <div class="setting-group" id="cls-subopt-group">
+            <label id="cls-subopt-label" for="cls-table-select" data-i18n="tbl_mul_label">جدول الضرب</label>
+            <select id="cls-table-select" class="styled-select"></select>
+          </div>
+
+          <!-- Explicit Numeric Input + Quick Presets: Number of Rounds -->
+          <div class="setting-group">
+            <label for="cls-rounds-input" data-i18n="cls_rounds_label">عدد الجولات (1 – 20)</label>
+            <div class="numeric-preset-row">
+              <input type="number" id="cls-rounds-input" class="styled-number" min="1" max="20" value="3" />
+              <div class="preset-pills" data-setting="rounds">
+                <button type="button" class="seg-btn" data-val="1">1</button>
+                <button type="button" class="seg-btn" data-val="2">2</button>
+                <button type="button" class="seg-btn active" data-val="3">3</button>
+                <button type="button" class="seg-btn" data-val="5">5</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Explicit Numeric Input + Quick Presets: Round Duration -->
+          <div class="setting-group">
+            <label for="cls-duration-input" data-i18n="cls_duration_label">مدة دور كل تلميذ بالثواني (10 – 300)</label>
+            <div class="numeric-preset-row">
+              <input type="number" id="cls-duration-input" class="styled-number" min="10" max="300" value="30" />
+              <div class="preset-pills" data-setting="duration">
+                <button type="button" class="seg-btn" data-val="20">20</button>
+                <button type="button" class="seg-btn active" data-val="30">30</button>
+                <button type="button" class="seg-btn" data-val="45">45</button>
+                <button type="button" class="seg-btn" data-val="60">60</button>
+                <button type="button" class="seg-btn" data-val="90">90</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <label data-i18n="cls_control_label">طريقة التحكم</label>
+            <div class="segmented-row" data-setting="control">
+              <button type="button" class="seg-btn active" data-val="mouse" data-i18n="cls_ctrl_mouse">🖱️ الماوس / اللمس (4 بطاقات)</button>
+              <button type="button" class="seg-btn" data-val="camera" data-i18n="cls_ctrl_camera">📷 الكاميرا الحركية (بطاقتان)</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <label data-i18n="cls_render_label">وضع العرض (2D / 3D)</label>
+            <div class="segmented-row" data-setting="render">
+              <button type="button" class="seg-btn" data-val="2d" data-i18n="cls_render_2d">2D خفيف وسريع</button>
+              <button type="button" class="seg-btn active" data-val="3d" data-i18n="cls_render_3d">3D ثلاثي الأبعاد</button>
+            </div>
+          </div>
+
+          <div class="privacy-mini" data-i18n="cls_cam_note">
+            🔒 الكاميرا تُطلب مرة واحدة فقط وتبقى نشطة طوال الجولات بدون تكرار طلب الإذن!
+          </div>
+
+          <button type="button" id="btn-start-classroom" class="btn btn-cta btn-block" data-i18n="cls_start_btn">
+            🚀 بدء مسابقة الصف
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. TEACHER CONTROL GATE ==================== -->
+    <section id="screen-classroom-ready" class="screen" aria-label="Teacher Control Gate">
+      <div class="ready-card">
+        <div class="ready-top-pills">
+          <span id="ready-round-pill" class="pill pill-blue">الجولة 1 من 3</span>
+          <span id="ready-control-pill" class="pill pill-purple">🖱️ الماوس / اللمس</span>
+          <span id="ready-table-pill" class="pill pill-orange">الضرب • الكل</span>
+        </div>
+
+        <p class="ready-subtitle" data-i18n="ready_turn_sub">دور التلميذ الآن</p>
+        <h2 id="ready-student-name" class="ready-student-name">أحمد</h2>
+
+        <div id="ready-prev-rank" class="ready-prev-rank hidden">
+          <span id="ready-rank-icon">🏅</span>
+          <span id="ready-rank-text">الترتيب في الجولة السابقة: #1</span>
+        </div>
+
+        <!-- Warm Camera Ready Preview Indicator (when Camera Mode is active) -->
+        <div id="ready-camera-panel" class="ready-camera-panel hidden">
+          <div class="ready-cam-frame">
+            <video id="ready-pose-preview" playsinline muted autoplay></video>
+          </div>
+          <span id="ready-camera-status" class="ready-cam-status" data-i18n="ready_cam_ready">الكاميرا جاهزة ✅ قف أمام الشاشة</span>
+        </div>
+
+        <div class="ready-rules-strip">
+          <span>⏱️ <strong id="ready-duration">30</strong> <span data-i18n="ready_sec_unit">ثانية</span></span>
+          <span data-i18n-html="ready_wrong_rule">❌ خطأ: <strong>-2 ثانية</strong></span>
+          <span data-i18n-html="ready_streak_rule">🔥 3 متتالية: <strong>+1 ثانية</strong></span>
+        </div>
+
+        <button type="button" id="btn-teacher-go" class="btn btn-go-big">
+          <span data-i18n="ready_go_prefix">▶️ ابدأ </span><span id="btn-go-student-name">أحمد</span>
+        </button>
+        <small class="muted-note" data-i18n-html="ready_space_hint">💡 اختصار السبورة الذكية: اضغط مفتاح <strong>Space</strong> للبدء بسرعة</small>
+
+        <div class="ready-queue-box">
+          <h4 data-i18n="ready_queue_title">📋 ترتيب الأدوار في هذه الجولة</h4>
+          <div id="ready-queue-list" class="queue-list"></div>
+        </div>
+
+        <div class="ready-footer-actions">
+          <button type="button" id="btn-ready-stop-camera" class="mini-ghost-btn hidden" data-i18n="btn_stop_cam">إيقاف الكاميرا 📷</button>
+          <button type="button" id="btn-ready-end-to-lb" class="btn btn-danger-soft btn-sm" data-i18n="ready_end_lb">🏁 إنهاء اللعبة وعرض الترتيب</button>
+          <button type="button" id="btn-ready-cancel" class="mini-ghost-btn" data-i18n="ready_cancel">العودة لإعدادات الصف</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. SOLO HUB ==================== -->
+    <section id="screen-solo-hub" class="screen" aria-label="Solo Practice">
+      <div class="screen-header-bar">
+        <button type="button" class="back-btn" data-nav="home" data-i18n="nav_back_home">→ الرئيسية</button>
+        <h2 data-i18n="solo_title">⭐ التدريب الفردي</h2>
+        <div class="solo-header-actions">
+          <button type="button" class="btn btn-secondary btn-sm" data-nav="avatar-studio" data-i18n="solo_avatar_btn">🎨 صانع الأفاتار</button>
+          <div class="solo-shop-btn-wrap">
+            <button type="button" class="btn btn-shop-mini" data-nav="shop" data-i18n="solo_shop_btn">🛍️ متجر المكافآت</button>
+            <span id="solo-shop-promo-badge" class="floating-promo-badge hidden">✨</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="solo-grid">
+        <!-- Profile & Progress Dashboard -->
+        <div class="panel-card">
+          <div class="panel-title-row">
+            <h3 data-i18n="solo_profiles_title">👤 حسابات التلاميذ</h3>
+            <span class="wallet-badge">🪙 <strong id="solo-coins">0</strong> <span data-i18n="solo_coin_unit">عملة</span></span>
+          </div>
+
+          <div id="profile-list" class="profile-chips"></div>
+
+          <form id="create-profile-form" class="add-student-row" autocomplete="off">
+            <input type="text" id="profile-name-input" maxlength="20" data-i18n-placeholder="solo_new_prof_ph" placeholder="إنشاء حساب جديد..." aria-label="New profile name" />
+            <button type="submit" class="btn btn-secondary" data-i18n="solo_new_prof_btn">➕ حساب</button>
+          </form>
+
+          <!-- Progress Dashboard -->
+          <div class="progress-dashboard">
+            <h4 data-i18n="solo_progress_title">📊 لوحة التقدم</h4>
+            <div class="mini-stats-grid cols-4">
+              <div class="mini-stat">
+                <span class="ms-val" id="solo-stat-accuracy">0%</span>
+                <span class="ms-lbl" data-i18n="solo_stat_acc">نسبة الدقة</span>
+              </div>
+              <div class="mini-stat">
+                <span class="ms-val" id="solo-stat-total">0</span>
+                <span class="ms-lbl" data-i18n="solo_stat_total">إجمالي المسائل</span>
+              </div>
+              <div class="mini-stat">
+                <span class="ms-val" id="solo-stat-streak">0</span>
+                <span class="ms-lbl" data-i18n="solo_stat_streak">أفضل سلسلة</span>
+              </div>
+              <div class="mini-stat">
+                <span class="ms-val" id="solo-stat-mastered">0/10</span>
+                <span class="ms-lbl" data-i18n="solo_stat_mastered">جداول متقنة</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mistakes-box">
+            <h4><span data-i18n="solo_mistakes_title">🎯 حقائق تحتاج مراجعة ذكية</span> (<span id="solo-mistake-count">0</span>)</h4>
+            <div id="solo-mistakes-list" class="mistakes-chips"></div>
+          </div>
+        </div>
+
+        <!-- Solo Session Settings -->
+        <div class="panel-card">
+          <h3 data-i18n="solo_start_card">🎮 ابدأ جولة تدريب</h3>
+
+          <div class="setting-group">
+            <label data-i18n="lbl_operation">العملية الحسابية</label>
+            <div class="op-selector-row" id="solo-op-row">
+              <button type="button" class="seg-btn active" data-solo-op="mul" data-i18n="op_mul">✖️ الضرب</button>
+              <button type="button" class="seg-btn" data-solo-op="add" data-i18n="op_add">➕ الجمع</button>
+              <button type="button" class="seg-btn" data-solo-op="div" data-i18n="op_div">➗ القسمة</button>
+              <button type="button" class="seg-btn" data-solo-op="sub" data-i18n="op_sub">➖ الطرح</button>
+              <button type="button" class="seg-btn" data-solo-op="mixed" data-i18n="op_mixed">🎲 شامل</button>
+            </div>
+          </div>
+
+          <div class="setting-group" id="solo-subopt-group">
+            <label id="solo-subopt-label" for="solo-table-select" data-i18n="tbl_mul_label">اختر جدول الضرب</label>
+            <select id="solo-table-select" class="styled-select"></select>
+          </div>
+
+          <!-- Calm Untimed Practice Mode Toggle -->
+          <label class="calm-toggle-card" for="solo-untimed-toggle">
+            <input type="checkbox" id="solo-untimed-toggle" />
+            <span class="calm-toggle-slider"></span>
+            <span class="calm-toggle-text">
+              <strong data-i18n="solo_calm_title">🧘 وضع التدريب الهادئ (بدون مؤقت)</strong>
+              <small data-i18n="solo_calm_sub">مثالي للمبتدئين للتعلّم بدون ضغط الوقت (∞)</small>
+            </span>
+          </label>
+
+          <!-- Explicit Numeric Duration Input -->
+          <div class="setting-group" id="solo-duration-group">
+            <label for="solo-duration-input" data-i18n="solo_duration_label">مدة الجولة بالثواني (10 – 300)</label>
+            <div class="numeric-preset-row">
+              <input type="number" id="solo-duration-input" class="styled-number" min="10" max="300" value="30" />
+              <div class="preset-pills" data-solo-setting="duration">
+                <button type="button" class="seg-btn" data-val="20">20</button>
+                <button type="button" class="seg-btn active" data-val="30">30</button>
+                <button type="button" class="seg-btn" data-val="45">45</button>
+                <button type="button" class="seg-btn" data-val="60">60</button>
+                <button type="button" class="seg-btn" data-val="90">90</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <label data-i18n="solo_play_mode_label">طريقة اللعب</label>
+            <div class="segmented-row" data-solo-setting="control">
+              <button type="button" class="seg-btn active" data-val="mouse" data-i18n="cls_ctrl_mouse">🖱️ الماوس / اللمس</button>
+              <button type="button" class="seg-btn" data-val="camera" data-i18n="cls_ctrl_camera">📷 الكاميرا الحركية</button>
+            </div>
+          </div>
+
+          <button type="button" id="btn-start-solo" class="btn btn-cta btn-block" data-i18n="solo_start_btn">
+            ⚡ ابدأ التحدي الفردي
+          </button>
+
+          <div class="solo-duo-btns">
+            <button type="button" class="btn btn-secondary" data-nav="avatar-studio" data-i18n="solo_avatar_btn">🎨 صانع الأفاتار</button>
+            <button type="button" id="btn-solo-open-shop" class="btn btn-shop-banner" data-nav="shop">
+              <span data-i18n="solo_shop_short">🛍️ المتجر</span> (<span id="solo-owned-summary">0/80</span>)
+            </button>
+          </div>
+        </div>
+
+        <!-- Daily Mini-Missions -->
+        <div class="panel-card panel-span-full">
+          <div class="panel-title-row">
+            <h3 data-i18n="solo_missions_title">🎯 مهام يومية (مكافآت إضافية)</h3>
+            <small class="muted-note" id="daily-missions-date">Daily</small>
+          </div>
+          <div id="daily-missions-grid" class="missions-grid"></div>
+        </div>
+
+        <!-- Mastery Badges 1-10 (Per Operation!) -->
+        <div class="panel-card panel-span-full">
+          <div class="panel-title-row">
+            <h3 data-i18n="solo_mastery_title">🏅 شارات إتقان الحساب الذهني (1 – 10)</h3>
+            <div class="mastery-op-tabs" id="mastery-op-tabs">
+              <button type="button" class="filter-chip active" data-mastery-op="mul" data-i18n="op_mul">✖️ الضرب</button>
+              <button type="button" class="filter-chip" data-mastery-op="add" data-i18n="op_add">➕ الجمع</button>
+              <button type="button" class="filter-chip" data-mastery-op="sub" data-i18n="op_sub">➖ الطرح</button>
+              <button type="button" class="filter-chip" data-mastery-op="div" data-i18n="op_div">➗ القسمة</button>
+            </div>
+          </div>
+          <div id="mastery-badges-grid" class="badges-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 5. CUSTOM AVATAR STUDIO (SOLO ONLY) ==================== -->
+    <section id="screen-avatar-studio" class="screen" aria-label="Avatar Studio">
+      <div class="screen-header-bar">
+        <button type="button" class="back-btn" data-nav="solo-hub" data-i18n="nav_back_solo">→ التدريب الفردي</button>
+        <h2 data-i18n="studio_title">🎨 صانع الأفاتار المخصص</h2>
+        <span class="caption-pill" id="avatar-status-badge">2D & 3D</span>
+      </div>
+
+      <div class="studio-layout">
+        <!-- Live 360° Interactive Preview Stage -->
+        <div class="studio-preview-panel">
+          <div class="studio-angle-row">
+            <span class="caption-pill soft" id="studio-angle-badge">أمام</span>
+            <small class="muted-note" data-i18n="studio_drag_hint">اسحب يميناً أو يساراً للتدوير 360°</small>
+          </div>
+          <div id="studio-stage-mount" class="stage-mount stage-studio"></div>
+
+          <!-- Intuitive Rotation Controls -->
+          <div class="rotation-controls">
+            <button type="button" id="btn-rot-left" class="rot-btn" data-i18n="studio_rot_left">⟲ تدوير يسار</button>
+            <button type="button" id="btn-rot-right" class="rot-btn" data-i18n="studio_rot_right">⟳ تدوير يمين</button>
+            <button type="button" id="btn-rot-auto" class="rot-btn" data-i18n="studio_rot_auto">🔄 دوران تلقائي</button>
+            <button type="button" id="btn-rot-front" class="rot-btn" data-i18n="studio_rot_front">🎯 أمام</button>
+          </div>
+
+          <div class="studio-action-btns">
+            <button type="button" id="btn-avatar-random" class="btn btn-secondary btn-sm" data-i18n="studio_random">🎲 تصميم عشوائي</button>
+            <button type="button" id="btn-avatar-dance" class="btn btn-primary btn-sm" data-i18n="studio_dance">🕺 تجربة الرقص</button>
+          </div>
+          <button type="button" id="btn-avatar-save" class="btn btn-cta btn-block" data-i18n="studio_save">
+            💾 حفظ وتجهيز الأفاتار
+          </button>
+          <p class="sync-note" data-i18n-html="studio_sync_note">✨ يعمل الأفاتار المخصص (10 حيوانات واقفة + 8 روبوتات) في وضعي <strong>2D</strong> و <strong>3D</strong>!</p>
+        </div>
+
+        <!-- Customization Controls -->
+        <div class="studio-controls-panel">
+          <div class="studio-tabs" role="tablist">
+            <button type="button" class="studio-tab active" data-avatar-tab="species" data-i18n="studio_tab_species">🐾 النموذج</button>
+            <button type="button" class="studio-tab" data-avatar-tab="head" data-i18n="studio_tab_head">😊 الرأس والوجه</button>
+            <button type="button" class="studio-tab" data-avatar-tab="body" data-i18n="studio_tab_body">🧍 الجسم والرجلين</button>
+            <button type="button" class="studio-tab" data-avatar-tab="back" data-i18n="studio_tab_back">🪽 الذيل والظهر</button>
+            <button type="button" class="studio-tab" data-avatar-tab="colors" data-i18n="studio_tab_colors">🎨 الألوان</button>
+          </div>
+          <div id="studio-options-area" class="studio-options-area"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 6. MEGA REWARDS SHOP (SOLO ONLY) ==================== -->
+    <section id="screen-shop" class="screen" aria-label="Rewards Shop">
+      <div class="screen-header-bar">
+        <button type="button" class="back-btn" id="btn-shop-back" data-i18n="nav_back_solo">→ التدريب الفردي</button>
+        <h2 data-i18n="shop_title">🛍️ متجر المكافآت (80 عنصر)</h2>
+        <div class="wallet-badge big">🪙 <strong id="shop-coins">0</strong></div>
+      </div>
+
+      <div class="shop-layout">
+        <!-- Live Preview Stage (2D / 3D) -->
+        <div class="shop-preview-panel">
+          <div class="live-preview-badge hidden" id="live-preview-badge">
+            <span><span data-i18n="shop_preview_label">👁️ معاينة حية:</span> <strong id="live-preview-name">عنصر</strong></span>
+            <span id="live-preview-rarity" class="rarity-pill">عادي</span>
+          </div>
+
+          <div id="shop-stage-mount" class="stage-mount stage-shop"></div>
+
+          <div id="live-preview-actions" class="live-preview-actions hidden">
+            <button type="button" id="btn-preview-buy" class="btn btn-cta btn-sm hidden" data-i18n="shop_buy">شراء</button>
+            <button type="button" id="btn-preview-equip" class="btn btn-primary btn-sm hidden" data-i18n="shop_equip">تجهيز</button>
+            <button type="button" id="btn-preview-cancel" class="btn btn-danger-soft btn-sm" data-i18n="shop_cancel_preview">إلغاء المعاينة</button>
+          </div>
+
+          <div class="shop-preview-info">
+            <strong id="shop-preview-profile">بطل الأكاديمية</strong>
+            <div class="preview-action-row">
+              <button type="button" id="btn-preview-dance" class="btn btn-secondary btn-sm" data-i18n="shop_try_dance">💃 تجربة الرقصة</button>
+              <button type="button" id="btn-preview-angry" class="btn btn-danger-soft btn-sm" data-i18n="shop_try_angry">😠 تجربة الغضب</button>
+            </div>
+            <p class="sync-note" data-i18n-html="shop_sync_note">✨ اضغط على أي عنصر (حتى المقفل!) لمعاينته حياً في وضعي <strong>2D</strong> و <strong>3D</strong></p>
+          </div>
+        </div>
+
+        <!-- Shop Catalog -->
+        <div class="shop-catalog-panel">
+          <div class="shop-tabs" role="tablist">
+            <button type="button" class="shop-tab active" data-tab="themes" role="tab" data-i18n="shop_tab_themes">🦸 النماذج (20)</button>
+            <button type="button" class="shop-tab" data-tab="dances" role="tab" data-i18n="shop_tab_dances">💃 الرقصات (20)</button>
+            <button type="button" class="shop-tab" data-tab="stages" role="tab" data-i18n="shop_tab_stages">🌍 المسارح (20)</button>
+            <button type="button" class="shop-tab" data-tab="accessories" role="tab" data-i18n="shop_tab_acc">👑 الإكسسوارات (20)</button>
+          </div>
+
+          <div class="shop-toolbar">
+            <div class="shop-filter-group" role="group" aria-label="Filter items">
+              <button type="button" class="filter-chip active" data-filter="all" data-i18n="shop_filter_all">الكل</button>
+              <button type="button" class="filter-chip" data-filter="owned" data-i18n="shop_filter_owned">المملوكة</button>
+              <button type="button" class="filter-chip" data-filter="unowned" data-i18n="shop_filter_unowned">غير المملوكة</button>
+            </div>
+            <div class="shop-tool-btns">
+              <button type="button" id="btn-remove-accessory" class="mini-ghost-btn hidden" data-i18n="shop_remove_acc">🚫 إزالة الإكسسوار</button>
+              <button type="button" id="btn-shop-random" class="btn btn-secondary btn-sm" data-i18n="shop_random">🎲 اختيار عشوائي</button>
+            </div>
+          </div>
+
+          <div id="shop-items-grid" class="shop-items-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 7. ACTIVE GAMEPLAY SCREEN ==================== -->
+    <section id="screen-play" class="screen" aria-label="Gameplay Arena">
+      <!-- Top Play HUD -->
+      <div class="play-hud">
+        <div class="hud-left-group">
+          <button type="button" id="btn-exit-game" class="hud-exit-btn" title="Exit">✕</button>
+          <button type="button" id="btn-end-game-lb" class="btn btn-danger-soft btn-sm hidden" data-i18n="play_end_game">🏁 إنهاء اللعبة</button>
+          <div class="hud-player">
+            <strong id="hud-player-name">أحمد</strong>
+            <small id="hud-round-label">تدريب فردي</small>
+          </div>
+        </div>
+
+        <div class="hud-timer-wrap">
+          <div id="hud-timer-pill" class="timer-pill">
+            <span class="timer-icon" aria-hidden="true">⏱️</span>
+            <span id="hud-timer-value">30</span>
+            <small id="hud-timer-unit" data-i18n="play_sec_short">ث</small>
+          </div>
+          <div id="timer-float-badge" class="timer-float-badge" aria-hidden="true"></div>
+        </div>
+
+        <div class="hud-stats-group">
+          <button type="button" id="btn-tts-toggle" class="hud-tts-btn active" aria-pressed="true">
+            <span id="tts-toggle-icon" aria-hidden="true">🗣️</span>
+            <span class="tts-label" data-i18n="play_tts_label">نطق العملية</span>
+          </button>
+          <div class="hud-stat score-pill">
+            <span>⭐</span>
+            <strong id="hud-score">0</strong>
+          </div>
+          <div id="hud-streak-pill" class="hud-stat streak-pill">
+            <span>🔥</span>
+            <strong id="hud-streak">0/3</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Giant Classroom-Ready Problem Display -->
+      <div class="problem-zone">
+        <div id="smart-recall-badge" class="smart-recall-badge hidden" data-i18n="play_smart_recall">🎯 مراجعة ذكية</div>
+        <div class="problem-row">
+          <div id="problem-card" class="problem-card">
+            <span class="math-expr" dir="ltr">
+              <span id="prob-a">7</span>
+              <span class="op" id="prob-op">×</span>
+              <span id="prob-b">8</span>
+              <span class="eq">=</span>
+              <span class="qmark">؟</span>
+            </span>
+          </div>
+          <button type="button" id="btn-replay-speech" class="replay-speech-btn" aria-label="Replay Audio">
+            <span aria-hidden="true">🔊</span>
+            <span data-i18n="play_replay_speech">إعادة السماع</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Arena: Mouse/Touch Mode (4 cards around center stage) -->
+      <div id="arena-mouse" class="play-arena arena-mouse">
+        <div class="mouse-side-col" id="mouse-cards-col-1">
+          <button type="button" class="answer-card color-0" data-index="0">
+            <span class="ans-key-hint">1</span>
+            <span class="ans-val">0</span>
+          </button>
+          <button type="button" class="answer-card color-1" data-index="1">
+            <span class="ans-key-hint">2</span>
+            <span class="ans-val">0</span>
+          </button>
+        </div>
+
+        <div class="center-stage-wrap">
+          <div id="play-stage-mount-mouse" class="stage-mount stage-play"></div>
+          <div id="character-feedback-bubble" class="feedback-bubble hidden" aria-hidden="true"></div>
+        </div>
+
+        <div class="mouse-side-col" id="mouse-cards-col-2">
+          <button type="button" class="answer-card color-2" data-index="2">
+            <span class="ans-key-hint">3</span>
+            <span class="ans-val">0</span>
+          </button>
+          <button type="button" class="answer-card color-3" data-index="3">
+            <span class="ans-key-hint">4</span>
+            <span class="ans-val">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Arena: Camera Mode (TRUE MIRROR MODE — strictly dir="ltr" in ALL 7 languages!) -->
+      <div id="arena-camera" class="play-arena arena-camera hidden" dir="ltr">
+        <button type="button" class="cam-answer-card cam-left" id="cam-card-left" data-side="left">
+          <svg class="confirm-ring" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="ring-track" cx="60" cy="60" r="52"></circle>
+            <circle class="ring-progress" id="ring-left" cx="60" cy="60" r="52"></circle>
+          </svg>
+          <span class="cam-hand-label" data-i18n="cam_hand_left">✋ اليد اليسرى</span>
+          <span class="cam-ans-val" id="cam-val-left">0</span>
+          <span class="cam-hold-hint" data-i18n="cam_hold_left">ارفع يدك اليسرى</span>
+        </button>
+
+        <div class="cam-center-col">
+          <div id="play-stage-mount-cam" class="stage-mount stage-play-cam"></div>
+          <div class="camera-pip-card">
+            <div class="camera-pip-frame">
+              <video id="pose-video" playsinline muted autoplay></video>
+              <canvas id="pose-overlay-canvas"></canvas>
+              <div id="pose-status-pill" class="pose-status-pill" data-i18n="cam_starting">جاري تشغيل الكاميرا...</div>
+            </div>
+            <div class="cam-privacy-tag" data-i18n="cam_privacy_tag">
+              🔒 معالجة محلية 100% — وضع المرآة الحقيقية
+            </div>
+            <div id="cam-error-box" class="cam-error-box hidden">
+              <p id="cam-error-text">تعذر تشغيل الكاميرا.</p>
+              <button type="button" id="btn-cam-fallback-mouse" class="btn btn-secondary btn-sm" data-i18n="cam_fallback_btn">المتابعة بالماوس / اللمس</button>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="cam-answer-card cam-right" id="cam-card-right" data-side="right">
+          <svg class="confirm-ring" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="ring-track" cx="60" cy="60" r="52"></circle>
+            <circle class="ring-progress" id="ring-right" cx="60" cy="60" r="52"></circle>
+          </svg>
+          <span class="cam-hand-label" data-i18n="cam_hand_right">الـيد اليمنى 🤚</span>
+          <span class="cam-ans-val" id="cam-val-right">0</span>
+          <span class="cam-hold-hint" data-i18n="cam_hold_right">ارفع يدك اليمنى</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 8. TURN / SOLO RESULT ==================== -->
+    <section id="screen-turn-result" class="screen" aria-label="Turn Result">
+      <div class="result-card">
+        <div id="result-badge-icon" class="result-big-icon">🎉</div>
+        <h2 id="result-title">أحسنت يا أحمد!</h2>
+        <p id="result-subtitle" class="result-subtitle">أكملت دورك في الجولة 1</p>
+
+        <div class="result-stats-row">
+          <div class="res-stat gold">
+            <span class="rs-num" id="res-score">0</span>
+            <span class="rs-lbl" data-i18n="res_score">النقاط</span>
+          </div>
+          <div class="res-stat green">
+            <span class="rs-num" id="res-correct">0</span>
+            <span class="rs-lbl" data-i18n="res_correct">صحيحة</span>
+          </div>
+          <div class="res-stat red">
+            <span class="rs-num" id="res-wrong">0</span>
+            <span class="rs-lbl" data-i18n="res_wrong">أخطاء</span>
+          </div>
+          <div class="res-stat orange">
+            <span class="rs-num" id="res-streak">0</span>
+            <span class="rs-lbl" data-i18n="res_streak">أفضل سلسلة</span>
+          </div>
+        </div>
+
+        <div id="res-coins-box" class="res-coins-box hidden">
+          <span data-i18n="res_coins_earned">🪙 ربحت في هذه الجولة:</span>
+          <strong id="res-coins-earned">+0 عملة</strong>
+        </div>
+
+        <div id="res-mastery-alert" class="res-mastery-alert hidden"></div>
+
+        <div id="res-mini-standings" class="res-mini-standings hidden">
+          <h4 data-i18n="res_standings">📊 الترتيب الحالي</h4>
+          <div id="res-mini-list"></div>
+        </div>
+
+        <div class="result-actions">
+          <button type="button" id="btn-result-primary" class="btn btn-cta">التالي</button>
+          <button type="button" id="btn-result-secondary" class="btn btn-secondary">العودة للقائمة</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 9. FINAL LEADERBOARD ==================== -->
+    <section id="screen-leaderboard" class="screen" aria-label="Final Leaderboard">
+      <div class="leaderboard-card">
+        <div class="lb-hero">
+          <div class="lb-trophy" aria-hidden="true">🏆</div>
+          <h2 data-i18n="lb_title">لوحة الشرف النهائية</h2>
+          <p id="lb-subtitle" data-i18n="lb_subtitle_default">نتائج مسابقة الصف — ذِهْنيوس | Dhihnius</p>
+        </div>
+
+        <div id="lb-podium" class="lb-podium"></div>
+
+        <div class="lb-table-wrap">
+          <table class="lb-table" id="lb-table">
+            <thead id="lb-thead"></thead>
+            <tbody id="lb-tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- Teacher Insights: Top Missed Questions -->
+        <div id="lb-insights-card" class="lb-insights-card hidden">
+          <h3 data-i18n="lb_insights_title">📌 أصعب العمليات اليوم (للمراجعة على السبورة)</h3>
+          <div id="lb-insights-list" class="insights-chips"></div>
+        </div>
+
+        <div class="lb-actions no-print">
+          <button type="button" id="btn-lb-certificate" class="btn btn-shop-banner" data-i18n="lb_cert_btn">🏅 طباعة شهادة الأول</button>
+          <button type="button" id="btn-lb-print" class="btn btn-primary" data-i18n="lb_print_btn">🖨️ طباعة النتائج</button>
+          <button type="button" id="btn-lb-replay" class="btn btn-cta" data-i18n="lb_replay_btn">🔄 إعادة المسابقة</button>
+          <button type="button" id="btn-lb-setup" class="btn btn-secondary" data-i18n="lb_setup_btn">⚙️ إعدادات جديدة</button>
+          <button type="button" data-nav="home" class="btn btn-ghost" data-i18n="lb_home_btn">🏠 الرئيسية</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Print-Ready Winner Certificate -->
+  <div id="winner-certificate" class="winner-certificate" aria-hidden="true">
+    <div class="cert-border">
+      <div class="cert-inner">
+        <div class="cert-medal">🏆</div>
+        <div class="cert-academy">ذِهْنيوس | Dhihnius — Genius Academy</div>
+        <h1 class="cert-title">شهادة تفوّق وتميّز</h1>
+        <p class="cert-text">تُمنح هذه الشهادة بفخر وتقدير إلى البطل / البطلة:</p>
+        <div id="cert-winner-name" class="cert-winner-name">أحمد</div>
+        <p class="cert-desc">
+          لحصوله على <strong>المركز الأول</strong> في مسابقة الصف بمجموع قدره
+          <strong id="cert-winner-score">0</strong> نقطة
+          <br />
+          في تحدي <strong id="cert-challenge-name">الضرب</strong>!
+        </p>
+        <div class="cert-footer">
+          <div>
+            <span>التاريخ</span>
+            <strong id="cert-date">2026-12-30</strong>
+          </div>
+          <div>
+            <span>توقيع المعلم / المعلمة</span>
+            <span class="cert-sign-line"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom In-App Confirmation Modal: Delete Local Account (NO browser confirm!) -->
+  <div id="modal-delete-account" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="modal-card">
+      <div class="modal-icon" aria-hidden="true">🗑️</div>
+      <h3 id="delete-modal-title" data-i18n="modal_del_acc_title">حذف حساب التلميذ؟</h3>
+      <p class="modal-desc">
+        هل أنت متأكد من حذف حساب <strong id="delete-modal-name">الاسم</strong> نهائياً؟
+      </p>
+      <div class="modal-actions">
+        <button type="button" id="btn-confirm-delete-account" class="btn btn-danger" data-i18n="modal_del_acc_confirm">نعم، احذف الحساب</button>
+        <button type="button" id="btn-cancel-delete-account" class="btn btn-ghost" data-i18n="modal_cancel">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom In-App Modal: Delete Saved Class Roster -->
+  <div id="modal-delete-roster" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="delete-roster-title">
+    <div class="modal-card">
+      <div class="modal-icon" aria-hidden="true">📂</div>
+      <h3 id="delete-roster-title" data-i18n="modal_del_roster_title">حذف قائمة القسم؟</h3>
+      <p class="modal-desc">
+        هل تريد حذف قائمة القسم <strong id="delete-roster-name">القسم</strong> من القوائم المحفوظة؟
+      </p>
+      <div class="modal-actions">
+        <button type="button" id="btn-confirm-delete-roster" class="btn btn-danger" data-i18n="modal_del_roster_confirm">نعم، احذف القائمة</button>
+        <button type="button" id="btn-cancel-delete-roster" class="btn btn-ghost" data-i18n="modal_cancel">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- External Libraries (CDN) ONLY on game.html -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous" defer></script>
+
+  <!-- Shared i18n & Session Auth -->
+  <script src="js/i18n.js" defer></script>
+  <script src="js/auth.js" defer></script>
+
+  <!-- Modular App Scripts (classic scripts so file:// works without a server!) -->
+  <script src="js/audio.js" defer></script>
+  <script src="js/avatarBuilder.js" defer></script>
+  <script src="js/shop.js" defer></script>
+  <script src="js/renderer2d.js" defer></script>
+  <script src="js/renderer3d.js" defer></script>
+  <script src="js/pose.js" defer></script>
+  <script src="js/game.js" defer></script>
+  <script src="js/classroom.js" defer></script>
+  <script src="js/main.js" defer></script>
+</body>
+</html>
