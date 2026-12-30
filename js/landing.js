@@ -54,13 +54,26 @@
 
   function enterProfileDirect(profile) {
     if (!profile) return;
-    const saved = Auth.setActiveLocalProfile(profile.id, profile.role || selectedRole);
+    const pRole = profile.role === 'teacher' ? 'teacher' : 'student';
+    // Keep local accounts isolated strictly to their role portal!
+    if (selectedRole && pRole !== selectedRole) {
+      showRoleMismatchModal({
+        mode: 'solo-local',
+        actualRole: pRole,
+        attemptedRole: selectedRole,
+        profileId: profile.id,
+        displayName: profile.name,
+        message: I18n.t(pRole === 'teacher' ? 'role_mismatch_is_teacher' : 'role_mismatch_is_student')
+      });
+      return;
+    }
+    const saved = Auth.setActiveLocalProfile(profile.id, pRole);
     if (!saved) return;
     Auth.saveSession({ mode: 'solo-local', role: saved.role, profileId: saved.id, displayName: saved.name });
     const msg = I18n.t('local_enter_ok', { name: saved.name });
     setStatusBanner(msg, '');
     showToast(msg, 'success');
-    setTimeout(Auth.redirectToGame, 320);
+    setTimeout(function () { Auth.redirectToGame(saved.role); }, 320);
   }
 
   function requestProfileEntry(profile) {

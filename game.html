@@ -18,7 +18,8 @@
           return;
         }
         // Strict Role Guard: redirect teacher accounts to teacher.html unless running Classroom Competition!
-        if (sess.role === 'teacher' && sess.mode !== 'classroom') {
+        var activeRole = localStorage.getItem('dhihnius_active_role') || sess.role;
+        if (activeRole === 'teacher' && sess.mode !== 'classroom') {
           window.location.replace('teacher.html');
           return;
         }
@@ -38,8 +39,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="style.css?v=20261230y" />
-  <link rel="stylesheet" href="css/unified_header.css?v=20261230y" />
+  <link rel="stylesheet" href="style.css?v=20261230z" />
+  <link rel="stylesheet" href="css/unified_header.css?v=20261230z" />
 </head>
 <body data-page-title-key="doc_title_game">
   <!-- Decorative subtle background blobs -->
@@ -1437,7 +1438,7 @@
   <script src="js/dns_vault.js?v=20261230y" defer></script>
   <script src="js/cloud_ttl_guard.js?v=20261230y" defer></script>
   <script src="js/i18n_catalog.js?v=20261230y" defer></script>
-  <script src="js/auth.js?v=20261230y" defer></script>
+  <script src="js/auth.js?v=20261230z" defer></script>
 
   <!-- Modular App Scripts (classic scripts so file:// works without a server!) -->
   <script src="js/audio.js?v=20261230y" defer></script>
@@ -1450,6 +1451,6 @@
   <script src="js/pose.js?v=20261230y" defer></script>
   <script src="js/game.js?v=20261230y" defer></script>
   <script src="js/classroom.js?v=20261230y" defer></script>
-  <script src="js/main.js?v=20261230y" defer></script>
+  <script src="js/main.js?v=20261230z" defer></script>
 </body>
 </html>

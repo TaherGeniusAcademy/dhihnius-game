@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/teacher.css?v=20261230v" />
-  <link rel="stylesheet" href="css/unified_header.css?v=20261230v" />
+  <link rel="stylesheet" href="css/teacher.css?v=20261230z" />
+  <link rel="stylesheet" href="css/unified_header.css?v=20261230z" />
   <script>
     (function () {
       try {
@@ -21,7 +21,8 @@
           return;
         }
         // Strict Role Guard: redirect student accounts immediately back to game.html!
-        if (sess.role === 'student') {
+        var activeRole = localStorage.getItem('dhihnius_active_role') || sess.role;
+        if (activeRole === 'student') {
           window.location.replace('game.html');
           return;
         }
@@ -42,21 +43,21 @@
   <!-- Unified Sticky Two-Row Top Header (IDENTICAL to game.html!) -->
   <header class="app-header rc-header">
     <div class="rc-header-inner">
-      <!-- Row 1: Brand + Avatar (right/start) | 2D/3D + Cloud Sync + Auto-save (left/end) -->
+      <!-- Row 1: Interactive Larger Teacher Avatar/Logo (right/start) | 2D/3D + Cloud Sync + Auto-save (left/end) -->
       <div class="rc-header-top">
-        <div class="rc-brand-btn">
-          <span class="rc-avatar-ring">
+        <button type="button" id="btn-t-avatar-settings" class="rc-brand-btn t-avatar-trigger" data-i18n-title="t_edit_name_title" title="إعدادات الأستاذ" aria-haspopup="dialog">
+          <span class="rc-avatar-ring t-avatar-ring">
             <img src="assets/genius-academy-logo.png" alt="Genius Academy" class="rc-avatar-img" />
             <span class="rc-online-dot" aria-hidden="true"></span>
           </span>
           <span class="rc-brand-text">
             <span style="display:inline-flex;align-items:center;gap:6px;">
               <strong id="t-teacher-name" data-i18n="brand_name">ذِهْنيوس | Dhihnius</strong>
-              <button type="button" id="btn-t-edit-name" class="t-edit-name-btn" data-i18n-title="t_edit_name_title" title="تعديل اسم الأستاذ" aria-label="Edit teacher name">✏️</button>
+              <span id="btn-t-edit-name" class="t-edit-name-btn" aria-hidden="true">✏️</span>
             </span>
             <small data-i18n="t_brand_sub">فضاء الأستاذ • التحليلات البيداغوجية والتفويج الذكي</small>
           </span>
-        </div>
+        </button>
 
         <div class="rc-top-end">
           <div class="render-toggle rc-top-render" id="t-render-toggle" data-mode="3d" role="group" aria-label="Render Mode">
@@ -592,10 +593,16 @@
     </div>
   </div>
 
-  <!-- Edit Teacher Name Modal -->
-  <div id="t-modal-edit-name" class="t-modal-backdrop hidden">
+  <!-- Teacher Settings Modal (Edit Name, Logo/Avatar Preview, Account Info & Logout) -->
+  <div id="t-modal-edit-name" class="t-modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="t-modal-card">
-      <h3 data-i18n="t_edit_name_title">✏️ تعديل اسم الأستاذ</h3>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <img src="assets/genius-academy-logo.png" alt="Teacher Logo" style="width:58px;height:58px;border-radius:50%;object-fit:contain;border:2.5px solid #6366f1;background:#fff;padding:3px;flex-shrink:0;" />
+        <div style="display:flex;flex-direction:column;gap:3px;min-width:0;">
+          <h3 data-i18n="t_edit_name_title" style="margin:0;">✏️ إعدادات الأستاذ</h3>
+          <small id="t-settings-acct-info" style="color:var(--t-muted);font-weight:700;word-break:break-all;">—</small>
+        </div>
+      </div>
       <form id="t-edit-name-form" style="display:flex;flex-direction:column;gap:10px;">
         <input type="text" id="t-edit-name-input" class="t-input" maxlength="32" required />
         <div style="display:flex;gap:8px;">
@@ -603,6 +610,8 @@
           <button type="button" id="btn-t-close-name-modal" class="t-btn" data-i18n="modal_cancel">إلغاء</button>
         </div>
       </form>
+      <hr style="border:none;border-top:1px solid var(--t-border);margin:2px 0;" />
+      <button type="button" id="btn-t-settings-logout" class="t-btn danger" style="width:100%;" data-i18n="t_logout_btn">🚪 خروج الأستاذ</button>
     </div>
   </div>
 
@@ -631,10 +640,10 @@
   <script src="js/teacher_i18n.js?v=20261230y" defer></script>
   <script src="js/dns_vault.js?v=20261230y" defer></script>
   <script src="js/cloud_ttl_guard.js?v=20261230y" defer></script>
-  <script src="js/auth.js?v=20261230y" defer></script>
-  <script src="js/audio.js?v=20261230v" defer></script>
-  <script src="js/smart_coach.js?v=20261230v" defer></script>
-  <script src="js/teacher_analytics.js?v=20261230v" defer></script>
-  <script src="js/teacher_dashboard.js?v=20261230v" defer></script>
+  <script src="js/auth.js?v=20261230z" defer></script>
+  <script src="js/audio.js?v=20261230z" defer></script>
+  <script src="js/smart_coach.js?v=20261230z" defer></script>
+  <script src="js/teacher_analytics.js?v=20261230z" defer></script>
+  <script src="js/teacher_dashboard.js?v=20261230z" defer></script>
 </body>
 </html>

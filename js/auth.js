@@ -8,6 +8,7 @@
   'use strict';
 
   const SESSION_KEY = 'dhihnius_session';
+  const ACTIVE_ROLE_KEY = 'dhihnius_active_role';
   const THEME_KEY = 'dhihnius_theme';
   const LANG_KEY = 'dhihnius_lang';
   const STATE_KEY = 'mulAcademy_state_v2';
@@ -621,6 +622,7 @@
     };
     try {
       localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      localStorage.setItem(ACTIVE_ROLE_KEY, session.role);
     } catch (e) {}
     return session;
   }
@@ -641,6 +643,7 @@
     resetCloudGate('clear-session');
     try {
       localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(ACTIVE_ROLE_KEY);
     } catch (e) {}
   }
 
@@ -663,9 +666,11 @@
   }
 
   function logoutToEntry() {
-    // Clear ONLY active session flag; preserve all saved local profiles & coins!
+    // Clear active session + active role + sign out Firebase Auth so switching portals is always clean!
     clearSession();
-    global.location.href = 'index.html';
+    signOutFirebaseSilent().then(function () {
+      global.location.href = 'index.html';
+    });
   }
 
   function requireSessionOrRedirect() {
@@ -812,17 +817,88 @@
     if (!db || !uid) return Promise.resolve({ exists: false, role: null, name: fallbackName });
     return db.collection('dhihnius_users').doc(uid).get()
       .then(function (snap) {
+        let exists = false;
+        let role = null;
+        let name = fallbackName;
         if (snap && snap.exists) {
+          exists = true;
           const d = snap.data() || {};
-          const r = (d.role === 'teacher' || d.role === 'student') ? d.role : null;
-          const nm = d.name || d.displayName || (d.profile && d.profile.name) || fallbackName;
-          return { exists: true, role: r, name: nm };
+          const topRole = (d.role === 'teacher' || d.role === 'student') ? d.role : null;
+          const nestedRole = (d.profile && (d.profile.role === 'teacher' || d.profile.role === 'student')) ? d.profile.role : null;
+          role = topRole || nestedRole || null;
+          name = d.name || d.displayName || (d.profile && d.profile.name) || fallbackName;
         }
-        return { exists: false, role: null, name: fallbackName };
+        if (role) {
+          return { exists: exists, role: role, name: name };
+        }
+        // Fallback signal for older teacher accounts missing explicit `role`: check if user owns any classes!
+        return db.collection('classes').where('teacherUid', '==', uid).limit(1).get()
+          .then(function (cSnap) {
+            if (cSnap && !cSnap.empty) return { exists: exists, role: 'teacher', name: name };
+            return db.collection('classes').where('teacherId', '==', uid).limit(1).get()
+              .then(function (cSnap2) {
+                if (cSnap2 && !cSnap2.empty) return { exists: exists, role: 'teacher', name: name };
+                return { exists: exists, role: null, name: name };
+              })
+              .catch(function () { return { exists: exists, role: null, name: name }; });
+          })
+          .catch(function () { return { exists: exists, role: null, name: name }; });
       })
       .catch(function () {
         return { exists: false, role: null, name: fallbackName };
       });
+  }
+
+  /**
+   * Hard Server-First Role Guard for game.html ('student') and teacher.html ('teacher').
+   * Listens to Firebase onAuthStateChanged AND verifies dhihnius_users/{uid}.role / classes ownership.
+   */
+  function enforcePageRoleGuard(expectedRole) {
+    const sess = getSession();
+    if (!sess) {
+      global.location.replace('index.html');
+      return;
+    }
+    if (expectedRole === 'student' && sess.mode === 'classroom') return;
+
+    const cachedRole = (function () {
+      try { return localStorage.getItem(ACTIVE_ROLE_KEY) || sess.role; } catch (e) { return sess.role; }
+    })();
+
+    if (expectedRole === 'student' && cachedRole === 'teacher') {
+      global.location.replace('teacher.html');
+      return;
+    }
+    if (expectedRole === 'teacher' && cachedRole === 'student') {
+      global.location.replace('game.html');
+      return;
+    }
+
+    if (sess.mode === 'solo-cloud' && ensureFirebaseApp() && global.firebase.auth) {
+      let checkedUid = null;
+      global.firebase.auth().onAuthStateChanged(function (user) {
+        if (!user) return;
+        if (checkedUid === user.uid) return;
+        checkedUid = user.uid;
+        resolveCloudIdentity(user.uid, sess.displayName || user.displayName || '').then(function (ident) {
+          if (!ident.role) return;
+          try {
+            localStorage.setItem(ACTIVE_ROLE_KEY, ident.role);
+            const cur = getSession();
+            if (cur) {
+              cur.role = ident.role;
+              if (ident.name) cur.displayName = ident.name;
+              localStorage.setItem(SESSION_KEY, JSON.stringify(cur));
+            }
+          } catch (e) {}
+          if (expectedRole === 'student' && ident.role === 'teacher') {
+            global.location.replace('teacher.html');
+          } else if (expectedRole === 'teacher' && ident.role === 'student') {
+            global.location.replace('game.html');
+          }
+        });
+      });
+    }
   }
 
   function finalizeCloudSessionFromCred(cred, chosenRole, localProfileToMigrate) {
@@ -1311,6 +1387,7 @@
     findAutoUpgradeLocalStudent: findAutoUpgradeLocalStudent,
     markLocalProfileAsCloud: markLocalProfileAsCloud,
     signOutFirebaseSilent: signOutFirebaseSilent,
+    enforcePageRoleGuard: enforcePageRoleGuard,
     loadCloudProfile: loadCloudProfile,
     syncCloudProfile: syncCloudProfile,
     upgradeLocalToCloud: upgradeLocalToCloud,

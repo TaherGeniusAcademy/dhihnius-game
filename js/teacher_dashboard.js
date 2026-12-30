@@ -1235,10 +1235,23 @@
         else global.location.href = 'index.html';
       });
     }
-    if ($('btn-t-edit-name')) {
-      $('btn-t-edit-name').addEventListener('click', function () {
-        if ($('t-edit-name-input')) $('t-edit-name-input').value = (session && session.displayName) || '';
-        $('t-modal-edit-name').classList.remove('hidden');
+    function openTeacherSettingsModal() {
+      if ($('t-edit-name-input')) $('t-edit-name-input').value = (session && session.displayName) || '';
+      if ($('t-settings-acct-info')) {
+        var modeTxt = (session && session.mode === 'solo-cloud') ? '☁️ ' + (session.email || 'Cloud') : '💾 ' + tr('sync_local_only');
+        $('t-settings-acct-info').textContent = tr('role_teacher') + ' • ' + modeTxt;
+      }
+      $('t-modal-edit-name').classList.remove('hidden');
+    }
+    if ($('btn-t-avatar-settings')) {
+      $('btn-t-avatar-settings').addEventListener('click', openTeacherSettingsModal);
+    } else if ($('btn-t-edit-name')) {
+      $('btn-t-edit-name').addEventListener('click', openTeacherSettingsModal);
+    }
+    if ($('btn-t-settings-logout')) {
+      $('btn-t-settings-logout').addEventListener('click', function () {
+        if (Auth && Auth.logoutToEntry) Auth.logoutToEntry();
+        else global.location.href = 'index.html';
       });
     }
     if ($('btn-t-close-name-modal')) $('btn-t-close-name-modal').addEventListener('click', function () { $('t-modal-edit-name').classList.add('hidden'); });
@@ -1456,6 +1469,10 @@
 
   function boot() {
     session = Auth ? Auth.getSession() : null;
+    // Strict Server-First Role Guard: redirect student accounts immediately back to game.html!
+    if (Auth && typeof Auth.enforcePageRoleGuard === 'function') {
+      Auth.enforcePageRoleGuard('teacher');
+    }
     classes = loadLocalClasses();
     activeClassId = classes[0] ? classes[0].id : null;
     try { demoMode = localStorage.getItem(DEMO_KEY) === '1'; } catch (e) {}

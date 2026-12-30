@@ -3560,6 +3560,11 @@
       showScreen('solo-hub');
     }
 
+    // Strict Server-First Role Guard: block teacher accounts from entering Student Solo Hub!
+    if (Auth && typeof Auth.enforcePageRoleGuard === 'function') {
+      Auth.enforcePageRoleGuard('student');
+    }
+
     // Golden Rule 5: Zero-Flash Cloud Hydration + Hard Load Gate + Metadata-Only Heartbeat
     if (Auth && activeAppSession && activeAppSession.mode === 'solo-cloud' && activeAppSession.uid && typeof Auth.loadCloudProfile === 'function') {
       const uid = activeAppSession.uid;
