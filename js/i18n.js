@@ -283,9 +283,14 @@
       modal_cancel: 'إلغاء',
 
       // Role Selector & Empty Local State
-      role_label: 'اختر نوع الحساب:',
+      role_label: 'نوع الحساب:',
       role_teacher: '👨‍🏫 أستاذ',
       role_student: '🧑‍🎓 تلميذ',
+      brand_production: '🎓 إنتاج أكاديمية العبقري Genius Academy',
+      visited_countries_title: '🌍 البلدان التي تمت زيارة اللعبة منها',
+      dev_academy: 'أكاديمية العبقري — Genius Academy',
+      dev_author: 'عبد الكريم محمد الطاهر — Abdelkrim Mohamed Taher',
+      dev_fb: 'زيارة صفحة Facebook',
       role_badge_teacher: '👨‍🏫 أستاذ',
       role_badge_student: '🧑‍🎓 تلميذ',
       local_empty_state: 'لا توجد حسابات محلية بعد — أنشئ حساباً جديداً',
@@ -676,9 +681,14 @@
       modal_del_roster_confirm: 'Yes, Delete Roster',
       modal_cancel: 'Cancel',
 
-      role_label: 'Choose Account Role:',
+      role_label: 'Account Type:',
       role_teacher: '👨‍🏫 Teacher',
       role_student: '🧑‍🎓 Student',
+      brand_production: '🎓 Produced by Genius Academy',
+      visited_countries_title: '🌍 Countries Visiting the Game',
+      dev_academy: 'Genius Academy — أكاديمية العبقري',
+      dev_author: 'Abdelkrim Mohamed Taher — عبد الكريم محمد الطاهر',
+      dev_fb: 'Visit Facebook Page',
       role_badge_teacher: '👨‍🏫 Teacher',
       role_badge_student: '🧑‍🎓 Student',
       local_empty_state: 'No local accounts yet — create a new account',
@@ -1062,9 +1072,14 @@
       modal_del_roster_confirm: 'Oui, supprimer',
       modal_cancel: 'Annuler',
 
-      role_label: 'Choisir le rôle :',
+      role_label: 'Type de compte :',
       role_teacher: '👨‍🏫 Enseignant',
       role_student: '🧑‍🎓 Élève',
+      brand_production: '🎓 Produit par Genius Academy',
+      visited_countries_title: '🌍 Pays ayant visité le jeu',
+      dev_academy: 'Genius Academy — أكاديمية العبقري',
+      dev_author: 'Abdelkrim Mohamed Taher — عبد الكريم محمد الطاهر',
+      dev_fb: 'Visiter la page Facebook',
       role_badge_teacher: '👨‍🏫 Enseignant',
       role_badge_student: '🧑‍🎓 Élève',
       local_empty_state: 'Aucun compte local — créez un nouveau compte',
@@ -1448,9 +1463,14 @@
       modal_del_roster_confirm: 'Ja, löschen',
       modal_cancel: 'Abbrechen',
 
-      role_label: 'Rolle wählen:',
+      role_label: 'Kontotyp:',
       role_teacher: '👨‍🏫 Lehrkraft',
-      role_student: '🧑‍🎓 Schüler/in',
+      role_student: '🧑‍🎓 Schüler',
+      brand_production: '🎓 Produziert von Genius Academy',
+      visited_countries_title: '🌍 Besuchende Länder',
+      dev_academy: 'Genius Academy — أكاديمية العبقري',
+      dev_author: 'Abdelkrim Mohamed Taher — عبد الكريم محمد الطاهر',
+      dev_fb: 'Facebook-Seite besuchen',
       role_badge_teacher: '👨‍🏫 Lehrkraft',
       role_badge_student: '🧑‍🎓 Schüler/in',
       local_empty_state: 'Noch keine lokalen Konten — erstelle ein neues Konto',
@@ -1834,9 +1854,14 @@
       modal_del_roster_confirm: '削除する',
       modal_cancel: 'キャンセル',
 
-      role_label: 'アカウントの種類:',
+      role_label: 'アカウント種別:',
       role_teacher: '👨‍🏫 先生',
       role_student: '🧑‍🎓 生徒',
+      brand_production: '🎓 制作: Genius Academy',
+      visited_countries_title: '🌍 訪問国一覧',
+      dev_academy: 'Genius Academy — أكاديمية العبقري',
+      dev_author: 'Abdelkrim Mohamed Taher',
+      dev_fb: 'Facebookページを見る',
       role_badge_teacher: '👨‍🏫 先生',
       role_badge_student: '🧑‍🎓 生徒',
       local_empty_state: 'ローカルアカウントはまだありません — 新規作成してください',
@@ -2220,9 +2245,14 @@
       modal_del_roster_confirm: '确认删除',
       modal_cancel: '取消',
 
-      role_label: '选择账号身份：',
-      role_teacher: '👨‍🏫 老师',
+      role_label: '账户类型：',
+      role_teacher: '👨‍🏫 教师',
       role_student: '🧑‍🎓 学生',
+      brand_production: '🎓 Genius Academy 出品',
+      visited_countries_title: '🌍 访问国家与地区',
+      dev_academy: 'Genius Academy — أكاديمية العبقري',
+      dev_author: 'Abdelkrim Mohamed Taher',
+      dev_fb: '访问 Facebook 主页',
       role_badge_teacher: '👨‍🏫 老师',
       role_badge_student: '🧑‍🎓 学生',
       local_empty_state: '暂无本地账号 — 请创建新账号',
@@ -2606,9 +2636,14 @@
       modal_del_roster_confirm: 'Evet, Sil',
       modal_cancel: 'İptal',
 
-      role_label: 'Hesap Rolünü Seç:',
+      role_label: 'Hesap Türü:',
       role_teacher: '👨‍🏫 Öğretmen',
       role_student: '🧑‍🎓 Öğrenci',
+      brand_production: '🎓 Genius Academy Yapımı',
+      visited_countries_title: '🌍 Oyunu Ziyaret Eden Ülkeler',
+      dev_academy: 'Genius Academy — أكاديمية العبقري',
+      dev_author: 'Abdelkrim Mohamed Taher',
+      dev_fb: 'Facebook Sayfasını Ziyaret Et',
       role_badge_teacher: '👨‍🏫 Öğretmen',
       role_badge_student: '🧑‍🎓 Öğrenci',
       local_empty_state: 'Henüz yerel hesap yok — yeni bir hesap oluşturun',
@@ -2755,15 +2790,193 @@
     }
   };
 
+  const LANG_MANUAL_KEY = 'dhihnius_lang_manual';
+  const VISITED_KEY = 'dhihnius_visited_countries_v1';
+  const SESSION_GEO_KEY = 'dhihnius_geo_counted_session';
+  const DEFAULT_COUNTRIES = [
+    { code: 'DZ', count: 1 },
+    { code: 'FR', count: 1 },
+    { code: 'DE', count: 1 },
+    { code: 'US', count: 1 },
+    { code: 'TN', count: 1 }
+  ];
+
+  const COUNTRY_AR_SET = ['DZ','TN','MA','EG','SA','AE','QA','KW','OM','BH','JO','LB','IQ','SY','PS','YE','SD','LY','MR','SO','DJ','KM'];
+  const COUNTRY_FR_SET = ['FR','BE','CH','CA','SN','CI','ML','BF','NE','TG','BJ','GN','GA','CG','CD','CM','MG','LU','MC'];
+  const COUNTRY_DE_SET = ['DE','AT','LI'];
+  const COUNTRY_ZH_SET = ['CN','TW','HK','SG'];
+
+  function countryToLang(code) {
+    const c = String(code || '').toUpperCase().trim();
+    if (!c) return 'ar';
+    if (COUNTRY_AR_SET.indexOf(c) !== -1) return 'ar';
+    if (COUNTRY_FR_SET.indexOf(c) !== -1) return 'fr';
+    if (COUNTRY_DE_SET.indexOf(c) !== -1) return 'de';
+    if (c === 'JP') return 'ja';
+    if (COUNTRY_ZH_SET.indexOf(c) !== -1) return 'zh';
+    if (c === 'TR') return 'tr';
+    return 'en';
+  }
+
+  function hasManualLangPreference() {
+    try {
+      const saved = localStorage.getItem(LANG_KEY);
+      if (saved && VALID_LANGS.indexOf(saved) !== -1) return true;
+      return localStorage.getItem(LANG_MANUAL_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function getBrowserLangFallback() {
+    try {
+      const nav = (global.navigator && (global.navigator.language || (global.navigator.languages && global.navigator.languages[0]))) || '';
+      const prefix = String(nav).toLowerCase().slice(0, 2);
+      if (VALID_LANGS.indexOf(prefix) !== -1) return prefix;
+    } catch (e) {}
+    return 'ar';
+  }
+
+  function inferCountryFromTimezone() {
+    try {
+      const tz = String((Intl.DateTimeFormat().resolvedOptions() || {}).timeZone || '').toLowerCase();
+      const map = {
+        'africa/algiers': 'DZ', 'africa/tunis': 'TN', 'africa/casablanca': 'MA',
+        'africa/cairo': 'EG', 'africa/tripoli': 'LY', 'africa/khartoum': 'SD',
+        'asia/riyadh': 'SA', 'asia/dubai': 'AE', 'asia/qatar': 'QA',
+        'asia/kuwait': 'KW', 'asia/bahrain': 'BH', 'asia/muscat': 'OM',
+        'asia/amman': 'JO', 'asia/beirut': 'LB', 'asia/baghdad': 'IQ',
+        'europe/paris': 'FR', 'europe/brussels': 'BE', 'europe/zurich': 'CH',
+        'europe/berlin': 'DE', 'europe/vienna': 'AT', 'europe/istanbul': 'TR',
+        'europe/london': 'GB', 'america/new_york': 'US', 'america/chicago': 'US',
+        'america/los_angeles': 'US', 'america/toronto': 'CA', 'asia/tokyo': 'JP',
+        'asia/shanghai': 'CN', 'asia/taipei': 'TW', 'asia/hong_kong': 'HK',
+        'asia/singapore': 'SG', 'australia/sydney': 'AU'
+      };
+      if (map[tz]) return map[tz];
+    } catch (e) {}
+    return null;
+  }
+
+  function countryCodeToEmoji(code) {
+    const c = String(code || '').toUpperCase();
+    if (!/^[A-Z]{2}$/.test(c)) return '🌍';
+    return String.fromCodePoint(127397 + c.charCodeAt(0), 127397 + c.charCodeAt(1));
+  }
+
+  function getCountryDisplayName(code) {
+    const c = String(code || '').toUpperCase();
+    try {
+      if (typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function') {
+        const dn = new Intl.DisplayNames([currentLang === 'zh' ? 'zh-CN' : currentLang, 'en'], { type: 'region' });
+        const label = dn.of(c);
+        if (label) return label;
+      }
+    } catch (e) {}
+    return c;
+  }
+
+  function getVisitedCountries() {
+    try {
+      const raw = localStorage.getItem(VISITED_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {}
+    return DEFAULT_COUNTRIES.slice();
+  }
+
+  function recordCountryVisit(code) {
+    const c = String(code || '').toUpperCase().trim();
+    if (!/^[A-Z]{2}$/.test(c)) return getVisitedCountries();
+    const list = getVisitedCountries().slice();
+    let alreadyCounted = false;
+    try { alreadyCounted = sessionStorage.getItem(SESSION_GEO_KEY) === '1'; } catch (e) {}
+
+    let entry = list.find(function (x) { return x.code === c; });
+    if (!entry) {
+      entry = { code: c, count: 1 };
+      list.unshift(entry);
+    } else if (!alreadyCounted) {
+      entry.count = (entry.count || 0) + 1;
+    }
+
+    list.sort(function (a, b) { return (b.count || 0) - (a.count || 0); });
+    try {
+      localStorage.setItem(VISITED_KEY, JSON.stringify(list));
+      sessionStorage.setItem(SESSION_GEO_KEY, '1');
+    } catch (e) {}
+    return list;
+  }
+
+  async function fetchCountryWithTimeout(url, parser) {
+    if (typeof fetch !== 'function') return null;
+    let timer = null;
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    try {
+      if (ctrl) timer = setTimeout(function () { ctrl.abort(); }, 2500);
+      const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+      if (!res || !res.ok) return null;
+      const data = await res.json();
+      const code = parser(data);
+      return /^[A-Z]{2}$/.test(code || '') ? code : null;
+    } catch (e) {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  let geoStarted = false;
+  function detectGeoAndLanguage(onUpdate) {
+    if (geoStarted) return;
+    geoStarted = true;
+    const hasManual = hasManualLangPreference();
+
+    (async function () {
+      let code = null;
+      if (global.navigator && global.navigator.onLine !== false && /^https?:$/.test(global.location.protocol)) {
+        code = await fetchCountryWithTimeout('https://ipwho.is/', function (d) {
+          return d && d.success !== false ? String(d.country_code || '').toUpperCase() : null;
+        });
+        if (!code) {
+          code = await fetchCountryWithTimeout('https://ipapi.co/json/', function (d) {
+            return d ? String(d.country_code || d.country || '').toUpperCase() : null;
+          });
+        }
+      }
+      if (!code) code = inferCountryFromTimezone();
+
+      if (code) {
+        const updatedList = recordCountryVisit(code);
+        if (!hasManual) {
+          const mappedLang = countryToLang(code);
+          if (mappedLang && mappedLang !== currentLang) {
+            setLanguage(mappedLang, { manual: false, playClick: false });
+          }
+        }
+        if (typeof onUpdate === 'function') onUpdate(updatedList, code);
+      } else if (typeof onUpdate === 'function') {
+        onUpdate(getVisitedCountries(), null);
+      }
+    })();
+  }
+
   let currentLang = 'ar';
   const listeners = [];
 
+  // Priority 1: Saved user preference | Priority 3: Immediate browser language fallback
   try {
     const saved = localStorage.getItem(LANG_KEY);
     if (saved && VALID_LANGS.indexOf(saved) !== -1) {
       currentLang = saved;
+    } else {
+      currentLang = getBrowserLangFallback();
     }
-  } catch (e) {}
+  } catch (e) {
+    currentLang = getBrowserLangFallback();
+  }
 
   function getOption(code) {
     return LANG_OPTIONS.find(function (l) { return l.code === (code || currentLang); }) || LANG_OPTIONS[0];
@@ -2881,8 +3094,14 @@
 
   function setLanguage(lang, opts) {
     if (VALID_LANGS.indexOf(lang) === -1) return;
+    const isManual = !opts || opts.manual !== false;
     currentLang = lang;
-    try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+    if (isManual) {
+      try {
+        localStorage.setItem(LANG_KEY, lang);
+        localStorage.setItem(LANG_MANUAL_KEY, '1');
+      } catch (e) {}
+    }
     closeAllLangMenus();
     applyTranslations(document);
     listeners.forEach(function (fn) {
@@ -2920,6 +3139,13 @@
     getDir: function () { return getOption(currentLang).dir; },
     getTtsLang: function () { return getOption(currentLang).tts; },
     getSpeechLangTag: function () { return getOption(currentLang).speech; },
+    countryToLang: countryToLang,
+    countryCodeToEmoji: countryCodeToEmoji,
+    getCountryDisplayName: getCountryDisplayName,
+    getVisitedCountries: getVisitedCountries,
+    recordCountryVisit: recordCountryVisit,
+    detectGeoAndLanguage: detectGeoAndLanguage,
+    hasManualLangPreference: hasManualLangPreference,
     setLanguage: setLanguage,
     t: t,
     applyTranslations: applyTranslations,

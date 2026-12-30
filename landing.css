@@ -475,21 +475,120 @@ button {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
 }
 
+/* Visited Countries Widget */
+.countries-widget-box {
+  background: rgba(2, 6, 23, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 20px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.countries-widget-title {
+  color: #fde68a;
+  font-size: 0.84rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.countries-chips-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.country-pill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px 5px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.78rem;
+  font-weight: 800;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18);
+}
+
+.country-flag-img {
+  width: 20px;
+  height: 14px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1px solid rgba(15, 23, 42, 0.18);
+  flex-shrink: 0;
+}
+
+.country-pill-name {
+  white-space: nowrap;
+}
+
+.country-pill-count {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #fde68a;
+  font-size: 0.72rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Hero Footer (Academy Credits + Facebook Button) */
 .hero-footer {
-  padding-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  padding-top: 15px;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: #bae6fd;
+  gap: 12px;
 }
 
-.hero-footer strong {
-  color: #fde68a;
+.hero-dev-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hero-dev-academy {
+  color: #fcd34d;
+  font-size: 0.9rem;
+  font-weight: 900;
+}
+
+.hero-dev-author {
+  color: #bae6fd;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.fb-page-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 13px;
+  background: #1877F2;
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 900;
+  text-decoration: none;
+  box-shadow: 0 6px 18px rgba(24, 119, 242, 0.38);
+  transition: transform 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.fb-page-btn:hover {
+  background: #1464d2;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(24, 119, 242, 0.45);
 }
 
 /* ==================== End Column: Crisp White Auth Card (~40%) ==================== */

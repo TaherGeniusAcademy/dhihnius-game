@@ -50,7 +50,10 @@
 
   function renderThemeMenu() {
     const menu = $('landing-theme-menu');
+    const lbl = $('landing-theme-label');
     const current = Auth.getSavedTheme();
+    const activeMeta = THEME_META.find(function (m) { return m.id === current; }) || THEME_META[0];
+    if (lbl && activeMeta) lbl.textContent = I18n.t(activeMeta.labelKey);
     if (!menu) return;
     const isRtl = I18n.getDir() === 'rtl';
     menu.style.left = isRtl ? '0' : 'auto';
@@ -72,6 +75,24 @@
         renderThemeMenu();
       });
     });
+  }
+
+  function renderVisitedCountries(list) {
+    const wrap = $('visited-countries-list');
+    if (!wrap || !I18n.getVisitedCountries) return;
+    const items = (Array.isArray(list) && list.length > 0) ? list : I18n.getVisitedCountries();
+    wrap.innerHTML = items.map(function (entry) {
+      const code = String(entry.code || '').toUpperCase();
+      const lower = code.toLowerCase();
+      const emoji = I18n.countryCodeToEmoji ? I18n.countryCodeToEmoji(code) : '🌍';
+      const name = I18n.getCountryDisplayName ? I18n.getCountryDisplayName(code) : code;
+      const count = entry.count || 1;
+      return '<span class="country-pill-chip" title="' + name + '">' +
+        '<img src="https://flagcdn.com/w40/' + lower + '.png" alt="' + code + '" class="country-flag-img" onerror="this.outerHTML=\'<span>' + emoji + '</span>\'" />' +
+        '<span class="country-pill-name">' + name + '</span>' +
+        '<span class="country-pill-count">' + count + '</span>' +
+      '</span>';
+    }).join('');
   }
 
   function switchAuthMode(mode) {
@@ -287,6 +308,7 @@
     I18n.onChange(function () {
       renderThemeMenu();
       renderLocalProfiles();
+      renderVisitedCountries();
       setStatusBanner(I18n.t('auth_status_ready'), '');
     });
   }
@@ -297,8 +319,16 @@
     syncRoleButtons();
     renderThemeMenu();
     renderLocalProfiles();
+    renderVisitedCountries();
     switchAuthMode('cloud');
     initEvents();
+
+    // Non-blocking single geo-IP lookup: updates Visited Countries + auto-selects language on first visit
+    if (I18n.detectGeoAndLanguage) {
+      I18n.detectGeoAndLanguage(function (updatedCountries) {
+        renderVisitedCountries(updatedCountries);
+      });
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
