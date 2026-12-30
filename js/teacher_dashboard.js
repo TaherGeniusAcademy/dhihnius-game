@@ -146,10 +146,17 @@
     var cls = getActiveClass();
     if ($('t-active-code') && cls) $('t-active-code').textContent = cls.joinCode || '—';
     var isCloud = Boolean(session && session.mode === 'solo-cloud' && getDb());
-    var badge = $('t-mode-badge');
-    if (badge) {
-      badge.textContent = isCloud ? tr('t_mode_cloud') : tr('t_mode_local');
-      badge.className = 't-pill ' + (isCloud ? 'mode-cloud' : 'mode-local');
+    var syncPill = $('header-sync-pill');
+    if (syncPill) {
+      syncPill.textContent = isCloud ? tr('sync_cloud_ok') : tr('sync_local_only');
+      syncPill.classList.toggle('sync-cloud', isCloud);
+    }
+    var rMode = localStorage.getItem('dhihnius_render_mode') || '3d';
+    if ($('t-render-toggle')) $('t-render-toggle').setAttribute('data-mode', rMode);
+    if ($('btn-render-2d')) $('btn-render-2d').classList.toggle('active', rMode === '2d');
+    if ($('btn-render-3d')) $('btn-render-3d').classList.toggle('active', rMode === '3d');
+    if ($('mute-icon') && global.MulAcademy && global.MulAcademy.Sound) {
+      $('mute-icon').textContent = global.MulAcademy.Sound.isMuted() ? '🔇' : '🔊';
     }
     var demoBtn = $('btn-t-demo');
     if (demoBtn) {
@@ -736,15 +743,81 @@
       renderAll();
     });
     $('btn-t-refresh').addEventListener('click', refreshFromCloud);
-    $('btn-t-theme').addEventListener('click', function () {
-      var cur = Auth ? Auth.getSavedTheme() : 'light';
-      var next = THEME_CYCLE[(THEME_CYCLE.indexOf(cur) + 1) % THEME_CYCLE.length];
-      if (Auth) Auth.saveTheme(next);
-      document.documentElement.setAttribute('data-ui-theme', next);
-      syncClassHeader();
+    // Unified Header Controls (Menu Drawer, Language, Theme Popover, Fullscreen, Sound, 2D/3D)
+    function toggleTDrawer(open) {
+      var dr = $('teacher-menu-drawer'), bd = $('teacher-menu-backdrop');
+      if (!dr || !bd) return;
+      var willOpen = typeof open === 'boolean' ? open : dr.classList.contains('hidden');
+      dr.classList.toggle('hidden', !willOpen);
+      bd.classList.toggle('hidden', !willOpen);
+      if ($('btn-main-menu')) $('btn-main-menu').setAttribute('aria-expanded', String(willOpen));
+    }
+    if ($('btn-main-menu')) $('btn-main-menu').addEventListener('click', function () { toggleTDrawer(); });
+    if ($('btn-close-menu')) $('btn-close-menu').addEventListener('click', function () { toggleTDrawer(false); });
+    if ($('teacher-menu-backdrop')) $('teacher-menu-backdrop').addEventListener('click', function () { toggleTDrawer(false); });
+    if ($('btn-drawer-t-logout')) $('btn-drawer-t-logout').addEventListener('click', function () { if (Auth) Auth.logoutToEntry(); else global.location.href = 'index.html'; });
+    document.querySelectorAll('[data-t-tab-jump]').forEach(function (btn) {
+      btn.addEventListener('click', function () { switchTab(btn.getAttribute('data-t-tab-jump')); toggleTDrawer(false); });
     });
+
+    function setTRender(mode) {
+      try { localStorage.setItem('dhihnius_render_mode', mode); } catch (e) {}
+      if ($('t-render-toggle')) $('t-render-toggle').setAttribute('data-mode', mode);
+      if ($('btn-render-2d')) $('btn-render-2d').classList.toggle('active', mode === '2d');
+      if ($('btn-render-3d')) $('btn-render-3d').classList.toggle('active', mode === '3d');
+    }
+    if ($('btn-render-2d')) $('btn-render-2d').addEventListener('click', function () { setTRender('2d'); });
+    if ($('btn-render-3d')) $('btn-render-3d').addEventListener('click', function () { setTRender('3d'); });
+
+    if ($('btn-theme-menu')) {
+      $('btn-theme-menu').addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (I18n && I18n.closeAllLangMenus) I18n.closeAllLangMenus();
+        var pop = $('theme-popover');
+        var willOpen = pop.classList.contains('hidden');
+        pop.classList.toggle('hidden', !willOpen);
+        $('btn-theme-menu').setAttribute('aria-expanded', String(willOpen));
+      });
+    }
+    document.querySelectorAll('[data-ui-theme-pick]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var th = btn.getAttribute('data-ui-theme-pick');
+        if (Auth) Auth.saveTheme(th);
+        document.documentElement.setAttribute('data-ui-theme', th);
+        if ($('theme-popover')) $('theme-popover').classList.add('hidden');
+        syncClassHeader();
+      });
+    });
+    document.addEventListener('click', function (e) {
+      var pop = $('theme-popover');
+      if (pop && !pop.classList.contains('hidden') && e.target && e.target.closest && !e.target.closest('.theme-switcher-wrap')) {
+        pop.classList.add('hidden');
+      }
+    });
+
+    if ($('btn-fullscreen')) {
+      $('btn-fullscreen').addEventListener('click', function () {
+        if (!document.fullscreenElement) { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(function () {}); }
+        else { document.exitFullscreen && document.exitFullscreen().catch(function () {}); }
+      });
+      document.addEventListener('fullscreenchange', function () {
+        if ($('fullscreen-icon')) $('fullscreen-icon').textContent = document.fullscreenElement ? '🗗' : '⛶';
+      });
+    }
+    if ($('btn-mute')) {
+      $('btn-mute').addEventListener('click', function () {
+        if (global.MulAcademy && global.MulAcademy.Sound) {
+          global.MulAcademy.Sound.toggleMute();
+          $('mute-icon').textContent = global.MulAcademy.Sound.isMuted() ? '🔇' : '🔊';
+        }
+      });
+    }
     if ($('lang-switcher-btn') && I18n) {
-      $('lang-switcher-btn').addEventListener('click', function (e) { I18n.toggleLangMenu('lang-switcher-menu', e); });
+      $('lang-switcher-btn').addEventListener('click', function (e) {
+        if ($('theme-popover')) $('theme-popover').classList.add('hidden');
+        I18n.toggleLangMenu('lang-switcher-menu', e);
+      });
     }
 
     // Heatmap toggles

@@ -605,6 +605,13 @@
     } else if (clean === 'community') {
       renderCommunityView();
     }
+    // Role-specific logout label in slide-out drawer
+    const drawerLogoutBtn = $('btn-drawer-logout');
+    if (drawerLogoutBtn) {
+      const isTeacherRole = Boolean(activeAppSession && activeAppSession.role === 'teacher');
+      drawerLogoutBtn.textContent = isTeacherRole ? tr('t_logout_btn') : tr('logout_player');
+    }
+
     syncHeaderViewSeg();
   }
 
@@ -728,6 +735,13 @@
     // Active theme name inside header pill
     const hThemeLbl = $('header-theme-label');
     if (hThemeLbl) hThemeLbl.textContent = tr('theme_' + Shop.getUiTheme());
+
+    // Role-specific logout label in slide-out drawer
+    const drawerLogoutBtn = $('btn-drawer-logout');
+    if (drawerLogoutBtn) {
+      const isTeacherRole = Boolean(activeAppSession && activeAppSession.role === 'teacher');
+      drawerLogoutBtn.textContent = isTeacherRole ? tr('t_logout_btn') : tr('logout_player');
+    }
 
     syncHeaderViewSeg();
     mountHeaderAvatar();
