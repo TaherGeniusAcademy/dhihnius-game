@@ -812,93 +812,185 @@
     });
   }
 
-  function resolveCloudIdentity(uid, fallbackName) {
+  function resolveUserRole(uid, fallbackName, pageLabel, selectedRoleLabel) {
     const db = ensureFirestore();
-    if (!db || !uid) return Promise.resolve({ exists: false, role: null, name: fallbackName });
-    return db.collection('dhihnius_users').doc(uid).get()
+    const page = pageLabel || (global.location && global.location.pathname ? global.location.pathname.split('/').pop() : 'unknown');
+    if (!db || !uid) {
+      const errMsg = tr('role_verify_error');
+      console.log('[ROLE GUARD]', { page: page, uid: uid, selectedRole: selectedRoleLabel || null, firestoreRole: null, ownsClasses: false, action: 'ERROR_NO_FIRESTORE' });
+      return Promise.resolve({ ok: false, exists: false, role: null, name: fallbackName || '', ownsClasses: false, error: errMsg });
+    }
+
+    const primaryRef = db.collection('dhihnius_users').doc(uid);
+    const legacyRef = db.collection('users').doc(uid);
+
+    return primaryRef.get()
       .then(function (snap) {
+        if (snap && snap.exists) return { snap: snap, source: 'dhihnius_users' };
+        // Also inspect legacy `users/{uid}` if primary doc doesn't exist
+        return legacyRef.get()
+          .then(function (lsnap) { return { snap: (lsnap && lsnap.exists) ? lsnap : snap, source: (lsnap && lsnap.exists) ? 'users' : 'dhihnius_users' }; })
+          .catch(function () { return { snap: snap, source: 'dhihnius_users' }; });
+      })
+      .then(function (res) {
+        const snap = res.snap;
         let exists = false;
         let role = null;
-        let name = fallbackName;
+        let name = fallbackName || '';
         if (snap && snap.exists) {
           exists = true;
           const d = snap.data() || {};
           const topRole = (d.role === 'teacher' || d.role === 'student') ? d.role : null;
           const nestedRole = (d.profile && (d.profile.role === 'teacher' || d.profile.role === 'student')) ? d.profile.role : null;
           role = topRole || nestedRole || null;
-          name = d.name || d.displayName || (d.profile && d.profile.name) || fallbackName;
+          name = d.name || d.displayName || (d.profile && d.profile.name) || name;
         }
+
         if (role) {
-          return { exists: exists, role: role, name: name };
+          try { localStorage.setItem(ACTIVE_ROLE_KEY, role); } catch (e) {}
+          console.log('[ROLE GUARD]', { page: page, uid: uid, selectedRole: selectedRoleLabel || null, firestoreRole: role, source: res.source, ownsClasses: false, action: 'RESOLVED_FROM_DOC' });
+          return { ok: true, exists: exists, role: role, name: name, ownsClasses: false };
         }
-        // Fallback signal for older teacher accounts missing explicit `role`: check if user owns any classes!
+
+        // Missing/empty role -> check if user owns any class (`teacherUid` or `teacherId`)
         return db.collection('classes').where('teacherUid', '==', uid).limit(1).get()
           .then(function (cSnap) {
-            if (cSnap && !cSnap.empty) return { exists: exists, role: 'teacher', name: name };
+            if (cSnap && !cSnap.empty) return true;
             return db.collection('classes').where('teacherId', '==', uid).limit(1).get()
-              .then(function (cSnap2) {
-                if (cSnap2 && !cSnap2.empty) return { exists: exists, role: 'teacher', name: name };
-                return { exists: exists, role: null, name: name };
-              })
-              .catch(function () { return { exists: exists, role: null, name: name }; });
+              .then(function (cSnap2) { return Boolean(cSnap2 && !cSnap2.empty); });
           })
-          .catch(function () { return { exists: exists, role: null, name: name }; });
+          .then(function (ownsClasses) {
+            if (ownsClasses) {
+              // Persist discovered teacher role safely with { merge: true }
+              primaryRef.set({ role: 'teacher', updatedAt: Date.now() }, { merge: true }).catch(function () {});
+              try { localStorage.setItem(ACTIVE_ROLE_KEY, 'teacher'); } catch (e) {}
+              console.log('[ROLE GUARD]', { page: page, uid: uid, selectedRole: selectedRoleLabel || null, firestoreRole: null, ownsClasses: true, action: 'RESOLVED_TEACHER_VIA_CLASSES' });
+              return { ok: true, exists: exists, role: 'teacher', name: name, ownsClasses: true };
+            }
+            console.log('[ROLE GUARD]', { page: page, uid: uid, selectedRole: selectedRoleLabel || null, firestoreRole: null, ownsClasses: false, action: exists ? 'NO_ROLE_EXISTING_DOC' : 'NEW_ACCOUNT_DOC' });
+            return { ok: true, exists: exists, role: null, name: name, ownsClasses: false };
+          });
       })
-      .catch(function () {
-        return { exists: false, role: null, name: fallbackName };
+      .catch(function (err) {
+        console.log('[ROLE GUARD]', { page: page, uid: uid, selectedRole: selectedRoleLabel || null, firestoreRole: null, ownsClasses: false, action: 'FIRESTORE_ERROR', error: (err && (err.code || err.message)) || String(err) });
+        return { ok: false, exists: false, role: null, name: fallbackName || '', ownsClasses: false, error: (err && err.message) || tr('role_verify_error') };
       });
   }
 
+  function showGuardOverlayError(message) {
+    const loader = document.getElementById('role-guard-loader');
+    if (loader) {
+      loader.innerHTML =
+        '<div style="max-width:420px;text-align:center;padding:24px;border-radius:20px;background:#1e293b;border:1.5px solid rgba(248,113,113,0.5);color:#fff;">' +
+          '<div style="font-size:2.4rem;margin-bottom:8px;">⚠️</div>' +
+          '<p style="font-weight:800;line-height:1.6;margin-bottom:16px;">' + String(message || tr('role_verify_error')) + '</p>' +
+          '<button type="button" id="btn-guard-back-home" style="padding:10px 18px;border-radius:12px;border:none;background:#2563eb;color:#fff;font-weight:900;cursor:pointer;">' + tr('nav_back_entry') + '</button>' +
+        '</div>';
+      const backBtn = document.getElementById('btn-guard-back-home');
+      if (backBtn) backBtn.addEventListener('click', function () { logoutToEntry(); });
+    }
+  }
+
+  function revealGuardedPage() {
+    document.documentElement.classList.remove('role-guard-pending');
+    const loader = document.getElementById('role-guard-loader');
+    if (loader) loader.remove();
+  }
+
   /**
-   * Hard Server-First Role Guard for game.html ('student') and teacher.html ('teacher').
-   * Listens to Firebase onAuthStateChanged AND verifies dhihnius_users/{uid}.role / classes ownership.
+   * Hard Blocking Page-Load Guard for game.html ('student') and teacher.html ('teacher').
+   * Keeps page hidden until Firebase auth + Firestore role check explicitly succeeds!
    */
-  function enforcePageRoleGuard(expectedRole) {
+  function enforcePageRoleGuard(expectedRole, onVerified) {
+    const page = expectedRole === 'teacher' ? 'teacher.html' : 'game.html';
     const sess = getSession();
     if (!sess) {
+      console.log('[ROLE GUARD]', { page: page, uid: null, selectedRole: expectedRole, firestoreRole: null, ownsClasses: false, action: 'REDIRECT_NO_SESSION' });
       global.location.replace('index.html');
       return;
     }
-    if (expectedRole === 'student' && sess.mode === 'classroom') return;
 
-    const cachedRole = (function () {
-      try { return localStorage.getItem(ACTIVE_ROLE_KEY) || sess.role; } catch (e) { return sess.role; }
-    })();
-
-    if (expectedRole === 'student' && cachedRole === 'teacher') {
-      global.location.replace('teacher.html');
-      return;
-    }
-    if (expectedRole === 'teacher' && cachedRole === 'student') {
-      global.location.replace('game.html');
+    // Classroom competition launched from Teacher Space runs inside game.html
+    if (expectedRole === 'student' && sess.mode === 'classroom') {
+      console.log('[ROLE GUARD]', { page: page, uid: sess.uid || null, selectedRole: 'classroom', firestoreRole: sess.role, ownsClasses: false, action: 'ALLOW_CLASSROOM_MODE' });
+      revealGuardedPage();
+      if (typeof onVerified === 'function') onVerified(sess);
       return;
     }
 
-    if (sess.mode === 'solo-cloud' && ensureFirebaseApp() && global.firebase.auth) {
-      let checkedUid = null;
-      global.firebase.auth().onAuthStateChanged(function (user) {
-        if (!user) return;
-        if (checkedUid === user.uid) return;
-        checkedUid = user.uid;
-        resolveCloudIdentity(user.uid, sess.displayName || user.displayName || '').then(function (ident) {
-          if (!ident.role) return;
-          try {
-            localStorage.setItem(ACTIVE_ROLE_KEY, ident.role);
-            const cur = getSession();
-            if (cur) {
-              cur.role = ident.role;
-              if (ident.name) cur.displayName = ident.name;
-              localStorage.setItem(SESSION_KEY, JSON.stringify(cur));
-            }
-          } catch (e) {}
-          if (expectedRole === 'student' && ident.role === 'teacher') {
-            global.location.replace('teacher.html');
-          } else if (expectedRole === 'teacher' && ident.role === 'student') {
-            global.location.replace('game.html');
+    // Block local (non-Firebase) profiles from entering teacher.html!
+    if (expectedRole === 'teacher' && sess.mode !== 'solo-cloud') {
+      console.log('[ROLE GUARD]', { page: page, uid: null, selectedRole: 'teacher', firestoreRole: 'local', ownsClasses: false, action: 'BLOCK_LOCAL_ON_TEACHER' });
+      clearSession();
+      global.location.replace('index.html');
+      return;
+    }
+
+    // Local student on game.html
+    if (expectedRole === 'student' && sess.mode !== 'solo-cloud') {
+      if (sess.role === 'teacher') {
+        console.log('[ROLE GUARD]', { page: page, uid: null, selectedRole: 'student', firestoreRole: 'teacher-local', ownsClasses: false, action: 'REDIRECT_TO_TEACHER' });
+        global.location.replace('teacher.html');
+        return;
+      }
+      revealGuardedPage();
+      if (typeof onVerified === 'function') onVerified(sess);
+      return;
+    }
+
+    // Cloud account: strictly wait for Firebase onAuthStateChanged + authoritative Firestore resolveUserRole(uid)!
+    if (!ensureFirebaseApp() || !global.firebase.auth) {
+      showGuardOverlayError(tr('role_verify_error'));
+      return;
+    }
+
+    let handled = false;
+    global.firebase.auth().onAuthStateChanged(function (user) {
+      if (handled) return;
+      handled = true;
+      if (!user) {
+        console.log('[ROLE GUARD]', { page: page, uid: null, selectedRole: expectedRole, firestoreRole: null, ownsClasses: false, action: 'REDIRECT_NO_AUTH_USER' });
+        clearSession();
+        global.location.replace('index.html');
+        return;
+      }
+      resolveUserRole(user.uid, sess.displayName || user.displayName || '', page, expectedRole).then(function (ident) {
+        if (!ident.ok) {
+          // NEVER silently default to student on Firestore error!
+          showGuardOverlayError(tr('role_verify_error'));
+          return;
+        }
+        const actualRole = ident.role;
+        if (!actualRole) {
+          // Existing auth user with no role stored anywhere -> do NOT let them cross-enter blindly
+          showGuardOverlayError(tr('role_verify_error'));
+          return;
+        }
+        try {
+          localStorage.setItem(ACTIVE_ROLE_KEY, actualRole);
+          const cur = getSession();
+          if (cur) {
+            cur.role = actualRole;
+            if (ident.name) cur.displayName = ident.name;
+            localStorage.setItem(SESSION_KEY, JSON.stringify(cur));
           }
-        });
+        } catch (e) {}
+
+        if (expectedRole === 'student' && actualRole === 'teacher') {
+          console.log('[ROLE GUARD]', { page: page, uid: user.uid, selectedRole: expectedRole, firestoreRole: actualRole, ownsClasses: ident.ownsClasses, action: 'BOUNCE_TEACHER_TO_TEACHER_HTML' });
+          global.location.replace('teacher.html');
+          return;
+        }
+        if (expectedRole === 'teacher' && actualRole === 'student') {
+          console.log('[ROLE GUARD]', { page: page, uid: user.uid, selectedRole: expectedRole, firestoreRole: actualRole, ownsClasses: ident.ownsClasses, action: 'BOUNCE_STUDENT_TO_GAME_HTML' });
+          global.location.replace('game.html');
+          return;
+        }
+        console.log('[ROLE GUARD]', { page: page, uid: user.uid, selectedRole: expectedRole, firestoreRole: actualRole, ownsClasses: ident.ownsClasses, action: 'ALLOW' });
+        revealGuardedPage();
+        if (typeof onVerified === 'function') onVerified(getSession());
       });
-    }
+    });
   }
 
   function finalizeCloudSessionFromCred(cred, chosenRole, localProfileToMigrate) {
@@ -906,18 +998,30 @@
     const uid = user ? user.uid : null;
     const fallbackName = (user && (user.displayName || (user.email ? user.email.split('@')[0] : ''))) || 'Cloud Player';
 
-    // Strict Role Guard: check Firestore saved role BEFORE entering either portal!
-    return resolveCloudIdentity(uid, fallbackName).then(function (ident) {
+    // Strict Blocking Server-First Role Check BEFORE creating any session or redirecting!
+    return resolveUserRole(uid, fallbackName, 'index.html', chosenRole).then(function (ident) {
+      if (!ident.ok) {
+        return signOutFirebaseSilent().then(function () {
+          clearSession();
+          return { verifyError: true, message: tr('role_verify_error') };
+        });
+      }
+
       if (ident.role && ident.role !== chosenRole) {
-        return {
-          roleMismatch: true,
-          actualRole: ident.role,
-          attemptedRole: chosenRole,
-          name: ident.name,
-          user: user,
-          email: user ? user.email : null,
-          uid: uid
-        };
+        console.log('[ROLE GUARD]', { page: 'index.html', uid: uid, selectedRole: chosenRole, firestoreRole: ident.role, ownsClasses: ident.ownsClasses, action: 'SIGN_OUT_ROLE_MISMATCH' });
+        // Immediately sign out & clear active role so mismatched user CANNOT navigate manually!
+        return signOutFirebaseSilent().then(function () {
+          clearSession();
+          return {
+            roleMismatch: true,
+            actualRole: ident.role,
+            attemptedRole: chosenRole,
+            name: ident.name,
+            user: null,
+            email: user ? user.email : null,
+            uid: uid
+          };
+        });
       }
 
       if (localProfileToMigrate && chosenRole === 'student') {
@@ -936,7 +1040,7 @@
         });
       }
 
-      // Brand-new account (!ident.exists) -> persist chosen role cleanly so future logins stay strictly locked!
+      // Brand-new account (!ident.exists) -> persist chosen role cleanly (NEVER overwrite an existing role!)
       const saveNewRolePromise = (!ident.exists && uid)
         ? (function () {
             const db = ensureFirestore();
@@ -956,6 +1060,7 @@
       return saveNewRolePromise.then(function () {
         const finalRole = ident.role || chosenRole;
         saveSession({ mode: 'solo-cloud', role: finalRole, displayName: ident.name, email: user ? user.email : null, uid: uid });
+        console.log('[ROLE GUARD]', { page: 'index.html', uid: uid, selectedRole: chosenRole, firestoreRole: ident.role, ownsClasses: ident.ownsClasses, action: 'LOGIN_ALLOWED_' + finalRole.toUpperCase() });
         return { user: user, upgraded: false, name: ident.name, role: finalRole };
       });
     });
@@ -979,6 +1084,9 @@
     return global.firebase.auth().signInWithPopup(provider)
       .then(function (cred) {
         return finalizeCloudSessionFromCred(cred, chosenRole, localProfileToMigrate).then(function (res) {
+          if (res.verifyError) {
+            return { ok: false, reason: 'verify-error', message: res.message };
+          }
           if (res.roleMismatch) {
             return {
               ok: false,
@@ -991,7 +1099,7 @@
               message: tr(res.actualRole === 'teacher' ? 'role_mismatch_is_teacher' : 'role_mismatch_is_student')
             };
           }
-          return { ok: true, user: res.user, role: res.role || chosenRole, upgraded: res.upgraded, message: tr(res.upgraded ? 'upgrade_success' : 'cloud_login_ok') };
+          return { ok: true, user: res.user, role: res.role, upgraded: res.upgraded, message: tr(res.upgraded ? 'upgrade_success' : 'cloud_login_ok') };
         });
       })
       .catch(function (err) {
@@ -1017,6 +1125,9 @@
     return op
       .then(function (cred) {
         return finalizeCloudSessionFromCred(cred, chosenRole, localProfileToMigrate).then(function (res) {
+          if (res.verifyError) {
+            return { ok: false, reason: 'verify-error', message: res.message };
+          }
           if (res.roleMismatch) {
             return {
               ok: false,
@@ -1030,7 +1141,7 @@
             };
           }
           const msgKey = res.upgraded ? 'upgrade_success' : (action === 'register' ? 'cloud_signup_ok' : 'cloud_login_ok');
-          return { ok: true, user: res.user, role: res.role || chosenRole, upgraded: res.upgraded, message: tr(msgKey) };
+          return { ok: true, user: res.user, role: res.role, upgraded: res.upgraded, message: tr(msgKey) };
         });
       })
       .catch(function (err) {
@@ -1387,6 +1498,7 @@
     findAutoUpgradeLocalStudent: findAutoUpgradeLocalStudent,
     markLocalProfileAsCloud: markLocalProfileAsCloud,
     signOutFirebaseSilent: signOutFirebaseSilent,
+    resolveUserRole: resolveUserRole,
     enforcePageRoleGuard: enforcePageRoleGuard,
     loadCloudProfile: loadCloudProfile,
     syncCloudProfile: syncCloudProfile,
