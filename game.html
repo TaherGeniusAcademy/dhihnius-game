@@ -97,8 +97,8 @@
         </button>
 
         <div class="rc-top-end">
-          <!-- 2D | 3D Mode Switcher (Top-Left Area, persisted in dhihnius_render_mode) -->
-          <div class="render-toggle rc-top-render" role="group" aria-label="Render Mode">
+          <!-- 2D | 3D Mode Switcher (Hidden in Studio & Shop so only the preview toggle shows!) -->
+          <div class="render-toggle rc-top-render" id="header-render-toggle" role="group" aria-label="Render Mode">
             <button type="button" class="toggle-opt" data-render="2d" id="btn-render-2d" data-i18n="mode_2d">2D</button>
             <button type="button" class="toggle-opt active" data-render="3d" id="btn-render-3d" data-i18n="mode_3d">3D</button>
             <span class="toggle-thumb" aria-hidden="true"></span>
@@ -776,9 +776,9 @@
     <!-- ==================== 5. CUSTOM AVATAR STUDIO (SOLO ONLY) ==================== -->
     <section id="screen-avatar-studio" class="screen" aria-label="Avatar Studio">
       <div class="screen-header-bar">
-        <button type="button" class="back-btn" data-nav="solo-hub" data-i18n="nav_back_solo">→ التدريب الفردي</button>
+        <button type="button" class="back-btn" data-nav="solo-hub" data-i18n="nav_back_solo">→ العودة</button>
         <h2 data-i18n="studio_title">🎨 صانع الأفاتار المخصص</h2>
-        <span class="caption-pill" id="avatar-status-badge">2D & 3D</span>
+        <span class="caption-pill hidden" id="avatar-status-badge">✓ مُفعّل حالياً</span>
       </div>
 
       <div class="studio-layout">
@@ -798,7 +798,12 @@
             <button type="button" id="btn-rot-front" class="rot-btn" data-i18n="studio_rot_front">🎯 أمام</button>
           </div>
 
-          <div class="studio-action-btns">
+          <div class="studio-action-btns shop-preview-controls">
+            <div class="render-toggle studio-render-toggle" id="studio-render-toggle" data-mode="3d" role="group" aria-label="Avatar Preview Render Mode">
+              <button type="button" class="toggle-opt" data-studio-render="2d" id="btn-studio-render-2d" data-i18n="mode_2d">2D</button>
+              <button type="button" class="toggle-opt active" data-studio-render="3d" id="btn-studio-render-3d" data-i18n="mode_3d">3D</button>
+              <span class="toggle-thumb" aria-hidden="true"></span>
+            </div>
             <button type="button" id="btn-avatar-random" class="btn btn-secondary btn-sm" data-i18n="studio_random">🎲 تصميم عشوائي</button>
             <button type="button" id="btn-avatar-dance" class="btn btn-primary btn-sm" data-i18n="studio_dance">🕺 تجربة الرقص</button>
           </div>
@@ -1442,7 +1447,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" defer></script>
 
   <!-- Shared i18n, Teacher i18n, Vault, TTL Guard, Catalog Translations & Session Auth -->
-  <script src="js/i18n.js?v=20261231a" defer></script>
+  <script src="js/i18n.js?v=20261231b" defer></script>
   <script src="js/teacher_i18n.js?v=20261230y" defer></script>
   <script src="js/dns_vault.js?v=20261230y" defer></script>
   <script src="js/cloud_ttl_guard.js?v=20261230y" defer></script>
@@ -1460,6 +1465,6 @@
   <script src="js/pose.js?v=20261230y" defer></script>
   <script src="js/game.js?v=20261230y" defer></script>
   <script src="js/classroom.js?v=20261230y" defer></script>
-  <script src="js/main.js?v=20261231a" defer></script>
+  <script src="js/main.js?v=20261231b" defer></script>
 </body>
 </html>

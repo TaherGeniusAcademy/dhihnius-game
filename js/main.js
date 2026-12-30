@@ -821,9 +821,14 @@
     $('mute-icon').textContent = Sound.isMuted() ? '🔇' : '🔊';
 
     const mode = Shop.getRenderMode();
+    // Hide the global header 2D/3D toggle in Studio & Shop so no duplicate toggle is ever visible!
+    const hideHeaderRender = (currentScreen === 'avatar-studio' || currentScreen === 'shop');
+    if ($('header-render-toggle')) $('header-render-toggle').classList.toggle('hidden', hideHeaderRender);
     document.querySelectorAll('.render-toggle').forEach(function (tw) { tw.setAttribute('data-mode', mode); });
     if ($('btn-render-2d')) $('btn-render-2d').classList.toggle('active', mode === '2d');
     if ($('btn-render-3d')) $('btn-render-3d').classList.toggle('active', mode === '3d');
+    if ($('btn-studio-render-2d')) $('btn-studio-render-2d').classList.toggle('active', mode === '2d');
+    if ($('btn-studio-render-3d')) $('btn-studio-render-3d').classList.toggle('active', mode === '3d');
     if ($('btn-shop-render-2d')) $('btn-shop-render-2d').classList.toggle('active', mode === '2d');
     if ($('btn-shop-render-3d')) $('btn-shop-render-3d').classList.toggle('active', mode === '3d');
     if ($('btn-shop-rot-auto')) $('btn-shop-rot-auto').classList.toggle('active', shopAutoSpin);
@@ -1653,7 +1658,12 @@
       area.appendChild(buildColorSection(tr('studio_col_shoe'), 'shoeColor', AvatarBuilder.COLOR_SWATCHES.shoeColor));
     }
 
-    $('avatar-status-badge').textContent = Shop.isUsingCustomAvatar() ? tr('studio_status_active') : tr('studio_status_preview');
+    const statusBadge = $('avatar-status-badge');
+    if (statusBadge) {
+      const activeCustom = Shop.isUsingCustomAvatar();
+      statusBadge.classList.toggle('hidden', !activeCustom);
+      if (activeCustom) statusBadge.textContent = tr('studio_status_active');
+    }
   }
 
   /* ---------------- Mega Shop (80 Items) & Live Preview ---------------- */
@@ -3326,6 +3336,13 @@
     document.querySelectorAll('.filter-chip[data-rarity-filter]').forEach(function (ch) {
       ch.addEventListener('click', function () { Sound.click(); activeShopRarity = ch.getAttribute('data-rarity-filter'); setExclusiveActive(document.querySelectorAll('.filter-chip[data-rarity-filter]'), ch); renderShop(); });
     });
+    // Avatar Studio local 2D | 3D toggle (synced with global mode & Shop!)
+    document.querySelectorAll('[data-studio-render]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setRenderMode(btn.getAttribute('data-studio-render'));
+      });
+    });
+
     // Shop Preview local 2D | 3D toggle + Auto-Rotate toggle
     document.querySelectorAll('[data-shop-render]').forEach(function (btn) {
       btn.addEventListener('click', function () {

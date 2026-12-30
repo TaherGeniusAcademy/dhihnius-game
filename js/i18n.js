@@ -124,7 +124,7 @@
 
       // Navigation & Common
       nav_back_home: '→ الرئيسية',
-      nav_back_solo: '→ التدريب الفردي',
+      nav_back_solo: '→ العودة',
       op_mul: '✖️ الضرب',
       op_add: '➕ الجمع',
       op_div: '➗ القسمة',
@@ -771,7 +771,7 @@
       home_welcome_user: 'Welcome, {name}!',
 
       nav_back_home: '← Home',
-      nav_back_solo: '← Solo Practice',
+      nav_back_solo: '← Back',
       op_mul: '✖️ Multiply',
       op_add: '➕ Add',
       op_div: '➗ Divide',
@@ -1398,7 +1398,7 @@
       home_welcome_user: 'Bienvenue {name} !',
 
       nav_back_home: '← Accueil',
-      nav_back_solo: '← Entraînement Solo',
+      nav_back_solo: '← Retour',
       op_mul: '✖️ Multiplier',
       op_add: '➕ Additionner',
       op_div: '➗ Diviser',
@@ -2025,7 +2025,7 @@
       home_welcome_user: 'Willkommen, {name}!',
 
       nav_back_home: '← Start',
-      nav_back_solo: '← Solo',
+      nav_back_solo: '← Zurück',
       op_mul: '✖️ Mal',
       op_add: '➕ Plus',
       op_div: '➗ Geteilt',
@@ -2652,7 +2652,7 @@
       home_welcome_user: 'ようこそ {name} さん！',
 
       nav_back_home: '← ホーム',
-      nav_back_solo: '← ソロ練習',
+      nav_back_solo: '← 戻る',
       op_mul: '✖️ かけ算',
       op_add: '➕ たし算',
       op_div: '➗ わり算',
@@ -3279,7 +3279,7 @@
       home_welcome_user: '欢迎你，{name}！',
 
       nav_back_home: '← 首页',
-      nav_back_solo: '← 个人练习',
+      nav_back_solo: '← 返回',
       op_mul: '✖️ 乘法',
       op_add: '➕ 加法',
       op_div: '➗ 除法',
@@ -3906,7 +3906,7 @@
       home_welcome_user: 'Hoş geldin {name}!',
 
       nav_back_home: '← Ana Sayfa',
-      nav_back_solo: '← Bireysel',
+      nav_back_solo: '← Geri',
       op_mul: '✖️ Çarpma',
       op_add: '➕ Toplama',
       op_div: '➗ Bölme',
