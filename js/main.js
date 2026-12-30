@@ -435,7 +435,15 @@
       ].forEach(function (bm) { entries.push(bm); });
     }
 
-    entries.sort(function (a, b) {
+    // Filter out expired accounts (Spark Plan client-side check)
+    const nowMs = Date.now();
+    const visibleEntries = entries.filter(function (e) {
+      if (e.expiresAtMs && Number(e.expiresAtMs) < nowMs) return false;
+      if (e.expiresAt && typeof e.expiresAt.toMillis === 'function' && e.expiresAt.toMillis() < nowMs) return false;
+      return true;
+    });
+
+    visibleEntries.sort(function (a, b) {
       if (activeCommSort === 'streak') return (b.streak - a.streak) || (b.points - a.points);
       if (activeCommSort === 'accuracy') return (b.accuracy - a.accuracy) || (b.points - a.points);
       return (b.points - a.points) || (b.accuracy - a.accuracy);
@@ -448,7 +456,7 @@
       if (isAct) btn.classList.add('active');
     });
 
-    podium.innerHTML = entries.slice(0, 3).map(function (e, i) {
+    podium.innerHTML = visibleEntries.slice(0, 3).map(function (e, i) {
       const val = activeCommSort === 'streak'
         ? ('🔥 ' + e.streak)
         : (activeCommSort === 'accuracy' ? (e.accuracy + '%') : String(e.points));
@@ -459,7 +467,7 @@
       '</div>';
     }).join('');
 
-    tbody.innerHTML = entries.map(function (e, i) {
+    tbody.innerHTML = visibleEntries.map(function (e, i) {
       const rankTxt = i === 0 ? '🥇 1' : (i === 1 ? '🥈 2' : (i === 2 ? '🥉 3' : String(i + 1)));
       const youTag = e.isYou ? ('<span class="comm-you-tag">' + escHtml(tr('comm_you_tag')) + '</span>') : '';
       return '<tr class="' + (e.isYou ? 'comm-you-row' : '') + '">' +

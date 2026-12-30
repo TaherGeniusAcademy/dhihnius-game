@@ -766,7 +766,13 @@
     const force = Boolean(opts && opts.force);
     const isNewDoc = Boolean(opts && opts.isNewDoc);
     const nowMs = Date.now();
-    if (!force && !isNewDoc && cloudLastHeartbeatAt[uid] && (nowMs - cloudLastHeartbeatAt[uid]) < HEARTBEAT_THROTTLE_MS) {
+    const hbKey = 'dhihnius_hb_' + uid;
+    let lastHb = cloudLastHeartbeatAt[uid] || 0;
+    try {
+      const savedHb = Number(sessionStorage.getItem(hbKey) || 0);
+      if (savedHb > lastHb) lastHb = savedHb;
+    } catch (e) {}
+    if (!force && !isNewDoc && lastHb && (nowMs - lastHb) < HEARTBEAT_THROTTLE_MS) {
       return Promise.resolve(false);
     }
 
@@ -788,6 +794,7 @@
       ttlDays: expiry.ttlDays
     };
     cloudLastHeartbeatAt[uid] = nowMs;
+    try { sessionStorage.setItem(hbKey, String(nowMs)); } catch (e) {}
 
     if (isNewDoc) {
       const sess = getSession() || {};
