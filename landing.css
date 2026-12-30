@@ -340,14 +340,15 @@ button {
 }
 
 .hero-logo-box {
-  width: 108px;
-  height: 108px;
+  width: 112px;
+  height: 112px;
   border-radius: 20px;
   background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px;
+  padding: 6px;
+  overflow: hidden;
   box-shadow: 0 14px 30px rgba(0, 0, 0, 0.28);
   flex-shrink: 0;
 }
