@@ -128,10 +128,13 @@
       : ((activeAppSession && activeAppSession.displayName) || tr('default_hero'));
 
     if ($('ps-player-name')) $('ps-player-name').textContent = displayName;
+    if ($('ps-name-input')) $('ps-name-input').value = displayName;
     if ($('ps-role-badge')) $('ps-role-badge').textContent = isTeacher ? tr('role_badge_teacher') : tr('role_badge_student');
     if ($('ps-acct-badge')) $('ps-acct-badge').textContent = isCloud ? tr('acct_type_cloud') : tr('acct_type_local');
     if ($('ps-upgrade-card')) $('ps-upgrade-card').classList.toggle('hidden', isCloud);
     if ($('ps-delete-confirm-box')) $('ps-delete-confirm-box').classList.add('hidden');
+    if ($('ps-upgrade-email') && isCloud && activeAppSession.email) $('ps-upgrade-email').value = activeAppSession.email;
+    if ($('ps-upgrade-pass')) $('ps-upgrade-pass').value = '';
 
     const prevMount = $('ps-avatar-preview');
     if (prevMount && App.create2DRenderer) {
@@ -150,16 +153,6 @@
     const modal = $('player-settings-modal');
     if (modal) modal.classList.add('hidden');
     if ($('ps-delete-confirm-box')) $('ps-delete-confirm-box').classList.add('hidden');
-  }
-
-  function goToPrimaryScreen() {
-    if (activeAppSession && activeAppSession.role === 'teacher' && activeAppSession.mode !== 'classroom') {
-      showScreen('teacher-hub');
-    } else if (activeAppSession && activeAppSession.mode === 'classroom') {
-      showScreen('classroom-setup');
-    } else {
-      showScreen('solo-hub');
-    }
   }
 
   function backToEntryPage() {
@@ -191,6 +184,7 @@
   let activeMasteryOp = 'mul';
   let activeHeatmapOp = 'mul';
   let activeSoloView = 'play';
+  let activeCommSort = 'points';
   let currentProblemShownAt = 0;
   let dailyCountdownInterval = null;
   let camCalibrationTimer = null;
@@ -234,15 +228,140 @@
     });
   }
 
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function renderGameVisitedCountries() {
+    const wrap = $('game-visited-countries-list');
+    if (!wrap || !I18n || !I18n.getVisitedCountries) return;
+    const items = I18n.getVisitedCountries();
+    wrap.innerHTML = items.map(function (entry) {
+      const code = String(entry.code || '').toUpperCase();
+      const lower = code.toLowerCase();
+      const emoji = I18n.countryCodeToEmoji ? I18n.countryCodeToEmoji(code) : '🌍';
+      const name = escHtml(I18n.getCountryDisplayName ? I18n.getCountryDisplayName(code) : code);
+      const count = entry.count || 1;
+      return '<span class="country-pill-chip" title="' + name + '">' +
+        '<img src="https://flagcdn.com/w40/' + lower + '.png" alt="' + escHtml(code) + '" class="country-flag-img" onerror="this.outerHTML=\'<span>' + emoji + '</span>\'" />' +
+        '<span class="country-pill-name">' + name + '</span>' +
+        '<span class="country-pill-count">' + count + '</span>' +
+      '</span>';
+    }).join('');
+  }
+
+  function renderCommunityView() {
+    const podium = $('comm-podium');
+    const tbody = $('comm-leaderboard-tbody');
+    if (!podium || !tbody) return;
+
+    const activeProf = Shop.getActiveProfile();
+    const activeKpi = Coach ? Coach.getOverallKPIs(activeProf) : { attempts: 0, accuracy: 0, streak: 0 };
+    const activeName = (!activeProf.isVirtual && activeProf.name)
+      ? activeProf.name
+      : ((activeAppSession && activeAppSession.displayName) || tr('default_hero'));
+    const activePts = Math.max(0, Number(activeProf.coins || 0) + (activeKpi.attempts || 0) * 5);
+
+    // Collect real local profiles + active player + friendly academy benchmarks so the podium is always populated
+    const entries = [];
+    const seenIds = {};
+    const localList = (Auth && typeof Auth.getLocalProfiles === 'function') ? Auth.getLocalProfiles() : [];
+    localList.forEach(function (p) {
+      const kpi = Coach ? Coach.getOverallKPIs(p) : { attempts: 0, accuracy: 0, streak: 0 };
+      const isMe = activeProf && !activeProf.isVirtual && p.id === activeProf.id;
+      seenIds[p.id] = true;
+      entries.push({
+        id: p.id,
+        name: isMe ? activeName : (p.name || tr('default_hero')),
+        points: Math.max(0, Number(p.coins || 0) + (kpi.attempts || 0) * 5),
+        streak: kpi.streak || 0,
+        accuracy: kpi.accuracy || 0,
+        isYou: isMe
+      });
+    });
+
+    if (activeProf && !seenIds[activeProf.id]) {
+      entries.push({
+        id: activeProf.id || 'me',
+        name: activeName,
+        points: activePts,
+        streak: activeKpi.streak || 0,
+        accuracy: activeKpi.accuracy || 0,
+        isYou: true
+      });
+    }
+
+    // Add gentle friendly benchmarks only when fewer than 3 local profiles exist
+    if (entries.length < 3) {
+      [
+        { id: 'bm-1', name: 'Genius Star ⭐', points: 420, streak: 7, accuracy: 94, isYou: false },
+        { id: 'bm-2', name: 'Math Pilot 🚀', points: 290, streak: 5, accuracy: 88, isYou: false },
+        { id: 'bm-3', name: 'Quick Mind ⚡', points: 180, streak: 3, accuracy: 82, isYou: false }
+      ].forEach(function (bm) { entries.push(bm); });
+    }
+
+    entries.sort(function (a, b) {
+      if (activeCommSort === 'streak') return (b.streak - a.streak) || (b.points - a.points);
+      if (activeCommSort === 'accuracy') return (b.accuracy - a.accuracy) || (b.points - a.points);
+      return (b.points - a.points) || (b.accuracy - a.accuracy);
+    });
+
+    document.querySelectorAll('#comm-sort-pills [data-comm-sort]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-comm-sort') === activeCommSort);
+    });
+
+    podium.innerHTML = entries.slice(0, 3).map(function (e, i) {
+      const val = activeCommSort === 'streak'
+        ? ('🔥 ' + e.streak)
+        : (activeCommSort === 'accuracy' ? (e.accuracy + '%') : String(e.points));
+      return '<div class="podium-slot podium-' + (i + 1) + '">' +
+        '<span class="podium-medal">' + (i === 0 ? '🥇' : (i === 1 ? '🥈' : '🥉')) + '</span>' +
+        '<span class="podium-name">' + escHtml(e.name) + '</span>' +
+        '<span class="podium-score">' + val + '</span>' +
+      '</div>';
+    }).join('');
+
+    tbody.innerHTML = entries.map(function (e, i) {
+      const rankTxt = i === 0 ? '🥇 1' : (i === 1 ? '🥈 2' : (i === 2 ? '🥉 3' : String(i + 1)));
+      const youTag = e.isYou ? ('<span class="comm-you-tag">' + escHtml(tr('comm_you_tag')) + '</span>') : '';
+      return '<tr class="' + (e.isYou ? 'comm-you-row' : '') + '">' +
+        '<td>' + rankTxt + '</td>' +
+        '<td><strong>' + escHtml(e.name) + '</strong>' + youTag + '</td>' +
+        '<td>' + e.points + '</td>' +
+        '<td>🔥 ' + e.streak + '</td>' +
+        '<td>' + e.accuracy + '%</td>' +
+      '</tr>';
+    }).join('');
+
+    // Weekly Community Challenge progress (last 7 days)
+    let weeklyDone = 0;
+    if (Coach && typeof Coach.getHistory === 'function') {
+      const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      Coach.getHistory(activeProf, 30).forEach(function (h) {
+        const ts = h.timestamp || (h.date ? Date.parse(h.date) : 0);
+        if (ts >= weekAgo) weeklyDone += Number(h.attempts || 0);
+      });
+    }
+    const goal = 50;
+    const shown = Math.min(goal, weeklyDone);
+    if ($('comm-weekly-badge')) $('comm-weekly-badge').textContent = shown + ' / ' + goal;
+    if ($('comm-weekly-bar')) $('comm-weekly-bar').style.width = Math.min(100, Math.round((shown / goal) * 100)) + '%';
+  }
+
   function switchSoloView(viewId) {
-    const clean = (viewId === 'stats' || viewId === 'mastery') ? viewId : 'play';
+    const clean = (viewId === 'stats' || viewId === 'mastery' || viewId === 'community') ? viewId : 'play';
     activeSoloView = clean;
     document.querySelectorAll('[data-solo-view]').forEach(function (tab) {
       const isAct = tab.getAttribute('data-solo-view') === clean;
       tab.classList.toggle('active', isAct);
       tab.setAttribute('aria-selected', String(isAct));
     });
-    ['play', 'stats', 'mastery'].forEach(function (v) {
+    ['play', 'stats', 'mastery', 'community'].forEach(function (v) {
       const sec = $('solo-view-' + v);
       if (sec) {
         sec.classList.toggle('hidden', v !== clean);
@@ -250,12 +369,12 @@
       }
     });
     if (clean === 'stats') {
-      // Crisp SVG charts re-render on tab open so sizing is always exact
       renderAnalyticsDashboard(Shop.getActiveProfile());
       renderDailyChallengeAndCoach(Shop.getActiveProfile());
-    }
-    if (clean === 'mastery') {
+    } else if (clean === 'mastery') {
       renderAnalyticsDashboard(Shop.getActiveProfile());
+    } else if (clean === 'community') {
+      renderCommunityView();
     }
     syncHeaderViewSeg();
   }
@@ -266,11 +385,36 @@
 
   const soloConfig = {
     operation: 'mul',
+    selectedOps: ['mul'],
     subOption: 'all',
     duration: 30,
     untimed: false,
     control: 'mouse'
   };
+
+  function syncSoloOpButtons() {
+    const isMixed = soloConfig.operation === 'mixed';
+    document.querySelectorAll('#solo-op-row [data-solo-op]').forEach(function (btn) {
+      const op = btn.getAttribute('data-solo-op');
+      const active = op === 'mixed'
+        ? isMixed
+        : (!isMixed && soloConfig.selectedOps.indexOf(op) !== -1);
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    soloConfig.subOption = populateSubOptions(
+      isMixed ? 'mul' : (soloConfig.selectedOps[0] || 'mul'),
+      $('solo-subopt-group'),
+      $('solo-subopt-label'),
+      $('solo-table-select'),
+      soloConfig.subOption
+    );
+    if (isMixed || soloConfig.selectedOps.length > 1) {
+      const lbl = $('solo-subopt-label');
+      if (lbl) lbl.textContent = tr('col_op_table') + ' (1–10)';
+    }
+    $('solo-subopt-group').classList.remove('hidden');
+  }
 
   function $(id) { return document.getElementById(id); }
 
@@ -338,12 +482,8 @@
   }
 
   function syncHeader() {
-    const profile = Shop.getActiveProfile();
     const showCoins = isSoloModeScreen(currentScreen);
 
-    // STRICT MODE SEPARATION: hide solo progress/badges pills outside Solo Mode!
-    if ($('header-progress-pill')) $('header-progress-pill').classList.toggle('hidden', !showCoins);
-    if ($('btn-header-badges')) $('btn-header-badges').classList.toggle('hidden', !showCoins);
     if ($('drawer-solo-links')) $('drawer-solo-links').classList.toggle('hidden', !showCoins);
 
     // Sync pill (Cloud vs Local)
@@ -359,13 +499,6 @@
     const hThemeLbl = $('header-theme-label');
     if (hThemeLbl) hThemeLbl.textContent = tr('theme_' + Shop.getUiTheme());
 
-    if (showCoins) {
-      const mastered = Shop.getMasteredCount();
-      if ($('header-mastery-stars')) $('header-mastery-stars').textContent = mastered + '/10';
-      if ($('header-badges-count')) $('header-badges-count').textContent = mastered + '/10';
-      const kpi = Coach ? Coach.getOverallKPIs(profile) : { streak: 0 };
-      if ($('header-streak-fire')) $('header-streak-fire').textContent = String(kpi.streak || 0);
-    }
     syncHeaderViewSeg();
     mountHeaderAvatar();
 
@@ -786,16 +919,32 @@
       });
     }
 
-    // Adaptive Coach Insights + 1-line Coach Tip Pill on Home/Play View
+    // Adaptive Coach Insights + Compact Competency Strip on Play View
     const insights = Coach.buildCoachInsights(profile, tr);
+    const kpiNow = Coach.getOverallKPIs(profile);
+    const tierBadge = $('play-coach-tier');
+    const barFill = $('play-coach-bar-fill');
     const tipLine = $('coach-tip-line');
-    if (tipLine) {
-      if (SmartCoach && !profile.isVirtual) {
-        const rec = SmartCoach.getRecommendation(profile.id);
-        tipLine.textContent = rec.tip || (insights.messages[0] ? insights.messages[0].text : '');
-      } else if (insights.messages && insights.messages[0]) {
+    if (SmartCoach && !profile.isVirtual) {
+      const rec = SmartCoach.getRecommendation(profile.id);
+      if (tierBadge) {
+        tierBadge.textContent = SmartCoach.tierLabel(rec.tier);
+        tierBadge.className = 'sc-tier-badge tier-' + rec.tier;
+      }
+      if (tipLine) tipLine.textContent = rec.message || rec.tip || '';
+      if (barFill) {
+        const pctTier = rec.tier === 'genius' ? 100 : (rec.tier === 'proficient' ? Math.max(78, kpiNow.accuracy || 78) : Math.max(15, kpiNow.accuracy || 15));
+        barFill.style.width = Math.min(100, pctTier) + '%';
+      }
+    } else {
+      if (tierBadge) {
+        tierBadge.textContent = kpiNow.accuracy >= 85 ? tr('status_mastered') : tr('status_improving');
+        tierBadge.className = 'sc-tier-badge ' + (kpiNow.accuracy >= 85 ? 'tier-proficient' : 'tier-learning');
+      }
+      if (tipLine && insights.messages && insights.messages[0]) {
         tipLine.textContent = insights.messages[0].text;
       }
+      if (barFill) barFill.style.width = Math.max(12, kpiNow.accuracy || 12) + '%';
     }
     const msgWrap = $('coach-messages-list');
     if (msgWrap) {
@@ -939,13 +1088,7 @@
       }
     }
 
-    soloConfig.subOption = populateSubOptions(
-      soloConfig.operation,
-      $('solo-subopt-group'),
-      $('solo-subopt-label'),
-      $('solo-table-select'),
-      soloConfig.subOption
-    );
+    syncSoloOpButtons();
     $('solo-duration-input').value = String(soloConfig.duration);
     $('solo-untimed-toggle').checked = !!soloConfig.untimed;
     $('solo-duration-group').classList.toggle('hidden', !!soloConfig.untimed);
@@ -1746,7 +1889,7 @@
     });
   }
 
-  function launchTargetedSoloSession(op, subOption, duration, untimed, isDailyChallenge) {
+  function launchTargetedSoloSession(op, subOption, duration, untimed, isDailyChallenge, opsList) {
     isTeacherTrial = false;
     const profile = Shop.getActiveProfile();
     const pName = (!profile.isVirtual && profile.name) ? profile.name : ((activeAppSession && activeAppSession.displayName) || tr('default_hero'));
@@ -1758,6 +1901,7 @@
       playerName: pName,
       roundLabel: label,
       operation: op || 'mixed',
+      operations: Array.isArray(opsList) ? opsList.slice() : null,
       subOption: subOption || 'all',
       duration: Math.max(10, Math.min(300, Number(duration) || 45)),
       untimed: Boolean(untimed),
@@ -1774,7 +1918,11 @@
   }
 
   function startSoloSession() {
-    launchTargetedSoloSession(soloConfig.operation, soloConfig.subOption, soloConfig.duration, soloConfig.untimed, false);
+    const opsList = soloConfig.operation === 'mixed'
+      ? ['mul', 'add', 'sub', 'div']
+      : (soloConfig.selectedOps.length > 0 ? soloConfig.selectedOps.slice() : ['mul']);
+    const effectiveOp = opsList.length === 1 ? opsList[0] : 'mixed';
+    launchTargetedSoloSession(effectiveOp, soloConfig.subOption, soloConfig.duration, soloConfig.untimed, false, opsList);
   }
 
   /* ---------------- Final Leaderboard + Teacher Insights + Certificate ---------------- */
@@ -1906,14 +2054,6 @@
       });
     }
 
-    // Header Home button -> single entry point to active home/play view (NOT logout!)
-    const logoutBtn = $('btn-logout');
-    if (logoutBtn) logoutBtn.addEventListener('click', function () {
-      Sound.click();
-      goToPrimaryScreen();
-      if (currentScreen === 'solo-hub') switchSoloView('play');
-    });
-
     // Slide-out Menu Drawer + Header Quick Action Pills
     const btnMainMenu = $('btn-main-menu');
     if (btnMainMenu) btnMainMenu.addEventListener('click', function () { Sound.click(); toggleMainDrawer(); });
@@ -1925,14 +2065,6 @@
     if (btnDrawerLogout) btnDrawerLogout.addEventListener('click', function () { toggleMainDrawer(false); backToEntryPage(); });
     const btnDrawerFs = $('btn-drawer-fullscreen');
     if (btnDrawerFs) btnDrawerFs.addEventListener('click', function () { toggleMainDrawer(false); $('btn-fullscreen').click(); });
-    const btnHeaderBadges = $('btn-header-badges');
-    if (btnHeaderBadges) {
-      btnHeaderBadges.addEventListener('click', function () {
-        Sound.click();
-        showScreen('solo-hub');
-        switchSoloView('mastery');
-      });
-    }
     document.querySelectorAll('[data-hview]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         const targetView = btn.getAttribute('data-hview');
@@ -1943,7 +2075,7 @@
       });
     });
 
-    // Interactive Player Avatar Trigger (Header + Summary Card) -> Open Player Settings Modal!
+    // Interactive Player Avatar Trigger (Header + Summary Card + Edit Pencil) -> Open Player Settings Modal!
     $('btn-home').addEventListener('click', function () {
       Sound.click();
       openPlayerSettingsModal();
@@ -1955,12 +2087,40 @@
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); Sound.click(); openPlayerSettingsModal(); }
       });
     }
+    const cardEditName = $('btn-card-edit-name');
+    if (cardEditName) {
+      cardEditName.addEventListener('click', function () {
+        Sound.click();
+        openPlayerSettingsModal();
+        const ni = $('ps-name-input');
+        if (ni) setTimeout(function () { ni.focus(); ni.select(); }, 80);
+      });
+    }
 
     // Player Settings Modal Handlers
     const btnClosePs = $('btn-close-ps-modal');
     if (btnClosePs) btnClosePs.addEventListener('click', function () { Sound.click(); closePlayerSettingsModal(); });
     const psModal = $('player-settings-modal');
     if (psModal) psModal.addEventListener('click', function (e) { if (e.target === psModal) closePlayerSettingsModal(); });
+    const btnPsSaveName = $('btn-ps-save-name');
+    if (btnPsSaveName && Auth) {
+      btnPsSaveName.addEventListener('click', function () {
+        const ni = $('ps-name-input');
+        const newName = ni ? ni.value.trim() : '';
+        if (!newName) { showToast(tr('ps_name_empty'), 'error'); return; }
+        const prof = Shop.getActiveProfile();
+        const res = Auth.updateDisplayName(prof && !prof.isVirtual ? prof.id : null, newName);
+        if (res.ok) {
+          Sound.equip();
+          if (activeAppSession) activeAppSession.displayName = res.name;
+          if ($('ps-player-name')) $('ps-player-name').textContent = res.name;
+          syncHeader();
+          if (currentScreen === 'solo-hub') renderSoloHub();
+          triggerCloudSync(true);
+          showToast(tr('ps_name_saved'), 'success');
+        }
+      });
+    }
     const btnPsChangeAv = $('btn-ps-change-avatar');
     if (btnPsChangeAv) {
       btnPsChangeAv.addEventListener('click', function () {
@@ -1969,17 +2129,16 @@
         showScreen('avatar-studio');
       });
     }
-    const btnPsUpgrade = $('btn-ps-upgrade-cloud');
-    if (btnPsUpgrade && Auth) {
-      btnPsUpgrade.addEventListener('click', function () {
+    const psUpgradeForm = $('ps-upgrade-form');
+    if (psUpgradeForm && Auth) {
+      psUpgradeForm.addEventListener('submit', function (e) {
+        e.preventDefault();
         Sound.click();
+        const email = $('ps-upgrade-email') ? $('ps-upgrade-email').value.trim() : '';
+        const pass = $('ps-upgrade-pass') ? $('ps-upgrade-pass').value : '';
         const prof = Shop.getActiveProfile();
-        let scData = null;
-        try {
-          const rawSc = localStorage.getItem('dhihnius_smart_coach_v1_' + (prof.id || 'guest'));
-          scData = rawSc ? JSON.parse(rawSc) : null;
-        } catch (e) {}
-        Auth.upgradeLocalToCloud(prof, scData).then(function (res) {
+        const scData = getSmartCoachRaw(prof && prof.id);
+        Auth.upgradeLocalToCloud(prof, scData, email, pass).then(function (res) {
           showToast(res.message, res.ok ? 'success' : 'gold');
           if (res.ok) {
             activeAppSession = Auth.getSession();
@@ -2221,9 +2380,35 @@
       });
     });
 
-    // Active Student Header: Sign Out / Switch Account -> index.html
-    const btnSwitchAcc = $('btn-solo-switch-account');
-    if (btnSwitchAcc) btnSwitchAcc.addEventListener('click', backToEntryPage);
+    // Community View Sort Pills & Share Rank
+    document.querySelectorAll('#comm-sort-pills [data-comm-sort]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        Sound.click();
+        activeCommSort = btn.getAttribute('data-comm-sort') || 'points';
+        renderCommunityView();
+      });
+    });
+    const btnCommShare = $('btn-comm-share');
+    if (btnCommShare) {
+      btnCommShare.addEventListener('click', function () {
+        Sound.click();
+        const prof = Shop.getActiveProfile();
+        const kpi = Coach ? Coach.getOverallKPIs(prof) : { accuracy: 0, streak: 0 };
+        const name = (!prof.isVirtual && prof.name) ? prof.name : ((activeAppSession && activeAppSession.displayName) || tr('default_hero'));
+        const text = tr('brand_name') + ' — ' + name + ' | ' + kpi.accuracy + '% | 🔥 ' + (kpi.streak || 0) + ' | https://tahergeniusacademy.github.io/dhihnius-game/';
+        if (navigator.share) {
+          navigator.share({ title: tr('brand_name'), text: text }).catch(function () {});
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            showToast(tr('comm_shared_ok'), 'success');
+          }).catch(function () {
+            showToast(tr('comm_shared_ok'), 'success');
+          });
+        } else {
+          showToast(tr('comm_shared_ok'), 'success');
+        }
+      });
+    }
 
     // Daily Challenge start button
     const btnStartDaily = $('btn-start-daily');
@@ -2260,14 +2445,31 @@
       if (res.ok) { Sound.wrong(); showToast(tr('profile_deleted_toast', { name: res.deletedName }), 'error'); syncHeader(); renderSoloHub(); mountSoloPortrait(); }
     });
 
-    // Solo Operation & Duration
+    // Solo Multi-Select Operations & Duration
     document.querySelectorAll('[data-solo-op]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         Sound.click();
         const op = btn.getAttribute('data-solo-op');
-        soloConfig.operation = op;
-        document.querySelectorAll('[data-solo-op]').forEach(function (b) { b.classList.toggle('active', b === btn); });
-        soloConfig.subOption = populateSubOptions(op, $('solo-subopt-group'), $('solo-subopt-label'), $('solo-table-select'), soloConfig.subOption);
+        if (op === 'mixed') {
+          soloConfig.operation = 'mixed';
+          soloConfig.selectedOps = ['mul', 'add', 'sub', 'div'];
+        } else {
+          if (soloConfig.operation === 'mixed') {
+            soloConfig.operation = op;
+            soloConfig.selectedOps = [op];
+          } else {
+            const idx = soloConfig.selectedOps.indexOf(op);
+            if (idx !== -1) {
+              if (soloConfig.selectedOps.length > 1) {
+                soloConfig.selectedOps.splice(idx, 1);
+              }
+            } else {
+              soloConfig.selectedOps.push(op);
+            }
+            soloConfig.operation = soloConfig.selectedOps.length === 1 ? soloConfig.selectedOps[0] : 'multi';
+          }
+        }
+        syncSoloOpButtons();
       });
     });
 
@@ -2530,8 +2732,10 @@
     // Apply 7-language dictionary and hook live language switching across all dynamic views
     if (I18n) {
       I18n.applyTranslations(document);
+      renderGameVisitedCountries();
       I18n.onChange(function () {
         syncHeader();
+        renderGameVisitedCountries();
         if (currentScreen === 'teacher-hub') renderTeacherHub();
         else if (currentScreen === 'classroom-setup') renderClassroomSetup();
         else if (currentScreen === 'classroom-ready') renderClassroomReady();

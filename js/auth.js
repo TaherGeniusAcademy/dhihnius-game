@@ -375,33 +375,77 @@
     });
   }
 
-  function upgradeLocalToCloud(profileSnapshot, smartCoachData) {
+  function upgradeLocalToCloud(profileSnapshot, smartCoachData, email, password) {
+    const cleanEmail = String(email || '').trim();
+    const cleanPass = String(password || '');
+    if (!cleanEmail || cleanPass.length < 6) {
+      return Promise.resolve({ ok: false, reason: 'invalid-input', message: tr('cloud_empty_fields') });
+    }
     if (!ensureFirebaseApp()) {
       return Promise.resolve({ ok: false, reason: 'not-configured', message: tr('upgrade_not_ready') });
     }
-    const provider = new global.firebase.auth.GoogleAuthProvider();
-    return global.firebase.auth().signInWithPopup(provider)
+    const auth = global.firebase.auth();
+    return auth.createUserWithEmailAndPassword(cleanEmail, cleanPass)
+      .catch(function (err) {
+        if (err && err.code === 'auth/email-already-in-use') {
+          return auth.signInWithEmailAndPassword(cleanEmail, cleanPass);
+        }
+        throw err;
+      })
       .then(function (cred) {
         const user = cred.user;
         const uid = user ? user.uid : null;
-        const name = (profileSnapshot && profileSnapshot.name) || (user && user.displayName) || 'Cloud Player';
-        // Ready to migrate 100% of profileSnapshot + smartCoachData to Firestore if initialized
-        if (uid && typeof global.firebase.firestore === 'function') {
-          return global.firebase.firestore().collection('dhihnius_users').doc(uid).set({
+        const name = (profileSnapshot && profileSnapshot.name) || cleanEmail.split('@')[0] || 'Cloud Player';
+        const db = ensureFirestore();
+        const finalize = function () {
+          saveSession({
+            mode: 'solo-cloud',
+            role: (profileSnapshot && profileSnapshot.role) || 'student',
+            profileId: profileSnapshot ? profileSnapshot.id : null,
+            displayName: name,
+            email: (user && user.email) || cleanEmail,
+            uid: uid
+          });
+          return { ok: true, user: user, message: tr('upgrade_success') };
+        };
+        if (db && uid) {
+          return db.collection('dhihnius_users').doc(uid).set({
+            uid: uid,
+            email: (user && user.email) || cleanEmail,
+            role: (profileSnapshot && profileSnapshot.role) || 'student',
+            displayName: name,
             profile: profileSnapshot || null,
             smartCoach: smartCoachData || null,
-            migratedAt: Date.now()
-          }, { merge: true }).then(function () {
-            saveSession({ mode: 'solo-cloud', role: (profileSnapshot && profileSnapshot.role) || 'student', profileId: profileSnapshot ? profileSnapshot.id : null, displayName: name, email: user.email, uid: uid });
-            return { ok: true, user: user, message: tr('upgrade_success') };
-          });
+            migratedAt: Date.now(),
+            updatedAt: Date.now()
+          }, { merge: true }).then(finalize);
         }
-        saveSession({ mode: 'solo-cloud', role: (profileSnapshot && profileSnapshot.role) || 'student', profileId: profileSnapshot ? profileSnapshot.id : null, displayName: name, email: user ? user.email : null, uid: uid });
-        return { ok: true, user: user, message: tr('upgrade_success') };
+        return finalize();
       })
       .catch(function (err) {
         return { ok: false, reason: 'firebase-error', message: (err && err.message) || tr('cloud_login_err') };
       });
+  }
+
+  function updateDisplayName(profileId, newName) {
+    const clean = String(newName || '').trim();
+    if (!clean) return { ok: false, reason: 'empty' };
+    try {
+      const st = ensureStateContainer();
+      const target = st.profiles.find(function (p) { return p.id === profileId; });
+      if (target) {
+        target.name = clean;
+        writeAppState(st);
+      }
+      const sess = getSession();
+      if (sess) {
+        sess.displayName = clean;
+        localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+      }
+      return { ok: true, name: clean };
+    } catch (e) {
+      return { ok: false };
+    }
   }
 
   function deleteAccountData(profileId) {
@@ -453,6 +497,7 @@
     loadCloudProfile: loadCloudProfile,
     syncCloudProfile: syncCloudProfile,
     upgradeLocalToCloud: upgradeLocalToCloud,
+    updateDisplayName: updateDisplayName,
     deleteAccountData: deleteAccountData
   };
 

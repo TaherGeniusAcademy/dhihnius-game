@@ -98,12 +98,18 @@
     return Math.round(n);
   }
 
-  function generateSingleProblem(opMode, subOption, mode) {
-    const effectiveOp = opMode === 'mixed'
-      ? ['mul', 'add', 'sub', 'div'][randInt(0, 3)]
-      : opMode;
+  function generateSingleProblem(opMode, subOption, mode, opsList) {
+    let effectiveOp = opMode;
+    if (Array.isArray(opsList) && opsList.length > 0) {
+      effectiveOp = opsList[randInt(0, opsList.length - 1)];
+    } else if (opMode === 'mixed') {
+      effectiveOp = ['mul', 'add', 'sub', 'div'][randInt(0, 3)];
+    }
 
-    const chosenTable = (opMode === 'mixed') ? null : parseTableFilter(subOption);
+    const isMulti = (opMode === 'mixed') || (Array.isArray(opsList) && opsList.length > 1);
+    const chosenTable = parseTableFilter(subOption);
+    // When multiple ops are selected, apply table filter cleanly to whichever op was picked!
+    void isMulti;
 
     if (effectiveOp === 'mul') {
       let a = 1, b = 1, isRecall = false;
@@ -183,6 +189,7 @@
         playerName: opts.playerName || tr('default_hero'),
         roundLabel: opts.roundLabel || tr('default_solo_label'),
         operation: opts.operation || 'mul',
+        operations: Array.isArray(opts.operations) ? opts.operations.slice() : null,
         subOption: opts.subOption || 'all',
         duration: duration,
         untimed: !!opts.untimed,
@@ -216,7 +223,7 @@
       let prob = null, key = '', guard = 0;
 
       do {
-        prob = generateSingleProblem(session.operation, session.subOption, session.mode);
+        prob = generateSingleProblem(session.operation, session.subOption, session.mode, session.operations);
         key = prob.op + ':' + prob.a + ':' + prob.b;
         guard++;
       } while (key === session.lastFactKey && guard < 12);
