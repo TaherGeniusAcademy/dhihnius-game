@@ -283,6 +283,16 @@
       playTone(840, 0, 0.045, 'square', 0.045);
     },
 
+    countdownBeep: function () {
+      playTone(660, 0, 0.11, 'sine', 0.14);
+    },
+
+    countdownGo: function () {
+      playTone(587.33, 0, 0.1, 'triangle', 0.18);
+      playTone(880, 0.09, 0.14, 'triangle', 0.2);
+      playTone(1174.66, 0.19, 0.28, 'sine', 0.22);
+    },
+
     finish: function () {
       playTone(523.25, 0, 0.14, 'triangle', 0.18);
       playTone(659.25, 0.12, 0.14, 'triangle', 0.18);

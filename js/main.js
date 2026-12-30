@@ -22,6 +22,7 @@
   const I18n = global.DhihniusI18n || null;
   const Auth = global.DhihniusAuth || null;
   const Coach = global.DhihniusCoach || null;
+  const SmartCoach = global.SmartCoach || null;
 
   function tr(key, vars) {
     if (I18n && typeof I18n.t === 'function') return I18n.t(key, vars);
@@ -115,6 +116,46 @@
   let activeSoloView = 'play';
   let currentProblemShownAt = 0;
   let dailyCountdownInterval = null;
+  let camCalibrationTimer = null;
+
+  function clearCamCalibration() {
+    if (camCalibrationTimer) {
+      clearTimeout(camCalibrationTimer);
+      camCalibrationTimer = null;
+    }
+    const ov = $('cam-countdown-overlay');
+    if (ov) ov.classList.add('hidden');
+    if (PoseTracker && typeof PoseTracker.setCalibrationMode === 'function') {
+      PoseTracker.setCalibrationMode(false);
+    }
+  }
+
+  function updateCalibBodyPill(detected) {
+    const pill = $('cam-countdown-body-pill');
+    if (!pill) return;
+    pill.textContent = detected ? tr('cam_cal_body_ok') : tr('cam_cal_body_wait');
+    pill.classList.toggle('ok', Boolean(detected));
+    pill.classList.toggle('wait', !detected);
+  }
+
+  function toggleMainDrawer(forceOpen) {
+    const drawer = $('game-menu-drawer');
+    const backdrop = $('game-menu-backdrop');
+    const btn = $('btn-main-menu');
+    if (!drawer || !backdrop) return;
+    const willOpen = (typeof forceOpen === 'boolean') ? forceOpen : drawer.classList.contains('hidden');
+    drawer.classList.toggle('hidden', !willOpen);
+    backdrop.classList.toggle('hidden', !willOpen);
+    if (btn) btn.setAttribute('aria-expanded', String(willOpen));
+  }
+
+  function syncHeaderViewSeg() {
+    const isSolo = isSoloModeScreen(currentScreen);
+    document.querySelectorAll('[data-hview]').forEach(function (btn) {
+      const v = btn.getAttribute('data-hview');
+      btn.classList.toggle('active', isSolo && currentScreen === 'solo-hub' && activeSoloView === v);
+    });
+  }
 
   function switchSoloView(viewId) {
     const clean = (viewId === 'stats' || viewId === 'mastery') ? viewId : 'play';
@@ -139,6 +180,7 @@
     if (clean === 'mastery') {
       renderAnalyticsDashboard(Shop.getActiveProfile());
     }
+    syncHeaderViewSeg();
   }
 
   // Delete modal targets (NO browser confirm() / alert()!)
@@ -222,13 +264,37 @@
     const profile = Shop.getActiveProfile();
     const showCoins = isSoloModeScreen(currentScreen);
 
-    // STRICT MODE SEPARATION: hide coins/shop button outside Solo Mode!
+    // STRICT MODE SEPARATION: hide coins/shop/solo pills outside Solo Mode!
     $('header-coins-btn').classList.toggle('hidden', !showCoins);
+    if ($('header-view-seg')) $('header-view-seg').classList.toggle('hidden', !showCoins);
+    if ($('header-progress-pill')) $('header-progress-pill').classList.toggle('hidden', !showCoins);
+    if ($('btn-header-badges')) $('btn-header-badges').classList.toggle('hidden', !showCoins);
+    if ($('drawer-solo-links')) $('drawer-solo-links').classList.toggle('hidden', !showCoins);
+
+    // Sync pill (Cloud vs Local)
+    const syncPill = $('header-sync-pill');
+    if (syncPill) {
+      const isCloud = Boolean(activeAppSession && activeAppSession.mode === 'solo-cloud');
+      syncPill.textContent = isCloud ? tr('sync_cloud_ok') : tr('sync_local_only');
+      syncPill.classList.toggle('sync-cloud', isCloud);
+      syncPill.classList.toggle('sync-local', !isCloud);
+    }
+
+    // Active theme name inside header pill
+    const hThemeLbl = $('header-theme-label');
+    if (hThemeLbl) hThemeLbl.textContent = tr('theme_' + Shop.getUiTheme());
+
     if (showCoins) {
       $('header-coins-value').textContent = String(profile.coins);
       const affordable = Shop.getAffordableUnownedCount();
       $('header-shop-dot').classList.toggle('hidden', affordable <= 0 || currentScreen === 'shop');
+      const mastered = Shop.getMasteredCount();
+      if ($('header-mastery-stars')) $('header-mastery-stars').textContent = mastered + '/10';
+      if ($('header-badges-count')) $('header-badges-count').textContent = mastered + '/10';
+      const kpi = Coach ? Coach.getOverallKPIs(profile) : { streak: 0 };
+      if ($('header-streak-fire')) $('header-streak-fire').textContent = String(kpi.streak || 0);
     }
+    syncHeaderViewSeg();
 
     $('mute-icon').textContent = Sound.isMuted() ? '🔇' : '🔊';
 
@@ -379,6 +445,7 @@
     });
 
     $('theme-popover').classList.add('hidden');
+    toggleMainDrawer(false);
     syncHeader();
 
     if (screenId === 'teacher-hub') {
@@ -637,11 +704,25 @@
       stopDailyCountdown();
     }
 
+    // Smart Mental Math Coach card (js/smart_coach.js — fluency tiers, inverse diagnosis, tricks, spaced repetition)
+    const smartMount = $('smart-coach-mount');
+    if (SmartCoach && smartMount) {
+      SmartCoach.renderCoachCard(smartMount, profile.id, function (rec) {
+        Sound.start();
+        launchTargetedSoloSession(rec.op, String(rec.table), 45, false, false);
+      });
+    }
+
     // Adaptive Coach Insights + 1-line Coach Tip Pill on Home/Play View
     const insights = Coach.buildCoachInsights(profile, tr);
     const tipLine = $('coach-tip-line');
-    if (tipLine && insights.messages && insights.messages[0]) {
-      tipLine.textContent = insights.messages[0].text;
+    if (tipLine) {
+      if (SmartCoach && !profile.isVirtual) {
+        const rec = SmartCoach.getRecommendation(profile.id);
+        tipLine.textContent = rec.tip || (insights.messages[0] ? insights.messages[0].text : '');
+      } else if (insights.messages && insights.messages[0]) {
+        tipLine.textContent = insights.messages[0].text;
+      }
     }
     const msgWrap = $('coach-messages-list');
     if (msgWrap) {
@@ -1159,17 +1240,72 @@
     mountStage(isCam ? 'play-stage-mount-cam' : 'play-stage-mount-mouse');
     updateCamRing('left', 0); updateCamRing('right', 0);
 
-    currentSession.running = true;
-    Sound.start();
-    displayNextProblem();
+    function beginQuestionLoop() {
+      if (!currentSession || currentScreen !== 'play') return;
+      currentSession.running = true;
+      displayNextProblem();
+      if (!currentSession.untimed) {
+        currentSession.timerId = setInterval(function () {
+          if (!currentSession || !currentSession.running) return;
+          currentSession.remaining = Math.max(0, currentSession.remaining - 1);
+          updateTimerUI();
+          if (currentSession.remaining > 0 && currentSession.remaining <= 5) Sound.tick();
+          if (currentSession.remaining <= 0) endActiveSession();
+        }, 1000);
+      }
+    }
+
+    function runCameraCalibrationCountdown() {
+      clearCamCalibration();
+      const ov = $('cam-countdown-overlay');
+      const numEl = $('cam-countdown-num');
+      if (!ov || !numEl) {
+        Sound.start();
+        beginQuestionLoop();
+        return;
+      }
+      PoseTracker.setCalibrationMode(true);
+      updateCalibBodyPill(PoseTracker.lastBodyDetected);
+      ov.classList.remove('hidden');
+
+      let step = 5;
+      function tickCountdown() {
+        if (!currentSession || currentScreen !== 'play') {
+          clearCamCalibration();
+          return;
+        }
+        if (step > 0) {
+          numEl.textContent = String(step);
+          numEl.classList.remove('pop-cd');
+          void numEl.offsetWidth;
+          numEl.classList.add('pop-cd');
+          Sound.countdownBeep();
+          step -= 1;
+          camCalibrationTimer = setTimeout(tickCountdown, 1000);
+        } else {
+          numEl.textContent = tr('cam_cal_go');
+          numEl.classList.remove('pop-cd');
+          void numEl.offsetWidth;
+          numEl.classList.add('pop-cd');
+          Sound.countdownGo();
+          camCalibrationTimer = setTimeout(function () {
+            clearCamCalibration();
+            beginQuestionLoop();
+          }, 700);
+        }
+      }
+      tickCountdown();
+    }
 
     // Persistent Camera Stream: reuses warm stream if already granted!
     if (isCam) {
       $('cam-error-box').classList.add('hidden');
       PoseTracker.start({
+        calibrationMode: true,
         videoEl: $('pose-video'),
         canvasEl: $('pose-overlay-canvas'),
         onStatus: function (txt) { $('pose-status-pill').textContent = txt; },
+        onBodyDetected: function (detected) { updateCalibBodyPill(detected); },
         onProgress: function (side, progress) { updateCamRing(side, progress); },
         onSelect: function (side) {
           if (!currentSession || !currentSession.running || currentSession.locked) return;
@@ -1182,16 +1318,11 @@
           $('pose-status-pill').textContent = tr('cam_unavailable');
         }
       });
-    }
-
-    if (!currentSession.untimed) {
-      currentSession.timerId = setInterval(function () {
-        if (!currentSession || !currentSession.running) return;
-        currentSession.remaining = Math.max(0, currentSession.remaining - 1);
-        updateTimerUI();
-        if (currentSession.remaining > 0 && currentSession.remaining <= 5) Sound.tick();
-        if (currentSession.remaining <= 0) endActiveSession();
-      }, 1000);
+      // Always start the friendly 5-second calibration countdown BEFORE starting question timer!
+      runCameraCalibrationCountdown();
+    } else {
+      Sound.start();
+      beginQuestionLoop();
     }
   }
 
@@ -1238,7 +1369,46 @@
 
   function displayNextProblem() {
     if (!currentSession || !currentSession.running) return;
-    const prob = GameEngine.nextProblem(currentSession);
+    let prob = GameEngine.nextProblem(currentSession);
+
+    // Prioritize due Spaced Repetition facts from SmartCoach in Solo mode (~35% chance)
+    if (SmartCoach && currentSession.mode === 'solo' && Math.random() < 0.35) {
+      const profile = Shop.getActiveProfile();
+      if (profile && !profile.isVirtual) {
+        const due = SmartCoach.getNextSpacedQuestion(profile.id, currentSession.operation);
+        if (due && due.answer !== undefined) {
+          const sym = due.op === 'mul' ? '×' : (due.op === 'add' ? '+' : (due.op === 'sub' ? '-' : '÷'));
+          const optCount = currentSession.controlMode === 'camera' ? 2 : 4;
+          const opts = [Number(due.answer)];
+          const seen = {}; seen[Number(due.answer)] = true;
+          let guard = 0;
+          while (opts.length < optCount && guard < 40) {
+            guard++;
+            const delta = Math.floor(Math.random() * 9) - 4;
+            const cand = Math.max(1, Number(due.answer) + (delta === 0 ? 2 : delta));
+            if (!seen[cand]) { seen[cand] = true; opts.push(cand); }
+          }
+          for (let i = opts.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = opts[i]; opts[i] = opts[j]; opts[j] = tmp;
+          }
+          prob = {
+            op: due.op,
+            symbol: sym,
+            a: Number(due.a),
+            b: Number(due.b),
+            answer: Number(due.answer),
+            tableKey: Number(due.table) || Number(due.a) || 1,
+            isRecall: true,
+            bridgeHint: due.op === 'div' ? (due.b + ' × ' + due.answer + ' = ' + due.a)
+              : (due.op === 'sub' ? (due.b + ' + ' + due.answer + ' = ' + due.a) : null),
+            options: opts
+          };
+          currentSession.currentProblem = prob;
+        }
+      }
+    }
+
     currentSession.locked = false;
     currentProblemShownAt = performance.now();
 
@@ -1277,22 +1447,37 @@
     const result = GameEngine.evaluateAnswer(currentSession, chosenValue);
     if (!result) return;
 
-    // Accumulate response time and record into full analytics + daily challenge tracker (solo mode only!)
+    // Accumulate response time and record into full analytics + SmartCoach + daily challenge tracker (solo mode only!)
     currentSession.totalResponseMs = (currentSession.totalResponseMs || 0) + responseTimeMs;
     let dailyCompletedNow = false;
-    if (Coach && currentSession.mode === 'solo' && answeredProb) {
-      const cRes = Coach.recordAnswer(
-        Shop.getActiveProfile(),
-        answeredProb,
-        result.isCorrect,
-        responseTimeMs,
-        Boolean(currentSession.isDailyChallenge)
-      );
-      if (cRes && cRes.dailyCompletedNow) {
-        dailyCompletedNow = true;
-        currentSession.coinsEarned = (currentSession.coinsEarned || 0) + cRes.reward;
-        Sound.mastery();
-        showToast(tr('daily_completed_toast', { n: cRes.reward }), 'gold');
+    if (currentSession.mode === 'solo' && answeredProb) {
+      const activeProf = Shop.getActiveProfile();
+      if (SmartCoach && activeProf && !activeProf.isVirtual) {
+        SmartCoach.recordAttempt(
+          activeProf.id,
+          answeredProb.op,
+          answeredProb.tableKey || answeredProb.a,
+          answeredProb.a,
+          answeredProb.b,
+          answeredProb.answer,
+          result.isCorrect,
+          responseTimeMs / 1000
+        );
+      }
+      if (Coach) {
+        const cRes = Coach.recordAnswer(
+          activeProf,
+          answeredProb,
+          result.isCorrect,
+          responseTimeMs,
+          Boolean(currentSession.isDailyChallenge)
+        );
+        if (cRes && cRes.dailyCompletedNow) {
+          dailyCompletedNow = true;
+          currentSession.coinsEarned = (currentSession.coinsEarned || 0) + cRes.reward;
+          Sound.mastery();
+          showToast(tr('daily_completed_toast', { n: cRes.reward }), 'gold');
+        }
       }
     }
 
@@ -1366,6 +1551,7 @@
   function pauseActiveSession() {
     clearTimeout(nextProblemTimeout);
     clearTimeout(feedbackTimeout);
+    clearCamCalibration();
     hideHugeEquation();
     Sound.stopSpeech();
     if (currentSession) {
@@ -1648,6 +1834,35 @@
     // Header Logout / Back to Entry button (preserves local profiles/coins!)
     const logoutBtn = $('btn-logout');
     if (logoutBtn) logoutBtn.addEventListener('click', backToEntryPage);
+
+    // Slide-out Menu Drawer + Header Quick Action Pills
+    const btnMainMenu = $('btn-main-menu');
+    if (btnMainMenu) btnMainMenu.addEventListener('click', function () { Sound.click(); toggleMainDrawer(); });
+    const btnCloseMenu = $('btn-close-menu');
+    if (btnCloseMenu) btnCloseMenu.addEventListener('click', function () { Sound.click(); toggleMainDrawer(false); });
+    const menuBackdrop = $('game-menu-backdrop');
+    if (menuBackdrop) menuBackdrop.addEventListener('click', function () { toggleMainDrawer(false); });
+    const btnDrawerLogout = $('btn-drawer-logout');
+    if (btnDrawerLogout) btnDrawerLogout.addEventListener('click', function () { toggleMainDrawer(false); backToEntryPage(); });
+    const btnDrawerFs = $('btn-drawer-fullscreen');
+    if (btnDrawerFs) btnDrawerFs.addEventListener('click', function () { toggleMainDrawer(false); $('btn-fullscreen').click(); });
+    const btnHeaderBadges = $('btn-header-badges');
+    if (btnHeaderBadges) {
+      btnHeaderBadges.addEventListener('click', function () {
+        Sound.click();
+        showScreen('solo-hub');
+        switchSoloView('mastery');
+      });
+    }
+    document.querySelectorAll('[data-hview]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const targetView = btn.getAttribute('data-hview');
+        Sound.click();
+        toggleMainDrawer(false);
+        showScreen('solo-hub');
+        switchSoloView(targetView);
+      });
+    });
 
     // Header brand button navigates to role's primary dashboard (index.html is the single Home page!)
     $('btn-home').addEventListener('click', function () {

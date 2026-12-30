@@ -530,7 +530,23 @@
       solo_play_start_big: 'ابدأ التدريب ▶',
       coach_view_stats_cta: 'عرض الإحصائيات ←',
       mastery_view_title: '🗺️ الإتقان والمهام والشارات',
-      btn_signout_short: '🔄 تبديل الحساب'
+      btn_signout_short: '🔄 تبديل الحساب',
+      header_subtitle: '1–10 • 4 عمليات • كاميرا 2D/3D • تدريب ذكي',
+      sync_cloud_ok: '☁️ سحابي متزامن',
+      sync_local_only: '💾 حفظ محلي',
+      autosave_ok: '✓ حفظ آلي',
+      menu_btn: 'القائمة',
+      menu_title: 'قائمة ذِهْنيوس',
+      header_home_short: 'الرئيسية',
+      hseg_play: '🎮 اللعب',
+      hseg_stats: '📊 الإحصائيات',
+      hseg_mastery: '🗺️ الخريطة والشارات',
+      hseg_avatar: '🎨 الأفاتار',
+      cam_cal_title: 'تجهيز الكاميرا — استعد!',
+      cam_cal_body_ok: '🟢 تم التعرّف على الجسم — استعد!',
+      cam_cal_body_wait: '🟡 قف أمام الكاميرا بوضوح...',
+      cam_cal_go: 'انطلق!',
+      cam_cal_hint: 'ارفع يدك اليسرى أو اليمنى لاختيار الإجابة'
     },
 
     en: {
@@ -1007,7 +1023,23 @@
       solo_play_start_big: 'Start Practice ▶',
       coach_view_stats_cta: 'View Stats →',
       mastery_view_title: '🗺️ Mastery, Quests & Badges',
-      btn_signout_short: '🔄 Switch'
+      btn_signout_short: '🔄 Switch',
+      header_subtitle: '1–10 • 4 Ops • 2D/3D Camera • Smart Coach',
+      sync_cloud_ok: '☁️ Cloud Synced',
+      sync_local_only: '💾 Local Save',
+      autosave_ok: '✓ Auto-save',
+      menu_btn: 'Menu',
+      menu_title: 'Dhihnius Menu',
+      header_home_short: 'Home',
+      hseg_play: '🎮 Play',
+      hseg_stats: '📊 Stats',
+      hseg_mastery: '🗺️ Map & Badges',
+      hseg_avatar: '🎨 Avatar',
+      cam_cal_title: 'Camera Calibration — Get Ready!',
+      cam_cal_body_ok: '🟢 Body Detected — Get Ready!',
+      cam_cal_body_wait: '🟡 Stand clearly in front of the camera...',
+      cam_cal_go: 'GO!',
+      cam_cal_hint: 'Raise your left or right hand to pick an answer'
     },
 
     fr: {
@@ -1484,7 +1516,23 @@
       solo_play_start_big: 'Commencer ▶',
       coach_view_stats_cta: 'Voir stats →',
       mastery_view_title: '🗺️ Maîtrise, Missions & Badges',
-      btn_signout_short: '🔄 Changer'
+      btn_signout_short: '🔄 Changer',
+      header_subtitle: '1–10 • 4 Opér. • Caméra 2D/3D • Coach',
+      sync_cloud_ok: '☁️ Cloud synchro',
+      sync_local_only: '💾 Sauvegarde locale',
+      autosave_ok: '✓ Auto-save',
+      menu_btn: 'Menu',
+      menu_title: 'Menu Dhihnius',
+      header_home_short: 'Accueil',
+      hseg_play: '🎮 Jouer',
+      hseg_stats: '📊 Stats',
+      hseg_mastery: '🗺️ Carte & Badges',
+      hseg_avatar: '🎨 Avatar',
+      cam_cal_title: 'Calibrage caméra — Préparez-vous !',
+      cam_cal_body_ok: '🟢 Corps détecté — Prêt !',
+      cam_cal_body_wait: '🟡 Placez-vous face à la caméra...',
+      cam_cal_go: 'C’EST PARTI !',
+      cam_cal_hint: 'Levez la main gauche ou droite pour répondre'
     },
 
     de: {
@@ -1961,7 +2009,23 @@
       solo_play_start_big: 'Training starten ▶',
       coach_view_stats_cta: 'Statistiken →',
       mastery_view_title: '🗺️ Meister, Missionen & Abzeichen',
-      btn_signout_short: '🔄 Wechseln'
+      btn_signout_short: '🔄 Wechseln',
+      header_subtitle: '1–10 • 4 Arten • 2D/3D Kamera • Coach',
+      sync_cloud_ok: '☁️ Cloud aktiv',
+      sync_local_only: '💾 Lokal gespeichert',
+      autosave_ok: '✓ Auto-Speichern',
+      menu_btn: 'Menü',
+      menu_title: 'Dhihnius Menü',
+      header_home_short: 'Start',
+      hseg_play: '🎮 Spielen',
+      hseg_stats: '📊 Statistik',
+      hseg_mastery: '🗺️ Karte & Abzeichen',
+      hseg_avatar: '🎨 Avatar',
+      cam_cal_title: 'Kamera-Check — Mach dich bereit!',
+      cam_cal_body_ok: '🟢 Körper erkannt — Bereit!',
+      cam_cal_body_wait: '🟡 Stell dich klar vor die Kamera...',
+      cam_cal_go: 'LOS!',
+      cam_cal_hint: 'Hebe links oder rechts deine Hand'
     },
 
     ja: {
@@ -2438,7 +2502,23 @@
       solo_play_start_big: '練習スタート ▶',
       coach_view_stats_cta: '統計を見る →',
       mastery_view_title: '🗺️ 習熟・ミッション・バッジ',
-      btn_signout_short: '🔄 切替'
+      btn_signout_short: '🔄 切替',
+      header_subtitle: '1–10 • 4演算 • 2D/3Dカメラ • コーチ',
+      sync_cloud_ok: '☁️ クラウド同期',
+      sync_local_only: '💾 ローカル保存',
+      autosave_ok: '✓ 自動保存',
+      menu_btn: 'メニュー',
+      menu_title: 'Dhihnius メニュー',
+      header_home_short: 'ホーム',
+      hseg_play: '🎮 プレイ',
+      hseg_stats: '📊 統計',
+      hseg_mastery: '🗺️ マップ・バッジ',
+      hseg_avatar: '🎨 アバター',
+      cam_cal_title: 'カメラ調整 — 準備して！',
+      cam_cal_body_ok: '🟢 体を検出しました — 準備OK！',
+      cam_cal_body_wait: '🟡 カメラの前に立ってください...',
+      cam_cal_go: 'スタート！',
+      cam_cal_hint: '左手または右手を上げて回答しよう'
     },
 
     zh: {
@@ -2915,7 +2995,23 @@
       solo_play_start_big: '开始练习 ▶',
       coach_view_stats_cta: '查看统计 →',
       mastery_view_title: '🗺️ 掌握图、任务与徽章',
-      btn_signout_short: '🔄 切换'
+      btn_signout_short: '🔄 切换',
+      header_subtitle: '1–10 • 四则运算 • 2D/3D摄像头 • 教练',
+      sync_cloud_ok: '☁️ 云端已同步',
+      sync_local_only: '💾 本地保存',
+      autosave_ok: '✓ 自动保存',
+      menu_btn: '菜单',
+      menu_title: 'Dhihnius 菜单',
+      header_home_short: '首页',
+      hseg_play: '🎮 开始',
+      hseg_stats: '📊 统计',
+      hseg_mastery: '🗺️ 地图与徽章',
+      hseg_avatar: '🎨 形象',
+      cam_cal_title: '摄像头校准 — 准备好！',
+      cam_cal_body_ok: '🟢 已识别身体 — 准备就绪！',
+      cam_cal_body_wait: '🟡 请清晰地站在摄像头前...',
+      cam_cal_go: '出发！',
+      cam_cal_hint: '举起左手或右手选择答案'
     },
 
     tr: {
@@ -3392,7 +3488,23 @@
       solo_play_start_big: 'Antrenmana Başla ▶',
       coach_view_stats_cta: 'İstatistikler →',
       mastery_view_title: '🗺️ Ustalık, Görevler & Rozetler',
-      btn_signout_short: '🔄 Değiştir'
+      btn_signout_short: '🔄 Değiştir',
+      header_subtitle: '1–10 • 4 İşlem • 2D/3D Kamera • Koç',
+      sync_cloud_ok: '☁️ Bulut Eşitlendi',
+      sync_local_only: '💾 Yerel Kayıt',
+      autosave_ok: '✓ Otomatik Kayıt',
+      menu_btn: 'Menü',
+      menu_title: 'Dhihnius Menü',
+      header_home_short: 'Ana Sayfa',
+      hseg_play: '🎮 Oyna',
+      hseg_stats: '📊 İstatistik',
+      hseg_mastery: '🗺️ Harita & Rozet',
+      hseg_avatar: '🎨 Avatar',
+      cam_cal_title: 'Kamera Ayarı — Hazırlan!',
+      cam_cal_body_ok: '🟢 Vücut Algılandı — Hazır!',
+      cam_cal_body_wait: '🟡 Kameranın önünde net dur...',
+      cam_cal_go: 'BAŞLA!',
+      cam_cal_hint: 'Cevaplamak için sol veya sağ elini kaldır'
     }
   };
 

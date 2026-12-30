@@ -32,7 +32,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="style.css?v=20261230e" />
+  <link rel="stylesheet" href="style.css?v=20261230f" />
 </head>
 <body data-page-title-key="doc_title_game">
   <!-- Decorative subtle background blobs -->
@@ -61,40 +61,47 @@
     </div>
   </div>
 
-  <!-- Persistent App Header -->
-  <header class="app-header">
-    <div class="header-inner">
-      <button type="button" id="btn-home" class="brand-btn" data-i18n-title="tt_home" title="العودة للرئيسية">
-        <span class="brand-icon brand-logo-box" aria-hidden="true"><img src="assets/genius-academy-logo.png" alt="Genius Academy" class="brand-logo-img" /></span>
-        <span class="brand-text">
-          <strong data-i18n="brand_name">ذِهْنيوس | Dhihnius</strong>
-          <small data-i18n="brand_tagline">عبقريتك في حركتك!</small>
-        </span>
-      </button>
-
-      <div class="header-controls">
-        <!-- Explicit Stop Camera Button (ONLY shown while singleton stream is active) -->
-        <button type="button" id="btn-stop-camera-header" class="header-cam-stop hidden" data-i18n-title="btn_stop_cam_title" title="إيقاف الكاميرا وتحريرها">
-          <span data-i18n="btn_stop_cam">إيقاف الكاميرا 📷</span>
+  <!-- Persistent Robot-Coder-Style Two-Row App Header -->
+  <header class="app-header rc-header">
+    <div class="rc-header-inner">
+      <!-- Row 1: Circular Brand/Avatar Badge + Title + Opposite Sync/Autosave Status Pills -->
+      <div class="rc-header-top">
+        <button type="button" id="btn-home" class="rc-brand-btn" data-i18n-title="tt_home" title="العودة للرئيسية">
+          <span class="rc-avatar-ring">
+            <img src="assets/genius-academy-logo.png" alt="Genius Academy" class="rc-avatar-img" />
+            <span class="rc-online-dot" aria-hidden="true"></span>
+          </span>
+          <span class="rc-brand-text">
+            <strong data-i18n="brand_name">ذِهْنيوس | Dhihnius</strong>
+            <small data-i18n="header_subtitle">1–10 • 4 عمليات • كاميرا 2D/3D • تدريب ذكي</small>
+          </span>
         </button>
 
-        <!-- Active Profile / Coins Pill (STRICTLY SOLO MODE ONLY) -->
-        <button type="button" id="header-coins-btn" class="header-pill coins-pill hidden" data-i18n-title="tt_coins" title="فتح متجر المكافآت">
-          <span class="coin-emoji" aria-hidden="true">🪙</span>
-          <span id="header-coins-value">0</span>
-          <span id="header-shop-dot" class="shop-alert-dot hidden" title="New items available">✨</span>
+        <div class="rc-status-stack">
+          <span id="header-sync-pill" class="rc-status-pill sync-local" data-i18n="sync_local_only">💾 حفظ محلي</span>
+          <span id="header-autosave-pill" class="rc-status-pill autosave-ok" data-i18n="autosave_ok">✓ حفظ آلي</span>
+        </div>
+      </div>
+
+      <!-- Row 2: Action Pill Bar (scrollable on desktop/tablet, compact on mobile with Menu drawer!) -->
+      <div class="rc-action-bar">
+        <button type="button" id="btn-main-menu" class="rc-pill-btn rc-menu-btn" aria-expanded="false" aria-controls="game-menu-drawer">
+          <span aria-hidden="true">☰</span>
+          <span data-i18n="menu_btn">القائمة</span>
         </button>
 
         <!-- 7-Language Dropdown Switcher -->
         <div class="lang-switcher-wrap">
-          <button type="button" id="lang-switcher-btn" class="header-lang-btn" aria-label="Select Language"></button>
+          <button type="button" id="lang-switcher-btn" class="header-lang-btn rc-pill-btn" aria-label="Select Language"></button>
           <div id="lang-switcher-menu" class="lang-dropdown-popover hidden" role="menu"></div>
         </div>
 
-        <!-- Global UI Color Theme Switcher -->
-        <div class="theme-switcher-wrap">
-          <button type="button" id="btn-theme-menu" class="icon-btn" data-i18n-title="theme_title" title="تغيير لون الواجهة" aria-label="Change Theme" aria-expanded="false">
+        <!-- Theme Selector Pill -->
+        <div class="theme-switcher-wrap rc-desktop-pill">
+          <button type="button" id="btn-theme-menu" class="rc-pill-btn rc-theme-pill" data-i18n-title="theme_title" title="تغيير لون الواجهة" aria-label="Change Theme" aria-expanded="false">
             <span aria-hidden="true">🎨</span>
+            <span id="header-theme-label" data-i18n="theme_light">النهاري</span>
+            <span class="lang-btn-caret" aria-hidden="true">▾</span>
           </button>
           <div id="theme-popover" class="theme-popover hidden" role="menu" aria-label="Themes">
             <div class="theme-popover-title" data-i18n="theme_label">المظهر</div>
@@ -109,15 +116,55 @@
           </div>
         </div>
 
+        <!-- Home / Entry Page Pill -->
+        <button type="button" id="btn-logout" class="rc-pill-btn rc-desktop-pill" data-i18n-title="btn_logout" title="تسجيل الخروج / الصفحة الرئيسية">
+          <span aria-hidden="true">🏠</span>
+          <span data-i18n="header_home_short">الرئيسية</span>
+        </button>
+
+        <!-- Segmented Quick View Group (Desktop/Tablet) -->
+        <div id="header-view-seg" class="rc-seg-group rc-desktop-pill hidden" role="group">
+          <button type="button" class="rc-seg-btn active" data-hview="play" data-i18n="hseg_play">🎮 اللعب</button>
+          <button type="button" class="rc-seg-btn" data-hview="stats" data-i18n="hseg_stats">📊 الإحصائيات</button>
+          <button type="button" class="rc-seg-btn" data-hview="mastery" data-i18n="hseg_mastery">🗺️ الخريطة والشارات</button>
+          <button type="button" class="rc-seg-btn" data-nav="avatar-studio" data-i18n="hseg_avatar">🎨 الأفاتار</button>
+        </div>
+
+        <!-- Progress Stars & Streak Pill -->
+        <div id="header-progress-pill" class="rc-pill-btn rc-progress-pill rc-desktop-pill hidden">
+          <span>⭐ <strong id="header-mastery-stars">0/10</strong></span>
+          <span class="rc-sep">|</span>
+          <span>🔥 <strong id="header-streak-fire">0</strong></span>
+        </div>
+
+        <!-- Explicit Stop Camera Button (ONLY shown while singleton stream is active) -->
+        <button type="button" id="btn-stop-camera-header" class="header-cam-stop hidden" data-i18n-title="btn_stop_cam_title" title="إيقاف الكاميرا وتحريرها">
+          <span data-i18n="btn_stop_cam">إيقاف الكاميرا 📷</span>
+        </button>
+
+        <!-- Soft Gold Shop + Coins Pill (SOLO MODE ONLY) -->
+        <button type="button" id="header-coins-btn" class="rc-pill-btn rc-shop-pill hidden" data-i18n-title="tt_coins" title="فتح متجر المكافآت">
+          <span aria-hidden="true">🛍️</span>
+          <span class="rc-shop-lbl" data-i18n="solo_shop_short">المتجر</span>
+          <span class="rc-coins-chip">🪙 <span id="header-coins-value">0</span></span>
+          <span id="header-shop-dot" class="shop-alert-dot hidden" title="New items available">✨</span>
+        </button>
+
+        <!-- Badges Pill (SOLO MODE ONLY) -->
+        <button type="button" id="btn-header-badges" class="rc-pill-btn rc-badges-pill rc-desktop-pill hidden">
+          <span>🏅</span>
+          <span id="header-badges-count">0/10</span>
+        </button>
+
         <!-- Dual Rendering Mode Toggle (2D / 3D) -->
-        <div class="render-toggle" role="group" aria-label="Render Mode">
+        <div class="render-toggle rc-desktop-pill" role="group" aria-label="Render Mode">
           <button type="button" class="toggle-opt" data-render="2d" id="btn-render-2d">2D</button>
           <button type="button" class="toggle-opt active" data-render="3d" id="btn-render-3d">3D</button>
           <span class="toggle-thumb" aria-hidden="true"></span>
         </div>
 
         <!-- Smartboard Fullscreen Toggle -->
-        <button type="button" id="btn-fullscreen" class="icon-btn" data-i18n-title="tt_fullscreen" title="ملء الشاشة للسبورة الذكية" aria-label="Fullscreen">
+        <button type="button" id="btn-fullscreen" class="icon-btn rc-desktop-pill" data-i18n-title="tt_fullscreen" title="ملء الشاشة للسبورة الذكية" aria-label="Fullscreen">
           <span id="fullscreen-icon">⛶</span>
         </button>
 
@@ -125,15 +172,50 @@
         <button type="button" id="btn-mute" class="icon-btn" data-i18n-title="tt_mute" title="كتم / تشغيل الصوت" aria-label="Mute">
           <span id="mute-icon">🔊</span>
         </button>
-
-        <!-- Logout / Back to Entry Page (clears ONLY session flag, keeps profiles/coins!) -->
-        <button type="button" id="btn-logout" class="header-logout-btn" data-i18n-title="btn_logout" title="تسجيل الخروج / الصفحة الرئيسية">
-          <span aria-hidden="true">🚪</span>
-          <span class="logout-label" data-i18n="btn_logout_short">خروج</span>
-        </button>
       </div>
     </div>
   </header>
+
+  <!-- Compact Slide-Out Mobile & Quick Actions Drawer -->
+  <div id="game-menu-backdrop" class="rc-drawer-backdrop hidden"></div>
+  <aside id="game-menu-drawer" class="rc-drawer hidden" aria-label="Menu">
+    <div class="rc-drawer-head">
+      <div class="rc-drawer-brand">
+        <img src="assets/genius-academy-logo.png" alt="Logo" />
+        <strong data-i18n="menu_title">قائمة ذِهْنيوس</strong>
+      </div>
+      <button type="button" id="btn-close-menu" class="rc-drawer-close" aria-label="Close">✕</button>
+    </div>
+    <div class="rc-drawer-body">
+      <div id="drawer-solo-links" class="rc-drawer-grid">
+        <button type="button" class="rc-drawer-item" data-hview="play" data-i18n="hseg_play">🎮 اللعب</button>
+        <button type="button" class="rc-drawer-item" data-hview="stats" data-i18n="hseg_stats">📊 الإحصائيات</button>
+        <button type="button" class="rc-drawer-item" data-hview="mastery" data-i18n="hseg_mastery">🗺️ الخريطة والشارات</button>
+        <button type="button" class="rc-drawer-item" data-nav="avatar-studio" data-i18n="hseg_avatar">🎨 الأفاتار</button>
+        <button type="button" class="rc-drawer-item" data-nav="shop" data-i18n="solo_shop_short">🛍️ المتجر</button>
+        <button type="button" class="rc-drawer-item" id="btn-drawer-fullscreen" data-i18n="tt_fullscreen">⛶ ملء الشاشة</button>
+      </div>
+      <div class="rc-drawer-section">
+        <div class="rc-drawer-label" data-i18n="cls_render_label">2D / 3D</div>
+        <div class="rc-drawer-row">
+          <button type="button" class="rc-drawer-chip" data-render-pick="2d">▦ 2D</button>
+          <button type="button" class="rc-drawer-chip" data-render-pick="3d">🧊 3D</button>
+        </div>
+      </div>
+      <div class="rc-drawer-section">
+        <div class="rc-drawer-label" data-i18n="theme_label">المظهر</div>
+        <div class="rc-drawer-themes">
+          <button type="button" class="theme-opt" data-ui-theme-pick="light"><span class="swatch sw-light"></span><span data-i18n="theme_light">النهاري</span></button>
+          <button type="button" class="theme-opt" data-ui-theme-pick="dark"><span class="swatch sw-dark"></span><span data-i18n="theme_dark">الليلي</span></button>
+          <button type="button" class="theme-opt" data-ui-theme-pick="ocean"><span class="swatch sw-ocean"></span><span data-i18n="theme_ocean">المحيط</span></button>
+          <button type="button" class="theme-opt" data-ui-theme-pick="forest"><span class="swatch sw-forest"></span><span data-i18n="theme_forest">الغابة</span></button>
+          <button type="button" class="theme-opt" data-ui-theme-pick="sunset"><span class="swatch sw-sunset"></span><span data-i18n="theme_sunset">غروب الشمس</span></button>
+          <button type="button" class="theme-opt" data-ui-theme-pick="neon"><span class="swatch sw-neon"></span><span data-i18n="theme_neon">النيون</span></button>
+        </div>
+      </div>
+      <button type="button" id="btn-drawer-logout" class="btn btn-danger-soft btn-block" data-i18n="btn_logout">🚪 تسجيل الخروج / الصفحة الرئيسية</button>
+    </div>
+  </aside>
 
   <main class="app-main">
     <!-- Fallback link if someone opens game.html without an active session -->
@@ -596,6 +678,9 @@
             </div>
           </div>
 
+          <!-- Smart Mental Math Coach (Fluency Tiers + Inverse Diagnosis + Strategies + Spaced Repetition) -->
+          <div id="smart-coach-mount" class="no-print"></div>
+
           <!-- Adaptive Smart Coach Insights & Level-Up Challenges -->
           <div class="coach-card no-print">
             <h4 data-i18n="coach_title">🤖 مدربك الذكي وتحديات رفع المستوى</h4>
@@ -844,6 +929,15 @@
 
       <!-- Arena: Camera Mode (TRUE MIRROR MODE — strictly dir="ltr" in ALL 7 languages!) -->
       <div id="arena-camera" class="play-arena arena-camera hidden" dir="ltr">
+        <!-- 5-Second Camera Calibration Countdown Overlay -->
+        <div id="cam-countdown-overlay" class="cam-countdown-overlay hidden" role="status" aria-live="assertive">
+          <div class="cam-cd-card">
+            <div class="cam-cd-title" data-i18n="cam_cal_title">تجهيز الكاميرا — استعد!</div>
+            <div id="cam-countdown-num" class="cam-cd-num">5</div>
+            <div id="cam-countdown-body-pill" class="cam-cd-body-pill wait" data-i18n="cam_cal_body_wait">🟡 قف أمام الكاميرا بوضوح...</div>
+            <div class="cam-cd-hint" data-i18n="cam_cal_hint">ارفع يدك اليسرى أو اليمنى لاختيار الإجابة</div>
+          </div>
+        </div>
         <button type="button" class="cam-answer-card cam-left" id="cam-card-left" data-side="left">
           <svg class="confirm-ring" viewBox="0 0 120 120" aria-hidden="true">
             <circle class="ring-track" cx="60" cy="60" r="52"></circle>
@@ -1026,20 +1120,21 @@
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous" defer></script>
 
   <!-- Shared i18n, Catalog Translations & Session Auth -->
-  <script src="js/i18n.js?v=20261230e" defer></script>
-  <script src="js/i18n_catalog.js?v=20261230e" defer></script>
-  <script src="js/auth.js?v=20261230e" defer></script>
+  <script src="js/i18n.js?v=20261230f" defer></script>
+  <script src="js/i18n_catalog.js?v=20261230f" defer></script>
+  <script src="js/auth.js?v=20261230f" defer></script>
 
   <!-- Modular App Scripts (classic scripts so file:// works without a server!) -->
-  <script src="js/audio.js?v=20261230e" defer></script>
-  <script src="js/avatarBuilder.js?v=20261230e" defer></script>
-  <script src="js/shop.js?v=20261230e" defer></script>
-  <script src="js/coach.js?v=20261230e" defer></script>
-  <script src="js/renderer2d.js?v=20261230e" defer></script>
-  <script src="js/renderer3d.js?v=20261230e" defer></script>
-  <script src="js/pose.js?v=20261230e" defer></script>
-  <script src="js/game.js?v=20261230e" defer></script>
-  <script src="js/classroom.js?v=20261230e" defer></script>
-  <script src="js/main.js?v=20261230e" defer></script>
+  <script src="js/audio.js?v=20261230f" defer></script>
+  <script src="js/avatarBuilder.js?v=20261230f" defer></script>
+  <script src="js/shop.js?v=20261230f" defer></script>
+  <script src="js/coach.js?v=20261230f" defer></script>
+  <script src="js/smart_coach.js?v=20261230f" defer></script>
+  <script src="js/renderer2d.js?v=20261230f" defer></script>
+  <script src="js/renderer3d.js?v=20261230f" defer></script>
+  <script src="js/pose.js?v=20261230f" defer></script>
+  <script src="js/game.js?v=20261230f" defer></script>
+  <script src="js/classroom.js?v=20261230f" defer></script>
+  <script src="js/main.js?v=20261230f" defer></script>
 </body>
 </html>

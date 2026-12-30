@@ -981,4 +981,28 @@ button {
   .topbar-inner {
     padding: 10px 12px;
   }
+  .topbar-pill-btn,
+  .seg-tab-btn,
+  .role-btn,
+  .btn-solid-blue,
+  .btn-solid-green,
+  .google-btn,
+  .classroom-quick-btn {
+    min-height: 44px;
+  }
+  .hero-logo-box {
+    width: 92px;
+    height: 92px;
+  }
+  .countries-chips-list {
+    justify-content: center;
+  }
+  .hero-footer {
+    flex-direction: column;
+    text-align: center;
+  }
+  .fb-page-btn {
+    width: 100%;
+    justify-content: center;
+  }
 }

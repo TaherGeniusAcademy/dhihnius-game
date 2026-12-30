@@ -49,6 +49,8 @@
     overlayCtx: null,
 
     detectionPaused: true,
+    calibrationMode: false,
+    lastBodyDetected: false,
     loopRunning: false,
     processing: false,
     rafId: null,
@@ -63,7 +65,8 @@
       onSelect: null,
       onStatus: null,
       onError: null,
-      onCameraState: null
+      onCameraState: null,
+      onBodyDetected: null
     },
 
     hasLiveStream: function () {
@@ -235,8 +238,10 @@
         onSelect: opts.onSelect || null,
         onStatus: opts.onStatus || null,
         onError: opts.onError || null,
-        onCameraState: opts.onCameraState || this.callbacks.onCameraState
+        onCameraState: opts.onCameraState || this.callbacks.onCameraState,
+        onBodyDetected: opts.onBodyDetected || null
       };
+      this.calibrationMode = Boolean(opts.calibrationMode);
 
       this.overlayCanvas = opts.canvasEl || null;
       this.overlayCtx = this.overlayCanvas ? this.overlayCanvas.getContext('2d') : null;
@@ -272,6 +277,14 @@
         if (!this.hasLiveStream() || !this.poseInstance) return;
         this._setStatus(tr('cam_status_ready'));
         this._startLoop();
+      }
+    },
+
+    setCalibrationMode: function (flag) {
+      this.calibrationMode = Boolean(flag);
+      if (!this.calibrationMode) {
+        this._resetHold();
+        this.requireNeutral = false;
       }
     },
 
@@ -382,6 +395,8 @@
 
       const lms = results && results.poseLandmarks;
       if (!lms) {
+        this.lastBodyDetected = false;
+        if (this.callbacks.onBodyDetected) this.callbacks.onBodyDetected(false);
         this._resetHold();
         this._drawOverlay(null, null, 0);
         this._setStatus(tr('cam_status_stand'));
@@ -390,6 +405,18 @@
 
       const rShoulder = lms[12], lShoulder = lms[11];
       const rWrist = lms[16], lWrist = lms[15];
+      const bodyVisible = Boolean(
+        ((rShoulder && (rShoulder.visibility || 0) >= MIN_VISIBILITY) ||
+         (lShoulder && (lShoulder.visibility || 0) >= MIN_VISIBILITY))
+      );
+      this.lastBodyDetected = bodyVisible;
+      if (this.callbacks.onBodyDetected) this.callbacks.onBodyDetected(bodyVisible);
+
+      // During 5-second calibration countdown, show live skeleton & body status WITHOUT triggering answers!
+      if (this.calibrationMode) {
+        this._drawOverlay(lms, null, 0);
+        return;
+      }
 
       const rightValid = rWrist && rShoulder &&
         (rWrist.visibility || 0) >= MIN_VISIBILITY && (rShoulder.visibility || 0) >= MIN_VISIBILITY;
