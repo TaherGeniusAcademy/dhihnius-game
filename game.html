@@ -32,7 +32,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="style.css?v=20261230c" />
+  <link rel="stylesheet" href="style.css?v=20261230d" />
 </head>
 <body data-page-title-key="doc_title_game">
   <!-- Decorative subtle background blobs -->
@@ -363,7 +363,7 @@
         </div>
       </div>
 
-      <!-- Student Identity & Live Avatar Portrait Banner -->
+      <!-- Single Active Student Header Card (NO nested account creation!) -->
       <div class="student-identity-banner">
         <div class="student-portrait-box">
           <div id="solo-hero-portrait" class="solo-hero-portrait"></div>
@@ -375,7 +375,8 @@
           </div>
           <h3 id="solo-active-name" class="student-active-name">—</h3>
           <div class="student-meta-pills">
-            <span class="meta-pill-gold">🪙 <strong id="solo-banner-coins">0</strong> <span data-i18n="solo_coin_unit">عملة</span></span>
+            <span class="meta-pill-gold">🪙 <strong id="solo-coins">0</strong> <span data-i18n="solo_coin_unit">عملة</span></span>
+            <span class="meta-pill-streak" id="solo-banner-streak">🔥 0</span>
             <span class="meta-pill-soft" id="solo-banner-stats">0% • 0/10</span>
             <span class="meta-pill-soft" id="solo-banner-model">—</span>
           </div>
@@ -383,50 +384,46 @@
         <div class="student-banner-actions">
           <button type="button" class="btn btn-primary btn-sm" data-nav="avatar-studio" data-i18n="solo_avatar_btn">🎨 صانع الأفاتار</button>
           <button type="button" class="btn btn-shop-mini btn-sm" data-nav="shop" data-i18n="solo_shop_short">🛍️ المتجر</button>
+          <button type="button" id="btn-solo-switch-account" class="btn btn-ghost btn-sm switch-acc-btn" data-i18n="switch_account_btn">🔄 تسجيل الخروج / تبديل الحساب</button>
         </div>
       </div>
 
       <div class="solo-grid">
-        <!-- Profile & Progress Dashboard -->
-        <div class="panel-card">
-          <div class="panel-title-row">
-            <h3 data-i18n="solo_profiles_title">👤 حسابات التلاميذ</h3>
-            <span class="wallet-badge">🪙 <strong id="solo-coins">0</strong> <span data-i18n="solo_coin_unit">عملة</span></span>
-          </div>
-
-          <div id="profile-list" class="profile-chips"></div>
-
-          <form id="create-profile-form" class="add-student-row" autocomplete="off">
-            <input type="text" id="profile-name-input" maxlength="20" data-i18n-placeholder="solo_new_prof_ph" placeholder="إنشاء حساب جديد..." aria-label="New profile name" />
-            <button type="submit" class="btn btn-secondary" data-i18n="solo_new_prof_btn">➕ حساب</button>
-          </form>
-
-          <!-- Progress Dashboard -->
-          <div class="progress-dashboard">
-            <h4 data-i18n="solo_progress_title">📊 لوحة التقدم</h4>
-            <div class="mini-stats-grid cols-4">
-              <div class="mini-stat">
-                <span class="ms-val" id="solo-stat-accuracy">0%</span>
-                <span class="ms-lbl" data-i18n="solo_stat_acc">نسبة الدقة</span>
+        <!-- Daily Challenge & Adaptive Coach Column -->
+        <div class="panel-card daily-coach-col">
+          <!-- Daily Challenge Card -->
+          <div id="daily-challenge-card" class="daily-challenge-card">
+            <div class="daily-head">
+              <div>
+                <h3 data-i18n="daily_title">🌟 التحدي اليومي</h3>
+                <p data-i18n="daily_sub">أكمل 10 أسئلة مخصّصة اليوم واحفظ سلسلة أيامك!</p>
               </div>
-              <div class="mini-stat">
-                <span class="ms-val" id="solo-stat-total">0</span>
-                <span class="ms-lbl" data-i18n="solo_stat_total">إجمالي المسائل</span>
-              </div>
-              <div class="mini-stat">
-                <span class="ms-val" id="solo-stat-streak">0</span>
-                <span class="ms-lbl" data-i18n="solo_stat_streak">أفضل سلسلة</span>
-              </div>
-              <div class="mini-stat">
-                <span class="ms-val" id="solo-stat-mastered">0/10</span>
-                <span class="ms-lbl" data-i18n="solo_stat_mastered">جداول متقنة</span>
+              <span id="daily-reward-badge" class="daily-reward-pill">+50 🪙</span>
+            </div>
+            <div class="daily-progress-meta">
+              <span id="daily-progress-text">0 / 10</span>
+              <span id="daily-streak-pill" class="daily-streak-inline">🔥 0</span>
+            </div>
+            <div class="daily-bar-track">
+              <div id="daily-bar-fill" class="daily-bar-fill" style="width:0%"></div>
+            </div>
+            <div id="daily-active-actions">
+              <button type="button" id="btn-start-daily" class="btn btn-cta btn-block" data-i18n="daily_start_btn">ابدأ التحدي اليومي 🚀</button>
+            </div>
+            <div id="daily-completed-box" class="daily-completed-box hidden">
+              <div class="daily-done-badge" data-i18n="daily_completed_badge">✅ أحسنت! أنجزت تحدي اليوم</div>
+              <div class="daily-countdown-row">
+                <span data-i18n="daily_countdown_label">التحدي القادم بعد:</span>
+                <strong id="daily-countdown-timer" dir="ltr">00:00:00</strong>
               </div>
             </div>
           </div>
 
-          <div class="mistakes-box">
-            <h4><span data-i18n="solo_mistakes_title">🎯 حقائق تحتاج مراجعة ذكية</span> (<span id="solo-mistake-count">0</span>)</h4>
-            <div id="solo-mistakes-list" class="mistakes-chips"></div>
+          <!-- Adaptive Smart Coach Card -->
+          <div class="coach-card">
+            <h4 data-i18n="coach_title">🤖 مدربك الذكي وتحديات رفع المستوى</h4>
+            <div id="coach-messages-list" class="coach-messages-list"></div>
+            <div id="coach-challenges-grid" class="coach-challenges-grid"></div>
           </div>
         </div>
 
@@ -492,6 +489,109 @@
             <button type="button" id="btn-solo-open-shop" class="btn btn-shop-banner" data-nav="shop">
               <span data-i18n="solo_shop_short">🛍️ المتجر</span> (<span id="solo-owned-summary">0/80</span>)
             </button>
+          </div>
+        </div>
+
+        <!-- FULL PROGRESS & ANALYTICS DASHBOARD (PRINTABLE!) -->
+        <div id="student-analytics-section" class="panel-card panel-span-full analytics-dashboard-card">
+          <div class="panel-title-row analytics-top-bar">
+            <div>
+              <h3 data-i18n="analytics_title">📊 لوحة التقدم والإحصائيات</h3>
+              <small id="report-student-meta" class="muted-note report-only-meta"></small>
+            </div>
+            <button type="button" id="btn-print-student-report" class="btn btn-secondary btn-sm no-print" data-i18n="btn_print_report">🖨️ طباعة تقرير التلميذ</button>
+          </div>
+
+          <!-- 4 Top KPI Summary Cards -->
+          <div class="kpi-grid">
+            <div class="kpi-card kpi-blue">
+              <span class="kpi-icon" aria-hidden="true">🧮</span>
+              <strong id="kpi-total">0</strong>
+              <span class="kpi-label" data-i18n="kpi_total_solved">إجمالي العمليات المحلولة</span>
+            </div>
+            <div class="kpi-card kpi-green">
+              <span class="kpi-icon" aria-hidden="true">🎯</span>
+              <strong id="kpi-acc">0%</strong>
+              <span class="kpi-label" data-i18n="kpi_overall_acc">نسبة الدقة العامة</span>
+            </div>
+            <div class="kpi-card kpi-amber">
+              <span class="kpi-icon" aria-hidden="true">⚡</span>
+              <strong id="kpi-speed">0s</strong>
+              <span class="kpi-label" data-i18n="kpi_avg_speed">متوسط سرعة الإجابة</span>
+            </div>
+            <div class="kpi-card kpi-fire">
+              <span class="kpi-icon" aria-hidden="true">🔥</span>
+              <strong id="kpi-streak">0</strong>
+              <span class="kpi-label" data-i18n="kpi_daily_streak">سلسلة الأيام المتتالية</span>
+            </div>
+          </div>
+
+          <!-- Interactive Crisp SVG Charts -->
+          <div class="charts-grid">
+            <div class="chart-card">
+              <h4 data-i18n="chart_line_title">📈 تطور الدقة والسرعة عبر الجلسات</h4>
+              <div id="analytics-line-chart" class="chart-mount"></div>
+            </div>
+            <div class="chart-card">
+              <h4 data-i18n="chart_bar_title">📊 مقارنة دقة العمليات الأربع</h4>
+              <div id="analytics-bar-chart" class="chart-mount"></div>
+            </div>
+          </div>
+
+          <!-- Mini Heatmap 1-10 (Clickable to Practice!) -->
+          <div class="heatmap-card">
+            <div class="panel-title-row">
+              <h4 data-i18n="heatmap_title">🟩 خريطة إتقان الجداول (1–10) — اضغط للتدريب المباشر</h4>
+              <div class="mastery-op-tabs" id="heatmap-op-tabs">
+                <button type="button" class="filter-chip active" data-heatmap-op="mul" data-i18n="op_mul">✖️ الضرب</button>
+                <button type="button" class="filter-chip" data-heatmap-op="add" data-i18n="op_add">➕ الجمع</button>
+                <button type="button" class="filter-chip" data-heatmap-op="sub" data-i18n="op_sub">➖ الطرح</button>
+                <button type="button" class="filter-chip" data-heatmap-op="div" data-i18n="op_div">➗ القسمة</button>
+              </div>
+            </div>
+            <div id="tables-heatmap-grid" class="heatmap-grid"></div>
+          </div>
+
+          <!-- Detailed Tables -->
+          <div class="analytics-tables-grid">
+            <div class="analytics-table-card">
+              <h4 data-i18n="tbl_ops_title">📋 جدول أداء العمليات الأربع</h4>
+              <div class="table-scroll-wrap">
+                <table class="analytics-table">
+                  <thead>
+                    <tr>
+                      <th data-i18n="col_op">العملية</th>
+                      <th data-i18n="col_attempts">المحاولات</th>
+                      <th data-i18n="col_correct">صحيحة</th>
+                      <th data-i18n="col_wrong">أخطاء</th>
+                      <th data-i18n="col_acc">الدقة %</th>
+                      <th data-i18n="col_speed">السرعة (ث)</th>
+                      <th data-i18n="col_status">الحالة</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ops-breakdown-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="analytics-table-card">
+              <h4 data-i18n="tbl_history_title">🕒 سجل الجلسات والتطور الأخير</h4>
+              <div class="table-scroll-wrap">
+                <table class="analytics-table">
+                  <thead>
+                    <tr>
+                      <th data-i18n="col_date">التاريخ</th>
+                      <th data-i18n="col_op_table">العملية / الجدول</th>
+                      <th data-i18n="col_questions">الأسئلة</th>
+                      <th data-i18n="col_correct">صحيحة</th>
+                      <th data-i18n="col_acc">الدقة %</th>
+                      <th data-i18n="col_speed">السرعة (ث)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sessions-history-tbody"></tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -901,19 +1001,20 @@
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous" defer></script>
 
   <!-- Shared i18n, Catalog Translations & Session Auth -->
-  <script src="js/i18n.js?v=20261230c" defer></script>
-  <script src="js/i18n_catalog.js?v=20261230c" defer></script>
-  <script src="js/auth.js?v=20261230c" defer></script>
+  <script src="js/i18n.js?v=20261230d" defer></script>
+  <script src="js/i18n_catalog.js?v=20261230d" defer></script>
+  <script src="js/auth.js?v=20261230d" defer></script>
 
   <!-- Modular App Scripts (classic scripts so file:// works without a server!) -->
-  <script src="js/audio.js?v=20261230c" defer></script>
-  <script src="js/avatarBuilder.js?v=20261230c" defer></script>
-  <script src="js/shop.js?v=20261230c" defer></script>
-  <script src="js/renderer2d.js?v=20261230c" defer></script>
-  <script src="js/renderer3d.js?v=20261230c" defer></script>
-  <script src="js/pose.js?v=20261230c" defer></script>
-  <script src="js/game.js?v=20261230c" defer></script>
-  <script src="js/classroom.js?v=20261230c" defer></script>
-  <script src="js/main.js?v=20261230c" defer></script>
+  <script src="js/audio.js?v=20261230d" defer></script>
+  <script src="js/avatarBuilder.js?v=20261230d" defer></script>
+  <script src="js/shop.js?v=20261230d" defer></script>
+  <script src="js/coach.js?v=20261230d" defer></script>
+  <script src="js/renderer2d.js?v=20261230d" defer></script>
+  <script src="js/renderer3d.js?v=20261230d" defer></script>
+  <script src="js/pose.js?v=20261230d" defer></script>
+  <script src="js/game.js?v=20261230d" defer></script>
+  <script src="js/classroom.js?v=20261230d" defer></script>
+  <script src="js/main.js?v=20261230d" defer></script>
 </body>
 </html>

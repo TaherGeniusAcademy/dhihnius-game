@@ -187,6 +187,8 @@
         duration: duration,
         untimed: !!opts.untimed,
         controlMode: opts.controlMode || 'mouse',
+        isDailyChallenge: Boolean(opts.isDailyChallenge),
+        totalResponseMs: 0,
         remaining: duration,
         score: 0,
         correct: 0,

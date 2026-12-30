@@ -21,6 +21,7 @@
   const AvatarBuilder = App.AvatarBuilder;
   const I18n = global.DhihniusI18n || null;
   const Auth = global.DhihniusAuth || null;
+  const Coach = global.DhihniusCoach || null;
 
   function tr(key, vars) {
     if (I18n && typeof I18n.t === 'function') return I18n.t(key, vars);
@@ -110,6 +111,9 @@
   let draftAvatar = AvatarBuilder.createDefault();
   let studioAutoSpin = false;
   let activeMasteryOp = 'mul';
+  let activeHeatmapOp = 'mul';
+  let currentProblemShownAt = 0;
+  let dailyCountdownInterval = null;
 
   // Delete modal targets (NO browser confirm() / alert()!)
   let pendingDeleteProfileId = null;
@@ -337,6 +341,7 @@
     }
     if (currentScreen === 'solo-hub' && screenId !== 'solo-hub') {
       disposeSoloPortrait();
+      stopDailyCountdown();
     }
 
     currentScreen = screenId;
@@ -562,6 +567,161 @@
     $('modal-delete-account').classList.add('hidden');
   }
 
+  function stopDailyCountdown() {
+    if (dailyCountdownInterval) {
+      clearInterval(dailyCountdownInterval);
+      dailyCountdownInterval = null;
+    }
+  }
+
+  function startDailyCountdown() {
+    stopDailyCountdown();
+    const timerEl = $('daily-countdown-timer');
+    if (!timerEl || !Coach) return;
+    timerEl.textContent = Coach.getCountdownToTomorrow();
+    dailyCountdownInterval = setInterval(function () {
+      const el = $('daily-countdown-timer');
+      if (!el || currentScreen !== 'solo-hub') { stopDailyCountdown(); return; }
+      el.textContent = Coach.getCountdownToTomorrow();
+    }, 1000);
+  }
+
+  function renderDailyChallengeAndCoach(profile) {
+    if (!Coach) return;
+    const dc = Coach.getDailyChallenge(profile);
+    const pct = Math.min(100, Math.round((dc.progress / dc.goal) * 100));
+
+    if ($('daily-reward-badge')) $('daily-reward-badge').textContent = tr('daily_reward_badge', { n: dc.reward });
+    if ($('daily-progress-text')) $('daily-progress-text').textContent = tr('daily_progress_fmt', { p: dc.progress, g: dc.goal });
+    if ($('daily-streak-pill')) $('daily-streak-pill').textContent = tr('streak_days_badge', { n: dc.streak });
+    if ($('daily-bar-fill')) $('daily-bar-fill').style.width = pct + '%';
+
+    const activeBox = $('daily-active-actions');
+    const doneBox = $('daily-completed-box');
+    if (dc.completed) {
+      if (activeBox) activeBox.classList.add('hidden');
+      if (doneBox) doneBox.classList.remove('hidden');
+      startDailyCountdown();
+    } else {
+      if (activeBox) activeBox.classList.remove('hidden');
+      if (doneBox) doneBox.classList.add('hidden');
+      stopDailyCountdown();
+    }
+
+    // Adaptive Coach Insights
+    const insights = Coach.buildCoachInsights(profile, tr);
+    const msgWrap = $('coach-messages-list');
+    if (msgWrap) {
+      msgWrap.innerHTML = '';
+      insights.messages.forEach(function (m) {
+        const div = document.createElement('div');
+        div.className = 'coach-msg ' + (m.tone || '');
+        div.textContent = m.text;
+        msgWrap.appendChild(div);
+      });
+    }
+
+    const chWrap = $('coach-challenges-grid');
+    if (chWrap) {
+      chWrap.innerHTML = '';
+      insights.challenges.forEach(function (ch) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'coach-ch-btn';
+        btn.innerHTML = '<span class="coach-ch-icon">' + ch.icon + '</span><span><strong>' + ch.title + '</strong><small>' + ch.sub + '</small></span>';
+        btn.addEventListener('click', function () {
+          Sound.start();
+          launchTargetedSoloSession(ch.op, ch.subOption, ch.duration, ch.untimed, false);
+        });
+        chWrap.appendChild(btn);
+      });
+    }
+  }
+
+  function renderAnalyticsDashboard(profile) {
+    if (!Coach) return;
+    const kpi = Coach.getOverallKPIs(profile);
+    if ($('kpi-total')) $('kpi-total').textContent = String(kpi.attempts);
+    if ($('kpi-acc')) $('kpi-acc').textContent = kpi.accuracy + '%';
+    if ($('kpi-speed')) $('kpi-speed').textContent = tr('speed_unit_sec', { s: kpi.avgSpeedSec });
+    if ($('kpi-streak')) $('kpi-streak').textContent = String(kpi.streak);
+
+    const displayName = (profile && !profile.isVirtual && profile.name)
+      ? profile.name
+      : ((activeAppSession && activeAppSession.displayName) || tr('default_hero'));
+    const reportMeta = $('report-student-meta');
+    if (reportMeta) {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      reportMeta.textContent = tr('report_title') + ' • ' + displayName + ' • ' + todayStr;
+    }
+
+    const opRows = Coach.getOperationRows(profile);
+    const histAll = Coach.getHistory(profile, 30);
+
+    Coach.renderLineChartSVG($('analytics-line-chart'), histAll, tr);
+    Coach.renderBarChartSVG($('analytics-bar-chart'), opRows, tr);
+
+    // Heatmap 1-10
+    document.querySelectorAll('[data-heatmap-op]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-heatmap-op') === activeHeatmapOp);
+    });
+    const hmGrid = $('tables-heatmap-grid');
+    if (hmGrid) {
+      const cells = Coach.getTableHeatmap(profile, activeHeatmapOp);
+      hmGrid.innerHTML = '';
+      cells.forEach(function (c) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hm-cell st-' + c.status;
+        btn.innerHTML = '<strong>' + c.table + '</strong><small>' + (c.attempts > 0 ? (c.accuracy + '%') : '—') + '</small>';
+        btn.title = tr('op_name_' + activeHeatmapOp) + ' ' + c.table + ': ' + c.correct + '/' + c.attempts;
+        btn.addEventListener('click', function () {
+          Sound.start();
+          launchTargetedSoloSession(activeHeatmapOp, String(c.table), 45, false, false);
+        });
+        hmGrid.appendChild(btn);
+      });
+    }
+
+    // Operations Breakdown Table
+    const opsTbody = $('ops-breakdown-tbody');
+    if (opsTbody) {
+      opsTbody.innerHTML = opRows.map(function (r) {
+        const stKey = r.status === 'mastered' ? 'status_mastered' : (r.status === 'improving' ? 'status_improving' : (r.status === 'needs' ? 'status_needs' : 'status_none'));
+        return '<tr>' +
+          '<td><strong>' + r.symbol + ' ' + tr('op_name_' + r.op) + '</strong></td>' +
+          '<td>' + r.attempts + '</td>' +
+          '<td>' + r.correct + '</td>' +
+          '<td>' + r.wrong + '</td>' +
+          '<td><strong>' + (r.attempts > 0 ? (r.accuracy + '%') : '—') + '</strong></td>' +
+          '<td>' + (r.attempts > 0 ? tr('speed_unit_sec', { s: r.avgSpeedSec }) : '—') + '</td>' +
+          '<td><span class="status-pill st-' + r.status + '">' + tr(stKey) + '</span></td>' +
+        '</tr>';
+      }).join('');
+    }
+
+    // Recent Sessions Log Table (last 15)
+    const histTbody = $('sessions-history-tbody');
+    if (histTbody) {
+      const recent = histAll.slice(0, 15);
+      if (recent.length === 0) {
+        histTbody.innerHTML = '<tr><td colspan="6" style="padding:16px;color:var(--text-muted);font-weight:700;">' + tr('history_empty') + '</td></tr>';
+      } else {
+        histTbody.innerHTML = recent.map(function (h) {
+          const opLbl = Classroom.getOperationLabel(h.op || 'mixed', h.table || 'all');
+          return '<tr>' +
+            '<td>' + (h.date || '') + '</td>' +
+            '<td>' + opLbl + '</td>' +
+            '<td>' + h.attempts + '</td>' +
+            '<td>' + h.correct + '</td>' +
+            '<td><strong>' + h.accuracy + '%</strong></td>' +
+            '<td>' + tr('speed_unit_sec', { s: h.avgSpeedSec }) + '</td>' +
+          '</tr>';
+        }).join('');
+      }
+    }
+  }
+
   function renderSoloHub() {
     const profile = Shop.getActiveProfile();
     const displayName = (profile && !profile.isVirtual && profile.name)
@@ -569,21 +729,17 @@
       : ((activeAppSession && activeAppSession.displayName) || tr('default_hero'));
     $('solo-coins').textContent = String(profile.coins);
 
-    const acc = profile.totalAnswered > 0 ? Math.round((profile.totalCorrect / profile.totalAnswered) * 100) : 0;
+    const kpi = Coach ? Coach.getOverallKPIs(profile) : { accuracy: 0, streak: 0 };
     const masteredCount = Shop.getMasteredCount();
-    $('solo-stat-accuracy').textContent = acc + '%';
-    $('solo-stat-total').textContent = String(profile.totalAnswered);
-    $('solo-stat-streak').textContent = String(profile.bestStreak);
-    $('solo-stat-mastered').textContent = masteredCount + '/10';
     $('solo-owned-summary').textContent = Shop.getTotalOwnedCount() + '/' + Shop.TOTAL_ITEMS;
 
-    // Populate Student Identity & Live Avatar Portrait Banner
+    // Populate Single Active Student Header Card
     const nameEl = $('solo-active-name');
     if (nameEl) nameEl.textContent = displayName;
-    const bCoins = $('solo-banner-coins');
-    if (bCoins) bCoins.textContent = String(profile.coins);
+    const bStreak = $('solo-banner-streak');
+    if (bStreak) bStreak.textContent = tr('streak_days_badge', { n: kpi.streak || 0 });
     const bStats = $('solo-banner-stats');
-    if (bStats) bStats.textContent = tr('student_stats_inline', { acc: acc, m: masteredCount });
+    if (bStats) bStats.textContent = tr('student_stats_inline', { acc: kpi.accuracy || 0, m: masteredCount });
     const bModel = $('solo-banner-model');
     if (bModel) {
       const cfg = Shop.getEquippedConfig();
@@ -617,53 +773,8 @@
       promoBadge.classList.add('hidden');
     }
 
-    const profWrap = $('profile-list');
-    profWrap.innerHTML = '';
-    const allProfiles = Shop.getProfiles();
-    if (allProfiles.length === 0) {
-      profWrap.innerHTML = '<small class="muted-note">' + tr('local_empty_state') + '</small>';
-    }
-    allProfiles.forEach(function (p) {
-      const wrap = document.createElement('div');
-      wrap.className = 'profile-pill-wrap' + (p.id === profile.id ? ' active' : '');
-
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'profile-pill';
-      const dot = document.createElement('span');
-      dot.className = 'prof-dot'; dot.style.backgroundColor = p.avatarColor;
-      const label = document.createElement('span');
-      label.textContent = p.name + ' (🪙' + p.coins + ')';
-      btn.append(dot, label);
-      btn.addEventListener('click', function () {
-        Sound.click(); Shop.setActiveProfile(p.id); syncHeader(); renderSoloHub(); mountSoloPortrait();
-      });
-
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button'; delBtn.className = 'profile-del-btn';
-      delBtn.title = tr('del_profile_title', { name: p.name }); delBtn.textContent = '🗑️';
-      delBtn.addEventListener('click', function (e) {
-        e.stopPropagation(); Sound.click(); openDeleteAccountModal(p);
-      });
-
-      wrap.append(btn, delBtn);
-      profWrap.appendChild(wrap);
-    });
-
-    const mistakes = Shop.getMistakesList('all');
-    $('solo-mistake-count').textContent = String(mistakes.length);
-    const mList = $('solo-mistakes-list');
-    mList.innerHTML = '';
-    if (mistakes.length === 0) {
-      mList.innerHTML = '<small class="muted-note">' + tr('no_mistakes') + '</small>';
-    } else {
-      mistakes.slice(0, 12).forEach(function (m) {
-        const chip = document.createElement('span');
-        chip.className = 'mistake-chip';
-        chip.textContent = m.a + ' × ' + m.b + ' (' + m.count + ')';
-        mList.appendChild(chip);
-      });
-    }
+    renderDailyChallengeAndCoach(profile);
+    renderAnalyticsDashboard(profile);
 
     const daily = Shop.getDailyMissions();
     $('daily-missions-date').textContent = tr('mission_date', { date: daily.date });
@@ -1087,6 +1198,7 @@
     if (!currentSession || !currentSession.running) return;
     const prob = GameEngine.nextProblem(currentSession);
     currentSession.locked = false;
+    currentProblemShownAt = performance.now();
 
     $('prob-a').textContent = String(prob.a);
     $('prob-op').textContent = prob.symbol;
@@ -1118,8 +1230,29 @@
   function handleAnswerSelection(chosenValue, chosenIndex) {
     if (!currentSession || !currentSession.running || currentSession.locked) return;
     Sound.stopSpeech();
+    const responseTimeMs = currentProblemShownAt ? Math.max(250, Math.round(performance.now() - currentProblemShownAt)) : 2500;
+    const answeredProb = currentSession.currentProblem;
     const result = GameEngine.evaluateAnswer(currentSession, chosenValue);
     if (!result) return;
+
+    // Accumulate response time and record into full analytics + daily challenge tracker (solo mode only!)
+    currentSession.totalResponseMs = (currentSession.totalResponseMs || 0) + responseTimeMs;
+    let dailyCompletedNow = false;
+    if (Coach && currentSession.mode === 'solo' && answeredProb) {
+      const cRes = Coach.recordAnswer(
+        Shop.getActiveProfile(),
+        answeredProb,
+        result.isCorrect,
+        responseTimeMs,
+        Boolean(currentSession.isDailyChallenge)
+      );
+      if (cRes && cRes.dailyCompletedNow) {
+        dailyCompletedNow = true;
+        currentSession.coinsEarned = (currentSession.coinsEarned || 0) + cRes.reward;
+        Sound.mastery();
+        showToast(tr('daily_completed_toast', { n: cRes.reward }), 'gold');
+      }
+    }
 
     $('hud-score').textContent = String(currentSession.score);
     $('hud-streak').textContent = currentSession.streak >= 3 ? currentSession.streak + ' 🔥' : currentSession.streak + '/3';
@@ -1182,7 +1315,7 @@
     const delayMs = result.isCorrect ? 720 : (result.bridgeHint ? 2050 : 1650);
     nextProblemTimeout = setTimeout(function () {
       if (!currentSession || !currentSession.running) return;
-      if (result.timeExpired || (!currentSession.untimed && currentSession.remaining <= 0)) endActiveSession();
+      if (dailyCompletedNow || result.timeExpired || (!currentSession.untimed && currentSession.remaining <= 0)) endActiveSession();
       else displayNextProblem();
     }, delayMs);
   }
@@ -1265,6 +1398,11 @@
         ? Shop.trackSoloRoundFinished(finishedSession.subOption)
         : null;
 
+      // Append completed solo session to chronological history log for progress charts!
+      if (Coach) {
+        Coach.recordSessionSummary(Shop.getActiveProfile(), finishedSession);
+      }
+
       $('result-badge-icon').textContent = finishedSession.newlyMastered.length > 0 ? '🏅' : '🎉';
       $('result-title').textContent = tr('res_title_solo', { name: finishedSession.playerName });
       $('result-subtitle').textContent = Classroom.getOperationLabel(finishedSession.operation, finishedSession.subOption);
@@ -1305,20 +1443,35 @@
     });
   }
 
-  function startSoloSession() {
+  function launchTargetedSoloSession(op, subOption, duration, untimed, isDailyChallenge) {
     isTeacherTrial = false;
     const profile = Shop.getActiveProfile();
     const pName = (!profile.isVirtual && profile.name) ? profile.name : ((activeAppSession && activeAppSession.displayName) || tr('default_hero'));
+    const label = isDailyChallenge
+      ? tr('daily_round_label')
+      : tr('solo_round_label', { op: Classroom.getOperationLabel(op, subOption) });
     startSession({
       mode: 'solo',
       playerName: pName,
-      roundLabel: tr('solo_round_label', { op: Classroom.getOperationLabel(soloConfig.operation, soloConfig.subOption) }),
-      operation: soloConfig.operation,
-      subOption: soloConfig.subOption,
-      duration: soloConfig.duration,
-      untimed: soloConfig.untimed,
-      controlMode: soloConfig.control
+      roundLabel: label,
+      operation: op || 'mixed',
+      subOption: subOption || 'all',
+      duration: Math.max(10, Math.min(300, Number(duration) || 45)),
+      untimed: Boolean(untimed),
+      controlMode: soloConfig.control,
+      isDailyChallenge: Boolean(isDailyChallenge)
     });
+  }
+
+  function startDailyChallengeSession() {
+    if (!Coach) return;
+    const dc = Coach.getDailyChallenge(Shop.getActiveProfile());
+    if (dc.completed) return;
+    launchTargetedSoloSession(dc.op, dc.subOption, 90, true, true);
+  }
+
+  function startSoloSession() {
+    launchTargetedSoloSession(soloConfig.operation, soloConfig.subOption, soloConfig.duration, soloConfig.untimed, false);
   }
 
   /* ---------------- Final Leaderboard + Teacher Insights + Certificate ---------------- */
@@ -1640,19 +1793,36 @@
     $('btn-ready-end-to-lb').addEventListener('click', function () { finishClassroomEarlyToLeaderboard(); });
     $('btn-ready-cancel').addEventListener('click', function () { Sound.click(); PoseTracker.setDetectionPaused(true); showScreen('classroom-setup'); });
 
-    // Solo Hub
-    $('create-profile-form').addEventListener('submit', function (e) {
-      e.preventDefault();
-      const input = $('profile-name-input');
-      const res = Shop.createProfile(input.value, 'student');
-      if (res.ok) {
-        Sound.buy(); input.value = '';
-        showToast(tr('profile_created_toast', { name: res.profile.name }), 'gold');
-        syncHeader(); renderSoloHub(); mountSoloPortrait();
-      }
+    // Active Student Header: Sign Out / Switch Account -> index.html
+    const btnSwitchAcc = $('btn-solo-switch-account');
+    if (btnSwitchAcc) btnSwitchAcc.addEventListener('click', backToEntryPage);
+
+    // Daily Challenge start button
+    const btnStartDaily = $('btn-start-daily');
+    if (btnStartDaily) btnStartDaily.addEventListener('click', function () { Sound.start(); startDailyChallengeSession(); });
+
+    // Heatmap operation tabs
+    document.querySelectorAll('[data-heatmap-op]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        Sound.click();
+        activeHeatmapOp = btn.getAttribute('data-heatmap-op');
+        renderAnalyticsDashboard(Shop.getActiveProfile());
+      });
     });
 
-    // Delete Local Account Modal
+    // Print Student Report button
+    const btnPrintReport = $('btn-print-student-report');
+    if (btnPrintReport) {
+      btnPrintReport.addEventListener('click', function () {
+        Sound.click();
+        document.body.classList.remove('printing-certificate');
+        document.body.classList.add('printing-student-report');
+        window.print();
+        setTimeout(function () { document.body.classList.remove('printing-student-report'); }, 700);
+      });
+    }
+
+    // Delete Local Account Modal (kept cleanly for compatibility)
     $('btn-cancel-delete-account').addEventListener('click', function () { Sound.click(); closeDeleteAccountModal(); });
     $('modal-delete-account').addEventListener('click', function (e) { if (e.target === $('modal-delete-account')) closeDeleteAccountModal(); });
     $('btn-confirm-delete-account').addEventListener('click', function () {

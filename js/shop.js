@@ -369,6 +369,7 @@
     hasProfiles: function () { return state.profiles.length > 0; },
     getProfiles: function () { return state.profiles; },
     getActiveProfile: getActiveProfile,
+    saveState: saveState,
 
     setActiveProfile: function (id) {
       if (state.profiles.some(function (p) { return p.id === id; })) {
