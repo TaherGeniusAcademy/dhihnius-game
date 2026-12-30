@@ -32,7 +32,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="style.css?v=20261230m" />
+  <link rel="stylesheet" href="style.css?v=20261230t" />
 </head>
 <body data-page-title-key="doc_title_game">
   <!-- Decorative subtle background blobs -->
@@ -197,6 +197,14 @@
         </div>
 
         <div class="teacher-actions-grid">
+          <a href="teacher.html" id="btn-teacher-open-dashboard" class="teacher-action-card card-dash">
+            <span class="ta-icon" aria-hidden="true">📊</span>
+            <div class="ta-text">
+              <strong data-i18n="t_hub_card_title">لوحة تحكم الأستاذ البيداغوجية</strong>
+              <small data-i18n="t_hub_card_sub">إحصائيات القسم، الخريطة الحرارية، التفويج، المهام، أوراق العمل، والتقارير.</small>
+            </div>
+          </a>
+
           <button type="button" id="btn-teacher-open-classroom" class="teacher-action-card card-cls">
             <span class="ta-icon" aria-hidden="true">🏫</span>
             <div class="ta-text">
@@ -440,6 +448,16 @@
       <!-- ========== VIEW A: 🏠 TRAINING (COMPACT, LIGHTWEIGHT & FOCUSED) ========== -->
       <div id="solo-view-play" class="solo-view active">
         <div class="play-home-stack">
+          <!-- Teacher Assigned Mission & Note Banner (shown when assigned!) -->
+          <div id="teacher-mission-banner" class="teacher-mission-banner hidden">
+            <div class="tmb-body">
+              <strong data-i18n="t_tm_heading">👨‍🏫 رسالة وتحدّي أستاذك</strong>
+              <div id="tmb-title" class="tmb-title">—</div>
+              <small id="tmb-meta" class="tmb-meta"></small>
+            </div>
+            <button type="button" id="btn-start-teacher-mission" class="btn btn-primary btn-sm" data-i18n="t_tm_start_btn">▶ ابدأ تحدي الأستاذ</button>
+          </div>
+
           <!-- Compact Competency & Smart Coach Card -->
           <div class="compact-coach-strip">
             <div class="ccs-top">
@@ -1196,6 +1214,19 @@
         </form>
       </div>
 
+      <!-- Join a Class Section (Teacher Space Integration) -->
+      <div id="ps-join-class-section" class="ps-section ps-sec-box">
+        <div class="ps-section-label" data-i18n="t_join_section">🏫 الانضمام إلى قسم</div>
+        <div id="ps-joined-class-info" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:0.82rem;font-weight:800;">
+          <span id="ps-joined-class-text"></span>
+          <button type="button" id="btn-ps-leave-class" class="btn btn-danger-soft btn-sm" data-i18n="t_join_leave">مغادرة القسم</button>
+        </div>
+        <form id="ps-join-class-form" class="ps-name-row" autocomplete="off">
+          <input type="text" id="ps-join-code-input" class="styled-input-ps" dir="ltr" maxlength="16" data-i18n-placeholder="t_join_ph" placeholder="أدخل رمز القسم (مثال: DZ-4A-2026)" />
+          <button type="submit" id="btn-ps-join-class" class="btn btn-primary btn-sm" data-i18n="t_join_btn">انضمام</button>
+        </form>
+      </div>
+
       <!-- Encrypted .dns Backup & Restore Section -->
       <div id="ps-dns-section" class="ps-section ps-sec-box">
         <div class="ps-section-label" data-i18n="dns_backup_title">🛡️ النسخ الاحتياطي والنقل المشفّر (.dns)</div>
@@ -1345,24 +1376,25 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" defer></script>
 
-  <!-- Shared i18n, Vault, TTL Guard, Catalog Translations & Session Auth -->
-  <script src="js/i18n.js?v=20261230m" defer></script>
-  <script src="js/dns_vault.js?v=20261230m" defer></script>
-  <script src="js/cloud_ttl_guard.js?v=20261230m" defer></script>
-  <script src="js/i18n_catalog.js?v=20261230m" defer></script>
-  <script src="js/auth.js?v=20261230m" defer></script>
+  <!-- Shared i18n, Teacher i18n, Vault, TTL Guard, Catalog Translations & Session Auth -->
+  <script src="js/i18n.js?v=20261230t" defer></script>
+  <script src="js/teacher_i18n.js?v=20261230t" defer></script>
+  <script src="js/dns_vault.js?v=20261230t" defer></script>
+  <script src="js/cloud_ttl_guard.js?v=20261230t" defer></script>
+  <script src="js/i18n_catalog.js?v=20261230t" defer></script>
+  <script src="js/auth.js?v=20261230t" defer></script>
 
   <!-- Modular App Scripts (classic scripts so file:// works without a server!) -->
-  <script src="js/audio.js?v=20261230m" defer></script>
-  <script src="js/avatarBuilder.js?v=20261230m" defer></script>
-  <script src="js/shop.js?v=20261230m" defer></script>
-  <script src="js/coach.js?v=20261230m" defer></script>
-  <script src="js/smart_coach.js?v=20261230m" defer></script>
-  <script src="js/renderer2d.js?v=20261230m" defer></script>
-  <script src="js/renderer3d.js?v=20261230m" defer></script>
-  <script src="js/pose.js?v=20261230m" defer></script>
-  <script src="js/game.js?v=20261230m" defer></script>
-  <script src="js/classroom.js?v=20261230m" defer></script>
-  <script src="js/main.js?v=20261230m" defer></script>
+  <script src="js/audio.js?v=20261230t" defer></script>
+  <script src="js/avatarBuilder.js?v=20261230t" defer></script>
+  <script src="js/shop.js?v=20261230t" defer></script>
+  <script src="js/coach.js?v=20261230t" defer></script>
+  <script src="js/smart_coach.js?v=20261230t" defer></script>
+  <script src="js/renderer2d.js?v=20261230t" defer></script>
+  <script src="js/renderer3d.js?v=20261230t" defer></script>
+  <script src="js/pose.js?v=20261230t" defer></script>
+  <script src="js/game.js?v=20261230t" defer></script>
+  <script src="js/classroom.js?v=20261230t" defer></script>
+  <script src="js/main.js?v=20261230t" defer></script>
 </body>
 </html>

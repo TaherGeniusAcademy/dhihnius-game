@@ -6231,3 +6231,40 @@ html, body {
   font-weight: 700;
   opacity: 0.88;
 }
+
+/* ==================== Teacher Mission Banner & Dashboard Card ==================== */
+.teacher-mission-banner {
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.14), rgba(14, 165, 233, 0.14));
+  border: 2px solid #6366f1;
+  border-radius: 18px;
+  padding: 13px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.tmb-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 180px;
+}
+
+.tmb-title {
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: var(--text);
+}
+
+.tmb-meta {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.teacher-action-card.card-dash:hover {
+  border-color: #4f46e5;
+  background: rgba(79, 70, 229, 0.08);
+}

@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-ui-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>فضاء الأستاذ والتحليلات البيداغوجية — ذِهْنيوس | Dhihnius</title>
+  <link rel="icon" type="image/png" href="assets/genius-academy-logo.png" />
+  <link rel="apple-touch-icon" href="assets/genius-academy-logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/teacher.css?v=20261230t" />
+  <script>
+    (function () {
+      try {
+        var lang = localStorage.getItem('dhihnius_lang') || 'ar';
+        var valid = ['ar', 'en', 'fr', 'de', 'ja', 'zh', 'tr'];
+        if (valid.indexOf(lang) === -1) lang = 'ar';
+        document.documentElement.lang = lang;
+        document.documentElement.dir = (lang === 'ar') ? 'rtl' : 'ltr';
+        var theme = localStorage.getItem('dhihnius_theme');
+        if (theme) document.documentElement.setAttribute('data-ui-theme', theme);
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body data-page-title-key="t_doc_title">
+  <div id="t-toast-wrap" class="t-toast-wrap" aria-live="polite"></div>
+
+  <!-- Top Header -->
+  <header class="t-header">
+    <div class="t-header-inner">
+      <div class="t-header-top">
+        <div class="t-brand">
+          <img src="assets/genius-academy-logo.png" alt="Genius Academy" class="t-avatar" />
+          <div class="t-brand-text">
+            <strong id="t-teacher-name" data-i18n="brand_name">ذِهْنيوس | Dhihnius</strong>
+            <small data-i18n="t_brand_sub">فضاء الأستاذ • التحليلات البيداغوجية والتفويج الذكي</small>
+          </div>
+        </div>
+        <div class="t-controls-row">
+          <select id="t-class-select" class="t-select-class" aria-label="Active class"></select>
+          <button type="button" id="btn-t-new-class" class="t-pill primary" data-i18n="t_new_class">＋ قسم جديد</button>
+          <button type="button" id="btn-t-copy-code" class="t-pill code-pill" data-i18n-title="t_copy_code" title="نسخ رمز الانضمام">📋 <span id="t-active-code">DZ-4A-2026</span></button>
+          <span id="t-mode-badge" class="t-pill mode-local" data-i18n="t_mode_local">💾 محلي</span>
+        </div>
+      </div>
+
+      <div class="t-header-bar">
+        <div class="t-controls-row">
+          <div class="lang-switcher-wrap">
+            <button type="button" id="lang-switcher-btn" class="t-pill" aria-label="Select Language" aria-haspopup="menu" aria-expanded="false"></button>
+            <div id="lang-switcher-menu" class="lang-dropdown-popover hidden" role="menu"></div>
+          </div>
+          <button type="button" id="btn-t-theme" class="t-pill" data-i18n-title="theme_title" title="Theme">🎨 <span id="t-theme-label" data-i18n="theme_light">النهاري</span></button>
+          <button type="button" id="btn-t-demo" class="t-pill" data-i18n="t_demo_btn">🧪 بيانات تجريبية</button>
+          <button type="button" id="btn-t-refresh" class="t-pill" data-i18n="t_refresh_btn">🔄 تحديث</button>
+        </div>
+        <div class="t-controls-row">
+          <a href="game.html" class="t-pill" data-i18n="t_play_btn">🎮 ساحة اللعب</a>
+          <a href="index.html" class="t-pill" data-i18n="t_home_btn">🏠 الرئيسية</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="t-main">
+    <!-- 5 Clean Tabs -->
+    <nav class="t-nav-tabs" role="tablist">
+      <button type="button" class="t-tab-btn active" data-t-tab="overview" data-i18n="t_tab_overview">📊 نظرة عامة</button>
+      <button type="button" class="t-tab-btn" data-t-tab="heatmap" data-i18n="t_tab_heatmap">🗺️ الخريطة والتفويج</button>
+      <button type="button" class="t-tab-btn" data-t-tab="roster" data-i18n="t_tab_roster">🧑‍🎓 التلاميذ</button>
+      <button type="button" class="t-tab-btn" data-t-tab="missions" data-i18n="t_tab_missions">🎯 المهام والمسابقات</button>
+      <button type="button" class="t-tab-btn" data-t-tab="data" data-i18n="t_tab_data">📥 البيانات والتقارير</button>
+    </nav>
+
+    <!-- TAB 1: CLASS OVERVIEW -->
+    <section id="t-view-overview" class="t-view active">
+      <div class="t-kpi-grid">
+        <div class="t-kpi blue">
+          <span class="t-kpi-label" data-i18n="t_kpi_active">النشاط الأسبوعي</span>
+          <strong id="kpi-t-active" class="t-kpi-val">0 / 0</strong>
+          <span class="t-kpi-sub" id="kpi-t-active-sub">—</span>
+        </div>
+        <div class="t-kpi green">
+          <span class="t-kpi-label" data-i18n="t_kpi_accuracy">متوسط دقة القسم</span>
+          <strong id="kpi-t-acc" class="t-kpi-val">0%</strong>
+          <span class="t-kpi-sub" id="kpi-t-acc-delta">—</span>
+        </div>
+        <div class="t-kpi amber">
+          <span class="t-kpi-label" data-i18n="t_kpi_speed">متوسط سرعة الاستجابة</span>
+          <strong id="kpi-t-speed" class="t-kpi-val">0s</strong>
+          <span class="t-kpi-sub" id="kpi-t-fluency">—</span>
+        </div>
+        <button type="button" id="btn-kpi-support" class="t-kpi red clickable">
+          <span class="t-kpi-label" data-i18n="t_kpi_support">بحاجة لدعم علاجي</span>
+          <strong id="kpi-t-support" class="t-kpi-val">0</strong>
+          <span class="t-kpi-sub" data-i18n="t_tier1_title">🔴 فوج الدعم العلاجي</span>
+        </button>
+      </div>
+
+      <div class="t-grid-2">
+        <div class="t-card">
+          <div class="t-card-head"><h3 data-i18n="t_chart_quadrant">🧭 مصفوفة السرعة مقابل الدقة</h3></div>
+          <div class="t-chart-wrap"><canvas id="chart-quadrant"></canvas></div>
+        </div>
+        <div class="t-card">
+          <div class="t-card-head"><h3 data-i18n="t_chart_ops">📊 مقارنة أداء القسم في العمليات الأربع</h3></div>
+          <div class="t-chart-wrap"><canvas id="chart-ops"></canvas></div>
+        </div>
+      </div>
+
+      <div class="t-grid-2">
+        <div class="t-card">
+          <div class="t-card-head"><h3 data-i18n="t_chart_growth">📈 تطوّر القسم خلال آخر 8 أسابيع</h3></div>
+          <div class="t-chart-wrap sm"><canvas id="chart-growth"></canvas></div>
+        </div>
+        <div class="t-card">
+          <div class="t-card-head"><h3 data-i18n="t_chart_multiclass">🏫 مقارنة الأقسام</h3></div>
+          <div id="t-multiclass-bars" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+      </div>
+
+      <div class="t-alerts-grid">
+        <div class="t-card">
+          <h3 data-i18n="t_alert_movers">🌟 الأكثر تطوراً هذا الأسبوع</h3>
+          <div id="t-movers-list" class="t-chip-list"></div>
+        </div>
+        <div class="t-card">
+          <h3 data-i18n="t_alert_inactive">⏰ غير نشط منذ +7 أيام</h3>
+          <div id="t-inactive-list" class="t-chip-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: HEATMAP & DIFFERENTIATION -->
+    <section id="t-view-heatmap" class="t-view">
+      <div class="t-card">
+        <div class="t-card-head">
+          <h3 data-i18n="t_hm_title">🔥 الخريطة الحرارية لإتقان القسم</h3>
+          <div class="t-controls-row">
+            <div class="t-pill-group" id="t-hm-mode-group">
+              <button type="button" class="t-flt-btn active" data-hm-mode="tables" data-i18n="t_hm_tables">جداول (1–10)</button>
+              <button type="button" class="t-flt-btn" data-hm-mode="ops" data-i18n="t_hm_ops">العمليات الأربع</button>
+            </div>
+            <div class="t-pill-group" id="t-hm-metric-group">
+              <button type="button" class="t-flt-btn active" data-hm-metric="acc" data-i18n="t_hm_acc">الدقة %</button>
+              <button type="button" class="t-flt-btn" data-hm-metric="speed" data-i18n="t_hm_speed">السرعة (ث)</button>
+            </div>
+          </div>
+        </div>
+        <div class="t-hm-wrap" id="t-hm-container"></div>
+      </div>
+
+      <div class="t-card">
+        <h3 data-i18n="t_tiers_title">📋 التفويج البيداغوجي الذكي (3 أفواج)</h3>
+        <div class="t-tiers-grid" id="t-tiers-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ROSTER & DEEP-DIVE -->
+    <section id="t-view-roster" class="t-view">
+      <div class="t-card">
+        <div class="t-roster-tools">
+          <input type="search" id="t-roster-search" class="t-input" data-i18n-placeholder="t_search_ph" placeholder="ابحث باسم التلميذ..." />
+          <div class="t-pill-group" id="t-roster-filters">
+            <button type="button" class="t-flt-btn active" data-rf="all" data-i18n="t_flt_all">الكل</button>
+            <button type="button" class="t-flt-btn" data-rf="support" data-i18n="t_flt_support">🆘 يحتاج دعم</button>
+            <button type="button" class="t-flt-btn" data-rf="master" data-i18n="t_flt_master">🏆 متقن</button>
+            <button type="button" class="t-flt-btn" data-rf="inactive" data-i18n="t_flt_inactive">⏰ غائب +7 أيام</button>
+            <button type="button" class="t-flt-btn" data-rf="cloud" data-i18n="t_flt_cloud">☁️ سحابي</button>
+            <button type="button" class="t-flt-btn" data-rf="local" data-i18n="t_flt_local">💾 محلي</button>
+          </div>
+          <select id="t-roster-sort" class="t-select" style="width:auto;min-width:130px;">
+            <option value="name" data-i18n="t_sort_name">الاسم</option>
+            <option value="acc" data-i18n="t_sort_acc">الدقة %</option>
+            <option value="speed" data-i18n="t_sort_speed">السرعة</option>
+            <option value="streak" data-i18n="t_sort_streak">السلسلة</option>
+            <option value="last" data-i18n="t_sort_last">آخر نشاط</option>
+          </select>
+          <button type="button" id="btn-t-add-local-stu" class="t-btn primary sm" data-i18n="t_add_local_stu">＋ إضافة تلميذ محلي</button>
+        </div>
+
+        <div class="t-table-wrap">
+          <table class="t-roster-table">
+            <thead>
+              <tr>
+                <th data-i18n="t_col_student">الأفاتار والاسم</th>
+                <th data-i18n="t_col_type">النوع</th>
+                <th data-i18n="t_col_acc">الدقة %</th>
+                <th data-i18n="t_col_speed">السرعة</th>
+                <th data-i18n="t_col_weak">أضعف نقطة</th>
+                <th data-i18n="t_col_streak">السلسلة 🔥</th>
+                <th data-i18n="t_col_trend">التطوّر</th>
+                <th data-i18n="t_col_actions">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="t-roster-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MISSIONS, SMARTBOARD, PICKER & WORKSHEET -->
+    <section id="t-view-missions" class="t-view">
+      <div class="t-grid-2">
+        <!-- Mission Composer -->
+        <div class="t-card">
+          <h3 data-i18n="t_mc_title">🎯 إنشاء وتوجيه مهمة صفّية</h3>
+          <form id="t-mission-form" style="display:flex;flex-direction:column;gap:10px;">
+            <input type="text" id="t-mc-title-input" class="t-input" data-i18n-placeholder="t_mc_title_ph" placeholder="مثال: تحدّي جدول 7 للضرب" required />
+            <div class="t-mc-row">
+              <select id="t-mc-target" class="t-select">
+                <option value="all" data-i18n="t_mc_all">القسم كاملاً</option>
+                <option value="tier1" data-i18n="t_tier1_title">🔴 الدعم العلاجي</option>
+                <option value="tier2" data-i18n="t_tier2_title">🟡 التثبيت والسرعة</option>
+                <option value="tier3" data-i18n="t_tier3_title">🟢 التميّز والتحدي</option>
+              </select>
+              <select id="t-mc-table" class="t-select">
+                <option value="all" data-i18n="tbl_all">الكل (1–10)</option>
+                <option value="2">2</option><option value="3">3</option><option value="4">4</option>
+                <option value="5">5</option><option value="6">6</option><option value="7">7</option>
+                <option value="8">8</option><option value="9">9</option><option value="10">10</option>
+              </select>
+            </div>
+            <div class="t-pill-group" id="t-mc-ops">
+              <button type="button" class="t-flt-btn active" data-mcop="mul" data-i18n="op_mul">✖️ الضرب</button>
+              <button type="button" class="t-flt-btn" data-mcop="add" data-i18n="op_add">➕ الجمع</button>
+              <button type="button" class="t-flt-btn" data-mcop="sub" data-i18n="op_sub">➖ الطرح</button>
+              <button type="button" class="t-flt-btn" data-mcop="div" data-i18n="op_div">➗ القسمة</button>
+            </div>
+            <div class="t-mc-row">
+              <input type="number" id="t-mc-duration" class="t-input" min="15" max="300" value="60" />
+              <input type="date" id="t-mc-due" class="t-input" />
+            </div>
+            <button type="submit" class="t-btn primary" data-i18n="t_mc_send">🚀 إرسال المهمة</button>
+          </form>
+          <div style="border-top:1px solid var(--t-border);padding-top:10px;display:flex;flex-direction:column;gap:8px;">
+            <strong data-i18n="t_mc_active_title">📌 المهام النشطة</strong>
+            <div id="t-active-missions-list" style="display:flex;flex-direction:column;gap:7px;"></div>
+          </div>
+        </div>
+
+        <!-- Smartboard Launcher + Random Picker -->
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="t-card">
+            <h3 data-i18n="t_sb_title">🏆 إطلاق مسابقة السبورة الذكية</h3>
+            <div class="t-mc-row">
+              <select id="t-sb-source" class="t-select">
+                <option value="all" data-i18n="t_mc_all">القسم كاملاً</option>
+                <option value="tier1" data-i18n="t_tier1_title">🔴 الدعم العلاجي</option>
+                <option value="tier2" data-i18n="t_tier2_title">🟡 التثبيت والسرعة</option>
+                <option value="tier3" data-i18n="t_tier3_title">🟢 التميّز والتحدي</option>
+              </select>
+              <select id="t-sb-op" class="t-select">
+                <option value="mul" data-i18n="op_mul">✖️ الضرب</option>
+                <option value="add" data-i18n="op_add">➕ الجمع</option>
+                <option value="sub" data-i18n="op_sub">➖ الطرح</option>
+                <option value="div" data-i18n="op_div">➗ القسمة</option>
+                <option value="mixed" data-i18n="op_mixed">🎲 شامل</option>
+              </select>
+            </div>
+            <button type="button" id="btn-t-launch-sb" class="t-btn success" data-i18n="t_sb_launch">▶️ فتح المسابقة الصفّية في اللعبة</button>
+          </div>
+
+          <div class="t-card">
+            <h3 data-i18n="t_pk_title">🎡 المنتقي العشوائي العادل</h3>
+            <div class="t-picker-stage">
+              <div id="t-picker-name" class="t-picker-name">—</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+                <button type="button" id="btn-t-pick" class="t-btn warning" data-i18n="t_pk_pick">🎲 اختر تلميذاً!</button>
+                <button type="button" id="btn-t-pick-reset" class="t-btn" style="color:#0f172a;background:#fff;" data-i18n="t_pk_reset">🔄 إعادة ضبط</button>
+              </div>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;font-weight:700;cursor:pointer;">
+              <input type="checkbox" id="t-pk-exclude" checked />
+              <span data-i18n="t_pk_exclude">استبعاد من تم اختيارهم حتى يكتمل دور الجميع</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Printable A4 Worksheet Generator -->
+      <div class="t-card">
+        <h3 data-i18n="t_ws_title">📄 مولّد أوراق العمل الهادفة للطباعة (A4)</h3>
+        <div class="t-mc-row" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));">
+          <select id="t-ws-count" class="t-select"><option value="12">12</option><option value="20" selected>20</option><option value="30">30</option></select>
+          <select id="t-ws-table" class="t-select">
+            <option value="all" data-i18n="tbl_all">الكل (1–10)</option>
+            <option value="2">2</option><option value="3">3</option><option value="4">4</option>
+            <option value="5">5</option><option value="6">6</option><option value="7" selected>7</option>
+            <option value="8">8</option><option value="9">9</option><option value="10">10</option>
+          </select>
+          <select id="t-ws-cols" class="t-select"><option value="2" selected>2</option><option value="3">3</option></select>
+        </div>
+        <div class="t-pill-group" id="t-ws-ops">
+          <button type="button" class="t-flt-btn active" data-wsop="mul" data-i18n="op_mul">✖️ الضرب</button>
+          <button type="button" class="t-flt-btn" data-wsop="add" data-i18n="op_add">➕ الجمع</button>
+          <button type="button" class="t-flt-btn" data-wsop="sub" data-i18n="op_sub">➖ الطرح</button>
+          <button type="button" class="t-flt-btn" data-wsop="div" data-i18n="op_div">➗ القسمة</button>
+        </div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:0.82rem;font-weight:700;">
+          <label><input type="checkbox" id="t-ws-header" checked /> <span data-i18n="t_ws_header_opt">إظهار حقول الاسم والتاريخ</span></label>
+          <label><input type="checkbox" id="t-ws-key" checked /> <span data-i18n="t_ws_key_opt">تضمين نسخة التصحيح للأستاذ</span></label>
+        </div>
+        <button type="button" id="btn-t-gen-ws" class="t-btn primary" data-i18n="t_ws_generate">🖨️ توليد وطباعة ورقة العمل</button>
+      </div>
+    </section>
+
+    <!-- TAB 5: CLASSES, .DNS VAULT & EXPORTS -->
+    <section id="t-view-data" class="t-view">
+      <div class="t-grid-2">
+        <div class="t-card">
+          <h3 data-i18n="t_cls_mgmt_title">🏫 إدارة الأقسام</h3>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" id="btn-t-copy-invite" class="t-btn primary sm" data-i18n="t_cls_copy_invite">📋 نسخ رسالة الانضمام</button>
+            <button type="button" id="btn-t-regen-code" class="t-btn sm" data-i18n="t_cls_regen_code">🔄 تجديد الرمز</button>
+            <button type="button" id="btn-t-del-class" class="t-btn danger sm" data-i18n="t_cls_delete_btn">🗑️ حذف القسم</button>
+          </div>
+          <div id="t-classes-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+
+        <div class="t-card">
+          <h3 data-i18n="t_vault_title">🔐 استيراد وتصدير ملفات .dns المشفّرة</h3>
+          <div id="t-dns-drop-zone" class="t-drop-zone" data-i18n="t_vault_import">📥 استيراد .dns للقسم (أفلت الملف هنا أو اضغط)</div>
+          <input type="file" id="t-dns-file-input" accept=".dns" class="hidden" />
+          <button type="button" id="btn-t-export-dns" class="t-btn success" data-i18n="t_vault_export">📦 تصدير نسخة القسم الكاملة (.dns)</button>
+
+          <hr style="border:none;border-top:1px solid var(--t-border);margin:4px 0;" />
+          <h3 data-i18n="t_csv_title">📊 التصدير الرسمي والتقارير التنفيذية</h3>
+          <button type="button" id="btn-t-export-csv" class="t-btn primary" data-i18n="t_csv_btn">📥 تحميل Excel / CSV (دعم العربية UTF-8)</button>
+          <button type="button" id="btn-t-print-summary" class="t-btn" data-i18n="t_summary_print_btn">🖨️ طباعة ملخّص القسم التنفيذي (A4)</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Slide-Over Student Deep-Dive Drawer -->
+  <div id="t-drawer-backdrop" class="t-drawer-backdrop hidden"></div>
+  <aside id="t-student-drawer" class="t-drawer hidden" aria-label="Student Details">
+    <div class="t-drawer-head">
+      <div>
+        <h2 id="drw-name">—</h2>
+        <small id="drw-meta" style="color:var(--t-muted);font-weight:700;"></small>
+      </div>
+      <button type="button" id="btn-drw-close" class="t-btn sm">✕</button>
+    </div>
+
+    <div id="drw-diagnosis" class="t-diag-box"></div>
+
+    <div class="t-drw-actions">
+      <button type="button" id="btn-drw-whatsapp" class="t-btn success sm" data-i18n="t_drw_whatsapp">💬 واتساب للولي</button>
+      <button type="button" id="btn-drw-report" class="t-btn primary sm" data-i18n="t_drw_report">🖨️ تقرير A4</button>
+      <button type="button" id="btn-drw-cert" class="t-btn warning sm" data-i18n="t_drw_cert">🏅 شهادة A4</button>
+      <button type="button" id="btn-drw-mission" class="t-btn sm" data-i18n="t_drw_mission">🎯 مهمة خاصة</button>
+    </div>
+
+    <div class="t-grid-2">
+      <div>
+        <h4 style="font-size:0.86rem;margin-bottom:6px;" data-i18n="t_drw_radar">🕸️ توازن العمليات الأربع</h4>
+        <div class="t-chart-wrap sm"><canvas id="chart-drw-radar"></canvas></div>
+      </div>
+      <div>
+        <h4 style="font-size:0.86rem;margin-bottom:6px;" data-i18n="t_drw_trend">📉 الدقة والسرعة</h4>
+        <div class="t-chart-wrap sm"><canvas id="chart-drw-trend"></canvas></div>
+      </div>
+    </div>
+
+    <div>
+      <h4 style="font-size:0.86rem;margin-bottom:6px;" data-i18n="t_drw_tables">🧩 إتقان الجداول (1–10) مع السرعة</h4>
+      <div id="drw-tables-grid" class="t-tbl-grid"></div>
+    </div>
+
+    <div>
+      <h4 style="font-size:0.86rem;margin-bottom:6px;" data-i18n="t_drw_missed">❌ أكثر 5 عمليات خطأً + الحيلة الذهنية</h4>
+      <div id="drw-missed-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+
+    <div>
+      <h4 style="font-size:0.86rem;margin-bottom:6px;" data-i18n="t_drw_note">📝 ملاحظة بيداغوجية</h4>
+      <textarea id="drw-note-input" rows="2" class="t-textarea" data-i18n-placeholder="t_drw_note_ph" placeholder="اكتب ملاحظة للتلميذ وللتقرير..."></textarea>
+      <button type="button" id="btn-drw-save-note" class="t-btn primary sm" style="margin-top:6px;" data-i18n="t_drw_save_note">حفظ الملاحظة</button>
+    </div>
+
+    <div>
+      <h4 style="font-size:0.86rem;margin-bottom:6px;" data-i18n="t_drw_sessions">🕒 سجل الجلسات الأخيرة</h4>
+      <div class="t-table-wrap"><table class="t-roster-table"><tbody id="drw-sessions-tbody"></tbody></table></div>
+    </div>
+  </aside>
+
+  <!-- Create Class Modal -->
+  <div id="t-modal-class" class="t-modal-backdrop hidden">
+    <div class="t-modal-card">
+      <h3 data-i18n="t_cls_mgmt_title">🏫 إنشاء قسم جديد</h3>
+      <form id="t-create-class-form" style="display:flex;flex-direction:column;gap:10px;">
+        <input type="text" id="t-new-class-name" class="t-input" required data-i18n-placeholder="t_cls_name_ph" placeholder="اسم القسم (مثال: الرابع أ)" />
+        <input type="text" id="t-new-class-grade" class="t-input" data-i18n-placeholder="t_cls_grade_ph" placeholder="المستوى الدراسي" />
+        <div style="display:flex;gap:8px;">
+          <button type="submit" class="t-btn primary" style="flex:1;" data-i18n="t_cls_create_btn">إنشاء القسم</button>
+          <button type="button" id="btn-t-close-class-modal" class="t-btn" data-i18n="modal_cancel">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Local Student Modal -->
+  <div id="t-modal-add-stu" class="t-modal-backdrop hidden">
+    <div class="t-modal-card">
+      <h3 data-i18n="t_add_local_stu">＋ إضافة تلميذ محلي</h3>
+      <form id="t-add-stu-form" style="display:flex;flex-direction:column;gap:10px;">
+        <input type="text" id="t-add-stu-name" class="t-input" required data-i18n-placeholder="cls_student_ph" placeholder="اسم التلميذ..." />
+        <div style="display:flex;gap:8px;">
+          <button type="submit" class="t-btn primary" style="flex:1;" data-i18n="cls_add_btn">إضافة</button>
+          <button type="button" id="btn-t-close-stu-modal" class="t-btn" data-i18n="modal_cancel">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Dedicated A4 Print Container -->
+  <div id="t-print-area" class="t-print-area"></div>
+
+  <!-- Chart.js v4 & Firebase Compat SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" defer></script>
+
+  <!-- Shared & Teacher Modules -->
+  <script src="js/i18n.js?v=20261230t" defer></script>
+  <script src="js/teacher_i18n.js?v=20261230t" defer></script>
+  <script src="js/dns_vault.js?v=20261230t" defer></script>
+  <script src="js/cloud_ttl_guard.js?v=20261230t" defer></script>
+  <script src="js/auth.js?v=20261230t" defer></script>
+  <script src="js/smart_coach.js?v=20261230t" defer></script>
+  <script src="js/teacher_analytics.js?v=20261230t" defer></script>
+  <script src="js/teacher_dashboard.js?v=20261230t" defer></script>
+</body>
+</html>

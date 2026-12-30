@@ -206,6 +206,91 @@
     psAvatarStage = null;
   }
 
+  function getJoinedClassInfo() {
+    try {
+      var raw = localStorage.getItem('dhihnius_joined_class');
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+
+  function renderJoinedClassUI() {
+    var infoBox = $('ps-joined-class-info');
+    var infoTxt = $('ps-joined-class-text');
+    var form = $('ps-join-class-form');
+    if (!infoBox || !infoTxt) return;
+    var jc = getJoinedClassInfo();
+    if (jc && jc.classId) {
+      infoTxt.textContent = tr('t_join_linked', { name: jc.className || jc.joinCode, code: jc.joinCode || '' });
+      infoBox.classList.remove('hidden');
+      if (form) form.classList.add('hidden');
+    } else {
+      infoBox.classList.add('hidden');
+      if (form) form.classList.remove('hidden');
+    }
+  }
+
+  function renderTeacherMissionBanner() {
+    var banner = $('teacher-mission-banner');
+    if (!banner) return;
+    var mission = null;
+    try {
+      var raw = localStorage.getItem('dhihnius_teacher_mission_latest');
+      mission = raw ? JSON.parse(raw) : null;
+    } catch (e) {}
+    if (!mission || !mission.title) {
+      banner.classList.add('hidden');
+      return;
+    }
+    if ($('tmb-title')) $('tmb-title').textContent = mission.title;
+    if ($('tmb-meta')) {
+      var parts = [];
+      if (Array.isArray(mission.ops) && mission.ops.length) parts.push(mission.ops.join(' / '));
+      if (mission.table && mission.table !== 'all') parts.push('×' + mission.table);
+      if (mission.duration) parts.push(mission.duration + 's');
+      if (mission.due) parts.push(mission.due);
+      $('tmb-meta').textContent = parts.join(' • ');
+    }
+    banner.classList.remove('hidden');
+  }
+
+  function syncRosterSummaryToClass(prof) {
+    try {
+      var jc = getJoinedClassInfo();
+      if (!jc || !jc.classId || !activeAppSession || activeAppSession.mode !== 'solo-cloud' || !activeAppSession.uid) return;
+      if (!global.firebase || !global.firebase.firestore || !prof) return;
+      var kpi = Coach ? Coach.getOverallKPIs(prof) : { attempts: 0, accuracy: 0, avgSpeedSec: 0, streak: 0 };
+      var opsOut = {};
+      var srcOps = (prof.stats && prof.stats.operations) || {};
+      ['add', 'sub', 'mul', 'div'].forEach(function (op) {
+        var o = srcOps[op] || {};
+        var att = Number(o.attempts || 0), cor = Number(o.correct || 0);
+        opsOut[op] = { attempts: att, correct: cor, accuracy: att > 0 ? Math.round((cor / att) * 100) : 0, avgSpeedSec: att > 0 && o.totalTimeMs ? Math.round((o.totalTimeMs / att / 100)) / 10 : 0 };
+      });
+      var tblOut = {};
+      for (var t = 1; t <= 10; t++) {
+        var tk = (prof.tableStats && prof.tableStats[String(t)]) || {};
+        var attT = Number(tk.attempts || 0), corT = Number(tk.correct || 0);
+        tblOut[String(t)] = { attempts: attT, correct: corT, accuracy: attT > 0 ? Math.round((corT / attT) * 100) : (tk.mastered ? 90 : 0), avgSpeedSec: 0 };
+      }
+      var meta = (Auth && Auth.getCloudAccountMeta) ? Auth.getCloudAccountMeta(activeAppSession.uid) : null;
+      global.firebase.firestore().collection('classes').doc(jc.classId).collection('roster').doc(activeAppSession.uid).set({
+        name: prof.name || activeAppSession.displayName || 'Student',
+        accountType: 'cloud',
+        avatarColor: prof.avatarColor || '#2563eb',
+        accuracy: kpi.accuracy || 0,
+        avgSpeedSec: kpi.avgSpeedSec || 0,
+        streak: kpi.streak || 0,
+        coins: prof.coins || 0,
+        totalAnswered: kpi.attempts || 0,
+        opsStats: opsOut,
+        tablesStats: tblOut,
+        recentSessions: (prof.stats && Array.isArray(prof.stats.history)) ? prof.stats.history.slice(0, 15) : [],
+        updatedAt: Date.now(),
+        expiresAtMs: (meta && meta.expiresAtMs) || (Date.now() + 90 * 86400000)
+      }, { merge: true }).catch(function () {});
+    } catch (e) {}
+  }
+
   function renderCloudTtlBadge() {
     const box = $('ps-cloud-ttl-box');
     const txt = $('ps-cloud-ttl-text');
@@ -253,6 +338,7 @@
     if ($('ps-upgrade-email') && isCloud && activeAppSession.email) $('ps-upgrade-email').value = activeAppSession.email;
     if ($('ps-upgrade-pass')) $('ps-upgrade-pass').value = '';
     renderCloudTtlBadge();
+    renderJoinedClassUI();
     syncPsSecurityUI(profile);
 
     const prevMount = $('ps-avatar-preview');
@@ -1247,6 +1333,7 @@
 
     renderDailyChallengeAndCoach(profile);
     renderAnalyticsDashboard(profile);
+    renderTeacherMissionBanner();
 
     // Sync active 2D/3D toggle inside Quick Practice Setup
     const curRender = Shop.getRenderMode();
@@ -2006,6 +2093,7 @@
         Coach.recordSessionSummary(Shop.getActiveProfile(), finishedSession);
       }
       triggerCloudSync(true);
+      syncRosterSummaryToClass(Shop.getActiveProfile());
 
       $('result-badge-icon').textContent = finishedSession.newlyMastered.length > 0 ? '🏅' : '🎉';
       $('result-title').textContent = tr('res_title_solo', { name: finishedSession.playerName });
@@ -2267,6 +2355,7 @@
           syncHeader();
           if (currentScreen === 'solo-hub') renderSoloHub();
           triggerCloudSync(true);
+      syncRosterSummaryToClass(Shop.getActiveProfile());
           showToast(tr('ps_name_saved'), 'success');
         }
       });
@@ -2336,6 +2425,47 @@
             showToast(tr('sec_pwd_saved_ok'), 'success');
           });
         });
+      });
+    }
+
+    // Join a Class & Start Teacher Mission handlers
+    if ($('ps-join-class-form')) {
+      $('ps-join-class-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var code = ($('ps-join-code-input') ? $('ps-join-code-input').value : '').trim().toUpperCase();
+        if (!code) return;
+        if (!activeAppSession || activeAppSession.mode !== 'solo-cloud' || !global.firebase || !global.firebase.firestore) {
+          showToast(tr('t_join_need_cloud'), 'gold');
+          return;
+        }
+        global.firebase.firestore().collection('classCodes').doc(code).get()
+          .then(function (snap) {
+            if (!snap || !snap.exists) { showToast(tr('t_join_not_found'), 'error'); return; }
+            var data = snap.data() || {};
+            localStorage.setItem('dhihnius_joined_class', JSON.stringify({ classId: data.classId, className: data.className || code, joinCode: code }));
+            renderJoinedClassUI();
+            syncRosterSummaryToClass(Shop.getActiveProfile());
+            showToast(tr('t_join_ok', { name: data.className || code }), 'success');
+          })
+          .catch(function () { showToast(tr('t_join_not_found'), 'error'); });
+      });
+    }
+    if ($('btn-ps-leave-class')) {
+      $('btn-ps-leave-class').addEventListener('click', function () {
+        localStorage.removeItem('dhihnius_joined_class');
+        renderJoinedClassUI();
+      });
+    }
+    if ($('btn-start-teacher-mission')) {
+      $('btn-start-teacher-mission').addEventListener('click', function () {
+        try {
+          var raw = localStorage.getItem('dhihnius_teacher_mission_latest');
+          var m = raw ? JSON.parse(raw) : null;
+          if (!m) return;
+          Sound.start();
+          var opsList = (Array.isArray(m.ops) && m.ops.length) ? m.ops : ['mul'];
+          launchTargetedSoloSession(opsList.length === 1 ? opsList[0] : 'mixed', m.table || 'all', m.duration || 60, false, false, opsList);
+        } catch (e) {}
       });
     }
 
@@ -2872,6 +3002,7 @@
       renderAvatarStudio();
       mountHeaderAvatar();
       triggerCloudSync(true);
+      syncRosterSummaryToClass(Shop.getActiveProfile());
       if (activeStage) activeStage.playDance();
     });
 
@@ -3048,6 +3179,21 @@
     }
 
     syncHeader();
+
+    // Smartboard Classroom Competition Handoff from teacher.html
+    try {
+      var sbRaw = localStorage.getItem('dhihnius_smartboard_launch');
+      if (sbRaw) {
+        var sb = JSON.parse(sbRaw);
+        localStorage.removeItem('dhihnius_smartboard_launch');
+        if (sb && Array.isArray(sb.students) && sb.students.length) {
+          Classroom.students = [];
+          sb.students.forEach(function (nm) { Classroom.addStudent(nm); });
+          if (sb.operation) Classroom.setConfig('operation', sb.operation);
+          if (sb.subOption) Classroom.setConfig('subOption', sb.subOption);
+        }
+      }
+    } catch (e) {}
 
     // Direct role-based routing (index.html is the single Home page!)
     if (activeAppSession && activeAppSession.mode === 'classroom') {

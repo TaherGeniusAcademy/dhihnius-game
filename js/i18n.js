@@ -4558,10 +4558,22 @@
     if (e.key === 'Escape') closeAllLangMenus();
   });
 
+  function registerTranslations(extraByLang) {
+    if (!extraByLang || typeof extraByLang !== 'object') return;
+    VALID_LANGS.forEach(function (lg) {
+      if (extraByLang[lg] && typeof extraByLang[lg] === 'object' && I18N[lg]) {
+        Object.keys(extraByLang[lg]).forEach(function (k) {
+          I18N[lg][k] = extraByLang[lg][k];
+        });
+      }
+    });
+  }
+
   const api = {
     LANG_KEY: LANG_KEY,
     LANG_OPTIONS: LANG_OPTIONS,
     VALID_LANGS: VALID_LANGS,
+    registerTranslations: registerTranslations,
     getLang: function () { return currentLang; },
     getDir: function () { return getOption(currentLang).dir; },
     getTtsLang: function () { return getOption(currentLang).tts; },

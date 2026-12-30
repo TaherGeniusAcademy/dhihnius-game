@@ -1,0 +1,961 @@
+/* =========================================================
+   js/teacher_dashboard.js — Teacher Space Controller
+   - Hybrid Spark-Plan Cloud (classes/{id}/roster/{uid}) + Local Cache
+   - Explicit manual Refresh (NO wasteful onSnapshot across 35+ docs!)
+   - Chart.js v4 (Quadrant Scatter, 4-Ops Bar, 8-Week Dual-Line,
+     Student Radar, Student 15-Session Trend) with strict .destroy()
+   - Heatmap (Tables 1-10 / 4 Ops, Accuracy / Speed) + 3 Tiers
+   - Slide-Over Student Drawer + 5 Intervention Actions
+   - Mission Composer, Smartboard Launcher, Fair Random Picker
+   - A4 Printable Report, Certificate, Worksheet (+ Answer Key), Summary
+   - .dns Vault Batch Import/Export + UTF-8 BOM Excel/CSV Export
+   ========================================================= */
+(function (global) {
+  'use strict';
+
+  var I18n = global.DhihniusI18n;
+  var Auth = global.DhihniusAuth;
+  var Vault = global.DnsVault;
+  var Analytics = global.TeacherAnalytics;
+  var SmartCoach = global.SmartCoach;
+
+  var CLASSES_KEY = 'dhihnius_teacher_classes_v1';
+  var DEMO_KEY = 'dhihnius_teacher_demo_mode';
+  var THEME_CYCLE = ['light', 'dark', 'ocean', 'forest', 'sunset', 'neon'];
+
+  function $(id) { return document.getElementById(id); }
+  function tr(k, v) { return (I18n && I18n.t) ? I18n.t(k, v) : k; }
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function toast(msg, type) {
+    var wrap = $('t-toast-wrap');
+    if (!wrap) return;
+    var el = document.createElement('div');
+    el.className = 't-toast ' + (type || '');
+    el.textContent = msg;
+    wrap.appendChild(el);
+    setTimeout(function () { el.style.opacity = '0'; setTimeout(function () { el.remove(); }, 260); }, 2800);
+  }
+
+  function copyText(text, okMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(okMsg, 'success'); }).catch(function () { toast(okMsg, 'success'); });
+    } else {
+      var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+      toast(okMsg, 'success');
+    }
+  }
+
+  function genCode() {
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    var out = 'DZ-';
+    for (var i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+
+  function getDb() {
+    try {
+      if (global.firebase && global.firebase.apps && global.firebase.apps.length && typeof global.firebase.firestore === 'function') {
+        return global.firebase.firestore();
+      }
+      if (Auth && Auth.isFirebaseConfigured && Auth.isFirebaseConfigured()) {
+        if (!global.firebase.apps.length) global.firebase.initializeApp(Auth.FIREBASE_CONFIG);
+        return global.firebase.firestore();
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  // State
+  var session = null;
+  var classes = [];
+  var activeClassId = null;
+  var demoMode = false;
+  var activeTab = 'overview';
+  var hmMode = 'tables';
+  var hmMetric = 'acc';
+  var rosterFilter = 'all';
+  var rosterSort = 'name';
+  var rosterSearch = '';
+  var drawerStudentUid = null;
+  var pickedSet = {};
+  var cachedAnalytics = null;
+  var charts = { quad: null, ops: null, growth: null, drwRadar: null, drwTrend: null };
+
+  function destroyChart(key) {
+    if (charts[key] && typeof charts[key].destroy === 'function') {
+      charts[key].destroy();
+    }
+    charts[key] = null;
+  }
+
+  function loadLocalClasses() {
+    try {
+      var raw = localStorage.getItem(CLASSES_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length) return parsed;
+      }
+    } catch (e) {}
+    // Seed 1 default empty local class so teacher lands on a clean workspace
+    return [{
+      id: 'cls_' + Date.now(),
+      name: 'القسم 4أ',
+      gradeLevel: '4',
+      joinCode: genCode(),
+      isCloud: false,
+      students: [],
+      missions: [],
+      createdAt: Date.now()
+    }];
+  }
+
+  function saveLocalClasses() {
+    try { localStorage.setItem(CLASSES_KEY, JSON.stringify(classes)); } catch (e) {}
+  }
+
+  function getActiveClass() {
+    var found = classes.find(function (c) { return c.id === activeClassId; });
+    if (!found && classes.length) { found = classes[0]; activeClassId = found.id; }
+    return found || null;
+  }
+
+  function getActiveRawStudents() {
+    if (demoMode) return Analytics.generateDemoStudents();
+    var cls = getActiveClass();
+    if (!cls) return [];
+    if (Array.isArray(cls.students) && cls.students.length) return cls.students;
+    // Also surface existing local student profiles in non-demo mode if class is empty
+    var localProfs = (Auth && Auth.getLocalProfiles) ? Auth.getLocalProfiles() : [];
+    return localProfs.filter(function (p) { return p.role !== 'teacher'; }).map(Analytics.convertLocalProfileToRosterEntry).filter(Boolean);
+  }
+
+  function syncClassHeader() {
+    var sel = $('t-class-select');
+    if (sel) {
+      sel.innerHTML = classes.map(function (c) {
+        return '<option value="' + esc(c.id) + '"' + (c.id === activeClassId ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+      }).join('');
+    }
+    var cls = getActiveClass();
+    if ($('t-active-code') && cls) $('t-active-code').textContent = cls.joinCode || '—';
+    var isCloud = Boolean(session && session.mode === 'solo-cloud' && getDb());
+    var badge = $('t-mode-badge');
+    if (badge) {
+      badge.textContent = isCloud ? tr('t_mode_cloud') : tr('t_mode_local');
+      badge.className = 't-pill ' + (isCloud ? 'mode-cloud' : 'mode-local');
+    }
+    var demoBtn = $('btn-t-demo');
+    if (demoBtn) {
+      demoBtn.textContent = demoMode ? tr('t_demo_on') : tr('t_demo_btn');
+      demoBtn.classList.toggle('demo-on', demoMode);
+    }
+    var themeLbl = $('t-theme-label');
+    if (themeLbl) themeLbl.textContent = tr('theme_' + (Auth ? Auth.getSavedTheme() : 'light'));
+    if ($('t-teacher-name') && session && session.displayName) {
+      $('t-teacher-name').textContent = session.displayName;
+    }
+  }
+
+  /* ---------------- Spark-Plan Hybrid Cloud Sync (Manual Refresh, NO onSnapshot!) ---------------- */
+  function syncClassToCloud(cls) {
+    var db = getDb();
+    if (!db || !session || session.mode !== 'solo-cloud' || !session.uid || !cls) return Promise.resolve(false);
+    var classDoc = {
+      teacherUid: session.uid,
+      teacherName: session.displayName || 'Teacher',
+      name: cls.name,
+      gradeLevel: cls.gradeLevel || '',
+      joinCode: cls.joinCode,
+      activeMission: (cls.missions && cls.missions[0]) || null,
+      updatedAt: Date.now()
+    };
+    return db.collection('classes').doc(cls.id).set(classDoc, { merge: true })
+      .then(function () {
+        return db.collection('classCodes').doc(cls.joinCode).set({
+          classId: cls.id,
+          teacherUid: session.uid,
+          className: cls.name
+        }, { merge: true });
+      })
+      .then(function () { return true; })
+      .catch(function () { return false; });
+  }
+
+  function refreshFromCloud() {
+    var cls = getActiveClass();
+    var db = getDb();
+    if (!db || !cls || !session || session.mode !== 'solo-cloud') {
+      renderAll();
+      toast(tr('t_refreshed_toast'), 'success');
+      return;
+    }
+    db.collection('classes').doc(cls.id).collection('roster').get()
+      .then(function (snap) {
+        if (snap && !snap.empty) {
+          var cloudList = [];
+          snap.forEach(function (d) {
+            var data = d.data() || {};
+            data.uid = d.id;
+            cloudList.push(data);
+          });
+          // Merge cloud roster with local-only students inside this class
+          var map = {};
+          (cls.students || []).forEach(function (s) { map[s.uid || s.name] = s; });
+          cloudList.forEach(function (s) { map[s.uid] = s; });
+          cls.students = Object.keys(map).map(function (k) { return map[k]; });
+          saveLocalClasses();
+        }
+        renderAll();
+        toast(tr('t_refreshed_toast'), 'success');
+      })
+      .catch(function () {
+        renderAll();
+        toast(tr('t_refreshed_toast'), 'success');
+      });
+  }
+
+  /* ---------------- Print Engine (A4 Clean Templates) ---------------- */
+  function triggerPrintHtml(html) {
+    var area = $('t-print-area');
+    if (!area) return;
+    area.innerHTML = html;
+    area.classList.add('print-active');
+    setTimeout(function () {
+      window.print();
+      setTimeout(function () { area.classList.remove('print-active'); }, 600);
+    }, 120);
+  }
+
+  function printStudentReport(st) {
+    if (!st) return;
+    var rows = ['add', 'sub', 'mul', 'div'].map(function (op) {
+      var o = st.opsStats[op];
+      return '<tr><td>' + esc(tr('op_name_' + op)) + '</td><td>' + o.attempts + '</td><td>' + o.accuracy + '%</td><td>' + o.avgSpeedSec + 's</td></tr>';
+    }).join('');
+    var missedHtml = st.missedFacts.map(function (m) {
+      var trick = SmartCoach ? SmartCoach.getTrick(m.op, m.a) : '';
+      return '<li><strong dir="ltr">' + esc(m.eq) + '</strong> (×' + m.count + ') — ' + esc(trick) + '</li>';
+    }).join('');
+    var today = new Date().toISOString().slice(0, 10);
+    triggerPrintHtml(
+      '<div class="p-a4-head"><div><h2>' + esc(tr('t_report_heading')) + '</h2><p>' + esc(tr('brand_name')) + ' • ' + today + '</p></div><img src="assets/genius-academy-logo.png" class="p-a4-logo" alt="Logo" /></div>' +
+      '<h3>' + esc(st.name) + '</h3>' +
+      '<p><strong>' + esc(tr('t_col_acc')) + ':</strong> ' + st.accuracy + '% | <strong>' + esc(tr('t_col_speed')) + ':</strong> ' + st.avgSpeedSec + 's | <strong>' + esc(tr('t_col_streak')) + ':</strong> ' + st.streak + ' | <strong>🪙:</strong> ' + st.coins + '</p>' +
+      (st.teacherNote ? '<p style="margin-top:8px;padding:10px;border:1px solid #93c5fd;border-radius:8px;background:#eff6ff;"><strong>' + esc(tr('t_drw_note')) + ':</strong> ' + esc(st.teacherNote) + '</p>' : '') +
+      '<table class="p-table"><thead><tr><th>' + esc(tr('col_op')) + '</th><th>' + esc(tr('col_attempts')) + '</th><th>' + esc(tr('col_acc')) + '</th><th>' + esc(tr('col_speed')) + '</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<h4 style="margin-top:16px;">' + esc(tr('t_drw_missed')) + '</h4><ul>' + (missedHtml || '<li>—</li>') + '</ul>'
+    );
+  }
+
+  function printStudentCertificate(st) {
+    if (!st) return;
+    var today = new Date().toISOString().slice(0, 10);
+    triggerPrintHtml(
+      '<div class="p-cert-frame">' +
+        '<img src="assets/genius-academy-logo.png" style="width:82px;height:82px;object-fit:contain;margin:0 auto;" alt="Logo" />' +
+        '<div style="font-size:1.1rem;font-weight:800;color:#ca8a04;">' + esc(tr('brand_name')) + ' — Genius Academy</div>' +
+        '<h1 style="font-size:2.2rem;color:#1e3a8a;">' + esc(tr('t_cert_heading')) + '</h1>' +
+        '<p style="font-size:1.1rem;">' + esc(tr('t_cert_body')) + '</p>' +
+        '<div class="p-cert-name">' + esc(st.name) + '</div>' +
+        '<p style="font-size:1.05rem;">' + esc(tr('t_cert_ach_default')) + '</p>' +
+        '<p style="font-weight:800;color:#059669;">' + esc(tr('t_col_acc')) + ': ' + st.accuracy + '% • ' + esc(tr('t_col_speed')) + ': ' + st.avgSpeedSec + 's • 🔥 ' + st.streak + '</p>' +
+        '<div style="display:flex;justify-content:space-around;margin-top:28px;font-weight:800;"><div>' + esc(tr('cert_date_label')) + ': ' + today + '</div><div>' + esc(tr('cert_sign_label')) + ': ______________</div></div>' +
+      '</div>'
+    );
+  }
+
+  function printWorksheet(ops, tableVal, count, cols, showHeader, includeKey) {
+    var probs = Analytics.generateWorksheetProblems(ops, tableVal, count);
+    var gridCls = 'p-ws-grid cols-' + (String(cols) === '3' ? '3' : '2');
+    var headerHtml = showHeader
+      ? '<div style="display:flex;justify-content:space-between;margin:10px 0 6px;font-weight:800;"><span>' + esc(tr('t_ws_student_name')) + '</span><span>' + esc(tr('t_ws_date_lbl')) + '</span></div>'
+      : '';
+    var qHtml = probs.map(function (p, i) {
+      return '<div class="p-ws-q">' + (i + 1) + ') ' + esc(p.q) + ' = ______</div>';
+    }).join('');
+    var keyHtml = '';
+    if (includeKey) {
+      keyHtml = '<div class="p-page-break"><h3>' + esc(tr('t_ws_answer_key')) + '</h3><div class="' + gridCls + '">' +
+        probs.map(function (p, i) { return '<div class="p-ws-q">' + (i + 1) + ') ' + esc(p.q) + ' = <strong>' + p.ans + '</strong></div>'; }).join('') +
+      '</div></div>';
+    }
+    triggerPrintHtml(
+      '<div class="p-a4-head"><div><h2>' + esc(tr('t_ws_title')) + '</h2><p>' + esc(tr('brand_name')) + '</p></div><img src="assets/genius-academy-logo.png" class="p-a4-logo" alt="Logo" /></div>' +
+      headerHtml +
+      '<div class="' + gridCls + '">' + qHtml + '</div>' +
+      keyHtml
+    );
+  }
+
+  function printClassSummary() {
+    var a = cachedAnalytics || Analytics.computeClassAnalytics(getActiveRawStudents());
+    var cls = getActiveClass();
+    var today = new Date().toISOString().slice(0, 10);
+    var rows = a.students.map(function (s) {
+      return '<tr><td>' + esc(s.name) + '</td><td>' + s.accuracy + '%</td><td>' + s.avgSpeedSec + 's</td><td>' + s.opsStats.add.accuracy + '%</td><td>' + s.opsStats.sub.accuracy + '%</td><td>' + s.opsStats.mul.accuracy + '%</td><td>' + s.opsStats.div.accuracy + '%</td><td>' + s.streak + '</td></tr>';
+    }).join('');
+    triggerPrintHtml(
+      '<div class="p-a4-head"><div><h2>' + esc(cls ? cls.name : '') + ' — ' + esc(tr('t_doc_title')) + '</h2><p>' + today + '</p></div><img src="assets/genius-academy-logo.png" class="p-a4-logo" alt="Logo" /></div>' +
+      '<p><strong>' + esc(tr('t_kpi_active')) + ':</strong> ' + a.activeCount + '/' + a.totalCount + ' | <strong>' + esc(tr('t_kpi_accuracy')) + ':</strong> ' + a.avgAccuracy + '% | <strong>' + esc(tr('t_kpi_speed')) + ':</strong> ' + a.avgSpeedSec + 's | <strong>' + esc(tr('t_kpi_support')) + ':</strong> ' + a.supportCount + '</p>' +
+      '<table class="p-table"><thead><tr><th>' + esc(tr('t_col_student')) + '</th><th>%</th><th>s</th><th>+</th><th>−</th><th>×</th><th>÷</th><th>🔥</th></tr></thead><tbody>' + rows + '</tbody></table>'
+    );
+  }
+
+  /* ---------------- Render Tabs ---------------- */
+  function renderOverview(a) {
+    $('kpi-t-active').textContent = a.activeCount + ' / ' + a.totalCount;
+    $('kpi-t-active-sub').textContent = a.totalCount ? Math.round((a.activeCount / a.totalCount) * 100) + '%' : '—';
+    $('kpi-t-acc').textContent = a.avgAccuracy + '%';
+    $('kpi-t-acc-delta').textContent = (a.accuracyDelta >= 0 ? '↑ +' : '↓ ') + a.accuracyDelta + '%';
+    $('kpi-t-speed').textContent = a.avgSpeedSec + 's';
+    $('kpi-t-fluency').textContent = a.avgSpeedSec > 0 && a.avgSpeedSec <= 2.8 ? tr('t_fluency_fast') : (a.avgSpeedSec <= 4.0 ? tr('t_fluency_ok') : tr('t_fluency_slow'));
+    $('kpi-t-support').textContent = String(a.supportCount);
+
+    // Movers & Inactive alerts
+    var mWrap = $('t-movers-list');
+    mWrap.innerHTML = a.topMovers.length
+      ? a.topMovers.map(function (st) {
+          return '<button type="button" class="t-mini-chip good" data-open-stu="' + esc(st.uid) + '">🌟 ' + esc(st.name) + ' (+' + Math.max(0, st.growthDelta) + '%)</button>';
+        }).join('')
+      : '<small style="color:var(--t-muted);">' + esc(tr('t_no_alerts')) + '</small>';
+
+    var iWrap = $('t-inactive-list');
+    iWrap.innerHTML = a.inactiveList.length
+      ? a.inactiveList.map(function (st) {
+          return '<button type="button" class="t-mini-chip warn" data-open-stu="' + esc(st.uid) + '">⏰ ' + esc(st.name) + '</button>';
+        }).join('')
+      : '<small style="color:var(--t-muted);">' + esc(tr('t_no_alerts')) + '</small>';
+
+    // Multi-Class comparison bars
+    var mcWrap = $('t-multiclass-bars');
+    if (mcWrap) {
+      mcWrap.innerHTML = classes.map(function (c) {
+        var ca = Analytics.computeClassAnalytics(c.id === activeClassId ? a.students : (c.students || []));
+        return '<div class="t-mc-bar-row"><span style="min-width:90px;">' + esc(c.name) + '</span><div class="t-mc-bar-track"><div class="t-mc-bar-fill" style="width:' + ca.avgAccuracy + '%"></div></div><span>' + ca.avgAccuracy + '%</span></div>';
+      }).join('');
+    }
+
+    if (typeof global.Chart !== 'function') return;
+
+    // 1. Speed vs Accuracy 4-Quadrant Scatter Plot
+    destroyChart('quad');
+    var qCanvas = $('chart-quadrant');
+    if (qCanvas) {
+      var quadColors = { master: '#10b981', deliberate: '#3b82f6', rushed: '#f59e0b', support: '#ef4444' };
+      charts.quad = new global.Chart(qCanvas, {
+        type: 'scatter',
+        data: {
+          datasets: [{
+            label: tr('t_col_student'),
+            data: a.students.map(function (s) {
+              return { x: s.avgSpeedSec || 3, y: s.accuracy, name: s.name, uid: s.uid, quad: s.quadrant, weak: s.weakestTable ? ('×' + s.weakestTable.table) : '—' };
+            }),
+            backgroundColor: a.students.map(function (s) { return quadColors[s.quadrant] || '#2563eb'; }),
+            pointRadius: 8,
+            pointHoverRadius: 11
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: function (_evt, els) {
+            if (els && els.length) {
+              var idx = els[0].index;
+              var stu = a.students[idx];
+              if (stu) openStudentDrawer(stu.uid);
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function (ctx) {
+                  var d = ctx.raw;
+                  return d.name + ' • ' + d.y + '% • ' + d.x + 's (' + d.weak + ')';
+                }
+              }
+            }
+          },
+          scales: {
+            x: { reverse: true, min: 1, max: 6.5, title: { display: true, text: tr('t_axis_speed') } },
+            y: { min: 0, max: 100, title: { display: true, text: tr('t_axis_acc') } }
+          }
+        }
+      });
+    }
+
+    // 2. 4-Operations Class Comparison Bar Chart
+    destroyChart('ops');
+    var oCanvas = $('chart-ops');
+    if (oCanvas) {
+      charts.ops = new global.Chart(oCanvas, {
+        type: 'bar',
+        data: {
+          labels: [tr('op_name_add'), tr('op_name_sub'), tr('op_name_mul'), tr('op_name_div')],
+          datasets: [{
+            label: tr('t_axis_acc'),
+            data: [a.opsComparison.add, a.opsComparison.sub, a.opsComparison.mul, a.opsComparison.div],
+            backgroundColor: ['#10b981', '#f59e0b', '#3b82f6', '#8b5cf6'],
+            borderRadius: 10
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { min: 0, max: 100 } }
+        }
+      });
+    }
+
+    // 3. Weekly 8-Week Dual-Line Growth Chart
+    destroyChart('growth');
+    var gCanvas = $('chart-growth');
+    if (gCanvas) {
+      var labels = a.weeklyGrowth.map(function (w) { return w.label; });
+      charts.growth = new global.Chart(gCanvas, {
+        type: 'line',
+        data: {
+          labels: labels.length ? labels : ['W1'],
+          datasets: [
+            { label: tr('t_axis_acc'), data: a.weeklyGrowth.map(function (w) { return w.accuracy; }), borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.14)', tension: 0.35, yAxisID: 'y', fill: true },
+            { label: tr('t_axis_speed'), data: a.weeklyGrowth.map(function (w) { return w.avgSpeedSec; }), borderColor: '#f59e0b', tension: 0.35, yAxisID: 'y1' }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { min: 0, max: 100, position: 'left' },
+            y1: { min: 0, max: 8, position: 'right', grid: { drawOnChartArea: false } }
+          }
+        }
+      });
+    }
+  }
+
+  function hmClass(acc, att) {
+    if (!att) return 'hm-none';
+    if (acc >= 85) return 'hm-green';
+    if (acc >= 60) return 'hm-amber';
+    return 'hm-red';
+  }
+
+  function renderHeatmapAndTiers(a) {
+    var wrap = $('t-hm-container');
+    if (wrap) {
+      var cols = hmMode === 'ops'
+        ? ['add', 'sub', 'mul', 'div'].map(function (op) { return { key: op, label: Analytics.OP_SYM[op] + ' ' + tr('op_short_' + op) }; })
+        : [1,2,3,4,5,6,7,8,9,10].map(function (n) { return { key: String(n), label: '×' + n }; });
+
+      var head = '<thead><tr><th>' + esc(tr('t_col_student')) + '</th>' + cols.map(function (c) { return '<th>' + esc(c.label) + '</th>'; }).join('') + '</tr></thead>';
+      var body = a.students.map(function (st) {
+        var cells = cols.map(function (c) {
+          var d = hmMode === 'ops' ? st.opsStats[c.key] : st.tablesStats[c.key];
+          var val = d.attempts > 0 ? (hmMetric === 'speed' ? (d.avgSpeedSec + 's') : (d.accuracy + '%')) : '—';
+          return '<td class="' + hmClass(d.accuracy, d.attempts) + '">' + val + '</td>';
+        }).join('');
+        return '<tr><td class="t-hm-stu" data-open-stu="' + esc(st.uid) + '">' + esc(st.name) + '</td>' + cells + '</tr>';
+      }).join('');
+
+      var avgRow = '<tr class="t-hm-avg-row"><td>' + esc(tr('t_hm_col_avg')) + '</td>' + cols.map(function (c) {
+        var avg = hmMode === 'ops' ? (a.columnAvgsOps[c.key] || { accuracy: 0, tested: 0 }) : (a.columnAvgsTables[c.key] || { accuracy: 0, tested: 0 });
+        var acts = avg.tested > 0 && avg.accuracy < 75
+          ? '<div class="hm-col-actions"><button type="button" data-col-ws="' + esc(c.key) + '">' + esc(tr('t_hm_ws_btn')) + '</button><button type="button" data-col-miss="' + esc(c.key) + '">' + esc(tr('t_hm_miss_btn')) + '</button></div>'
+          : '';
+        return '<td class="' + hmClass(avg.accuracy, avg.tested) + '">' + (avg.tested ? (avg.accuracy + '%') : '—') + acts + '</td>';
+      }).join('') + '</tr>';
+
+      wrap.innerHTML = '<table class="t-hm-table">' + head + '<tbody>' + body + avgRow + '</tbody></table>';
+    }
+
+    // 3 Differentiation Tier Cards
+    var tGrid = $('t-tiers-grid');
+    if (tGrid) {
+      var specs = [
+        { id: 'tier1', title: tr('t_tier1_title'), btn1: tr('t_tier_send_remedial'), btn2: tr('t_tier_print_ws') },
+        { id: 'tier2', title: tr('t_tier2_title'), btn1: tr('t_tier_send_speed') },
+        { id: 'tier3', title: tr('t_tier3_title'), btn1: tr('t_tier_send_genius') }
+      ];
+      tGrid.innerHTML = specs.map(function (sp) {
+        var list = a.tierGroups[sp.id] || [];
+        var chips = list.length
+          ? list.map(function (st) { return '<button type="button" class="t-mini-chip" data-open-stu="' + esc(st.uid) + '">' + esc(st.name) + ' (' + st.accuracy + '%)</button>'; }).join('')
+          : '<small style="color:var(--t-muted);">' + esc(tr('t_tier_empty')) + '</small>';
+        var btn2Html = sp.btn2 ? '<button type="button" class="t-btn sm" data-tier-ws="' + sp.id + '">' + esc(sp.btn2) + '</button>' : '';
+        return '<div class="t-tier-card ' + sp.id + '"><h4>' + esc(sp.title) + ' (' + list.length + ')</h4><div class="t-chip-list">' + chips + '</div><div class="t-tier-actions"><button type="button" class="t-btn primary sm" data-tier-mission="' + sp.id + '">' + esc(sp.btn1) + '</button>' + btn2Html + '</div></div>';
+      }).join('');
+    }
+  }
+
+  function renderRoster(a) {
+    var tbody = $('t-roster-tbody');
+    if (!tbody) return;
+    var list = a.students.filter(function (st) {
+      if (rosterSearch && st.name.toLowerCase().indexOf(rosterSearch.toLowerCase()) === -1) return false;
+      if (rosterFilter === 'support') return st.tier === 'tier1';
+      if (rosterFilter === 'master') return st.quadrant === 'master';
+      if (rosterFilter === 'inactive') return st.isInactive7d;
+      if (rosterFilter === 'cloud') return st.accountType === 'cloud';
+      if (rosterFilter === 'local') return st.accountType === 'local';
+      return true;
+    });
+    list.sort(function (x, y) {
+      if (rosterSort === 'acc') return y.accuracy - x.accuracy;
+      if (rosterSort === 'speed') return (x.avgSpeedSec || 99) - (y.avgSpeedSec || 99);
+      if (rosterSort === 'streak') return y.streak - x.streak;
+      if (rosterSort === 'last') return y.updatedAtMs - x.updatedAtMs;
+      return x.name.localeCompare(y.name);
+    });
+
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="8" style="padding:26px;color:var(--t-muted);font-weight:700;">' + esc(tr('t_empty_roster')) + '</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.map(function (st) {
+      var accCls = st.accuracy >= 85 ? 'good' : (st.accuracy >= 65 ? 'amber' : 'red');
+      var weakTxt = st.weakestTable ? ('×' + st.weakestTable.table + ' (' + st.weakestTable.accuracy + '%)') : (st.weakestOp ? tr('op_short_' + st.weakestOp.op) : '—');
+      var trend = st.growthDelta >= 0 ? ('↑ +' + st.growthDelta + '%') : ('↓ ' + st.growthDelta + '%');
+      var initial = st.name.slice(0, 1);
+      return '<tr>' +
+        '<td class="name-col" data-label="' + esc(tr('t_col_student')) + '"><span class="t-stu-cell" data-open-stu="' + esc(st.uid) + '"><span class="t-stu-dot" style="background:' + esc(st.avatarColor) + '">' + esc(initial) + '</span><span>' + esc(st.name) + '</span></span></td>' +
+        '<td data-label="' + esc(tr('t_col_type')) + '"><span class="t-badge ' + (st.accountType === 'cloud' ? 'blue' : '') + '">' + (st.accountType === 'cloud' ? '☁️' : '💾') + '</span></td>' +
+        '<td data-label="' + esc(tr('t_col_acc')) + '"><span class="t-badge ' + accCls + '">' + st.accuracy + '%</span></td>' +
+        '<td data-label="' + esc(tr('t_col_speed')) + '">' + st.avgSpeedSec + 's</td>' +
+        '<td data-label="' + esc(tr('t_col_weak')) + '">' + esc(weakTxt) + '</td>' +
+        '<td data-label="' + esc(tr('t_col_streak')) + '">🔥 ' + st.streak + '</td>' +
+        '<td data-label="' + esc(tr('t_col_trend')) + '">' + trend + '</td>' +
+        '<td data-label="' + esc(tr('t_col_actions')) + '"><button type="button" class="t-btn sm primary" data-open-stu="' + esc(st.uid) + '">' + esc(tr('t_btn_view_profile')) + '</button> <button type="button" class="t-btn sm" data-cert-stu="' + esc(st.uid) + '">🏅</button></td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function renderMissionsAndClasses() {
+    var cls = getActiveClass();
+    var mList = $('t-active-missions-list');
+    if (mList && cls) {
+      var ms = cls.missions || [];
+      mList.innerHTML = ms.length
+        ? ms.map(function (m) {
+            return '<div class="t-mission-item"><div><strong>' + esc(m.title) + '</strong><br /><small style="color:var(--t-muted);">' + esc(m.target) + ' • ' + (m.ops || []).join(',') + (m.due ? (' • ' + m.due) : '') + '</small></div><span class="t-badge blue">' + (m.duration || 60) + 's</span></div>';
+          }).join('')
+        : '<small style="color:var(--t-muted);">' + esc(tr('t_mc_empty')) + '</small>';
+    }
+    var cList = $('t-classes-list');
+    if (cList) {
+      cList.innerHTML = classes.map(function (c) {
+        return '<div class="t-mission-item"><div><strong>' + esc(c.name) + '</strong> <small>(' + esc(c.joinCode) + ')</small></div><span class="t-badge">' + ((c.students || []).length) + '</span></div>';
+      }).join('');
+    }
+  }
+
+  function openStudentDrawer(uid) {
+    var a = cachedAnalytics || Analytics.computeClassAnalytics(getActiveRawStudents());
+    var st = a.students.find(function (s) { return s.uid === uid; });
+    if (!st) return;
+    drawerStudentUid = uid;
+    $('t-drawer-backdrop').classList.remove('hidden');
+    $('t-student-drawer').classList.remove('hidden');
+
+    $('drw-name').textContent = st.name;
+    $('drw-meta').textContent = tr('t_quad_' + st.quadrant) + ' • 🪙 ' + st.coins + ' • 🔥 ' + st.streak + ' • ' + st.accuracy + '% • ' + st.avgSpeedSec + 's';
+    var weakLabel = st.weakestTable ? ('×' + st.weakestTable.table) : tr('op_name_mul');
+    $('drw-diagnosis').textContent = tr('t_diag_' + st.quadrant, { weak: weakLabel });
+    $('drw-note-input').value = st.teacherNote || '';
+
+    $('drw-tables-grid').innerHTML = [1,2,3,4,5,6,7,8,9,10].map(function (n) {
+      var d = st.tablesStats[String(n)];
+      return '<div class="t-tbl-tile ' + hmClass(d.accuracy, d.attempts) + '">×' + n + '<small>' + (d.attempts ? (d.accuracy + '% | ' + d.avgSpeedSec + 's') : '—') + '</small></div>';
+    }).join('');
+
+    $('drw-missed-list').innerHTML = st.missedFacts.length
+      ? st.missedFacts.map(function (m) {
+          var trick = SmartCoach ? SmartCoach.getTrick(m.op, m.a) : '';
+          return '<div class="t-missed-item"><strong dir="ltr">' + esc(m.eq) + ' (×' + m.count + ')</strong><small>💡 ' + esc(trick) + '</small></div>';
+        }).join('')
+      : '<small style="color:var(--t-muted);">—</small>';
+
+    $('drw-sessions-tbody').innerHTML = st.recentSessions.slice(0, 10).map(function (r) {
+      return '<tr><td>' + esc(r.date || '') + '</td><td>' + esc(r.op || 'mul') + '</td><td>' + (r.accuracy || 0) + '%</td><td>' + (r.avgSpeedSec || 0) + 's</td></tr>';
+    }).join('');
+
+    if (typeof global.Chart === 'function') {
+      destroyChart('drwRadar');
+      charts.drwRadar = new global.Chart($('chart-drw-radar'), {
+        type: 'radar',
+        data: {
+          labels: [tr('op_short_add'), tr('op_short_sub'), tr('op_short_mul'), tr('op_short_div')],
+          datasets: [{ label: st.name, data: [st.opsStats.add.accuracy, st.opsStats.sub.accuracy, st.opsStats.mul.accuracy, st.opsStats.div.accuracy], backgroundColor: 'rgba(37,99,235,0.22)', borderColor: '#2563eb' }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { r: { min: 0, max: 100 } }, plugins: { legend: { display: false } } }
+      });
+
+      destroyChart('drwTrend');
+      var hist = st.recentSessions.slice(0, 15).reverse();
+      charts.drwTrend = new global.Chart($('chart-drw-trend'), {
+        type: 'line',
+        data: {
+          labels: hist.map(function (h, i) { return h.date ? h.date.slice(5) : ('#' + (i + 1)); }),
+          datasets: [
+            { label: '%', data: hist.map(function (h) { return h.accuracy || 0; }), borderColor: '#10b981', tension: 0.3, yAxisID: 'y' },
+            { label: 's', data: hist.map(function (h) { return h.avgSpeedSec || 0; }), borderColor: '#f59e0b', tension: 0.3, yAxisID: 'y1' }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100, position: 'left' }, y1: { min: 0, max: 8, position: 'right', grid: { drawOnChartArea: false } } } }
+      });
+    }
+  }
+
+  function closeStudentDrawer() {
+    $('t-drawer-backdrop').classList.add('hidden');
+    $('t-student-drawer').classList.add('hidden');
+    drawerStudentUid = null;
+  }
+
+  function assignMissionObj(mission) {
+    var cls = getActiveClass();
+    if (!cls) return;
+    cls.missions = cls.missions || [];
+    cls.missions.unshift(mission);
+    saveLocalClasses();
+    // Save active teacher mission locally so student Play tab shows it immediately on same device!
+    try { localStorage.setItem('dhihnius_teacher_mission_latest', JSON.stringify(mission)); } catch (e) {}
+    syncClassToCloud(cls);
+    renderMissionsAndClasses();
+    toast(tr('t_mc_sent'), 'success');
+  }
+
+  function renderAll() {
+    syncClassHeader();
+    cachedAnalytics = Analytics.computeClassAnalytics(getActiveRawStudents());
+    renderOverview(cachedAnalytics);
+    renderHeatmapAndTiers(cachedAnalytics);
+    renderRoster(cachedAnalytics);
+    renderMissionsAndClasses();
+  }
+
+  function switchTab(tabId) {
+    activeTab = tabId;
+    document.querySelectorAll('.t-tab-btn').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-t-tab') === tabId); });
+    document.querySelectorAll('.t-view').forEach(function (v) { v.classList.toggle('active', v.id === 't-view-' + tabId); });
+    if (tabId === 'overview' && cachedAnalytics) renderOverview(cachedAnalytics);
+  }
+
+  function wireEvents() {
+    document.querySelectorAll('.t-tab-btn').forEach(function (b) {
+      b.addEventListener('click', function () { switchTab(b.getAttribute('data-t-tab')); });
+    });
+    $('btn-kpi-support').addEventListener('click', function () {
+      rosterFilter = 'support';
+      document.querySelectorAll('#t-roster-filters .t-flt-btn').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-rf') === 'support'); });
+      switchTab('roster');
+      renderRoster(cachedAnalytics);
+    });
+    $('t-class-select').addEventListener('change', function (e) { activeClassId = e.target.value; renderAll(); });
+    $('btn-t-copy-code').addEventListener('click', function () {
+      var cls = getActiveClass();
+      if (cls) copyText(cls.joinCode, tr('t_code_copied', { code: cls.joinCode }));
+    });
+    $('btn-t-demo').addEventListener('click', function () {
+      demoMode = !demoMode;
+      try { localStorage.setItem(DEMO_KEY, demoMode ? '1' : '0'); } catch (e) {}
+      renderAll();
+    });
+    $('btn-t-refresh').addEventListener('click', refreshFromCloud);
+    $('btn-t-theme').addEventListener('click', function () {
+      var cur = Auth ? Auth.getSavedTheme() : 'light';
+      var next = THEME_CYCLE[(THEME_CYCLE.indexOf(cur) + 1) % THEME_CYCLE.length];
+      if (Auth) Auth.saveTheme(next);
+      document.documentElement.setAttribute('data-ui-theme', next);
+      syncClassHeader();
+    });
+    if ($('lang-switcher-btn') && I18n) {
+      $('lang-switcher-btn').addEventListener('click', function (e) { I18n.toggleLangMenu('lang-switcher-menu', e); });
+    }
+
+    // Heatmap toggles
+    document.querySelectorAll('#t-hm-mode-group .t-flt-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        hmMode = b.getAttribute('data-hm-mode');
+        document.querySelectorAll('#t-hm-mode-group .t-flt-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
+        renderHeatmapAndTiers(cachedAnalytics);
+      });
+    });
+    document.querySelectorAll('#t-hm-metric-group .t-flt-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        hmMetric = b.getAttribute('data-hm-metric');
+        document.querySelectorAll('#t-hm-metric-group .t-flt-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
+        renderHeatmapAndTiers(cachedAnalytics);
+      });
+    });
+
+    // Delegated clicks for student drawer, certs, heatmap weak columns & tiers
+    document.addEventListener('click', function (e) {
+      var openEl = e.target.closest('[data-open-stu]');
+      if (openEl) { openStudentDrawer(openEl.getAttribute('data-open-stu')); return; }
+      var certEl = e.target.closest('[data-cert-stu]');
+      if (certEl) {
+        var st = cachedAnalytics.students.find(function (s) { return s.uid === certEl.getAttribute('data-cert-stu'); });
+        if (st) printStudentCertificate(st);
+        return;
+      }
+      var colWs = e.target.closest('[data-col-ws]');
+      if (colWs) {
+        var k = colWs.getAttribute('data-col-ws');
+        printWorksheet(hmMode === 'ops' ? [k] : ['mul'], hmMode === 'ops' ? 'all' : k, 20, 2, true, true);
+        return;
+      }
+      var colMiss = e.target.closest('[data-col-miss]');
+      if (colMiss) {
+        var mk = colMiss.getAttribute('data-col-miss');
+        assignMissionObj({ id: 'm_' + Date.now(), title: tr('t_hm_title') + ' (' + mk + ')', target: 'all', ops: [hmMode === 'ops' ? mk : 'mul'], table: hmMode === 'ops' ? 'all' : mk, duration: 60 });
+        return;
+      }
+      var tMiss = e.target.closest('[data-tier-mission]');
+      if (tMiss) {
+        var tid = tMiss.getAttribute('data-tier-mission');
+        assignMissionObj({ id: 'm_' + Date.now(), title: tr('t_' + tid + '_title'), target: tid, ops: tid === 'tier3' ? ['add','sub','mul','div'] : ['mul'], table: tid === 'tier1' ? '7' : 'all', duration: tid === 'tier2' ? 180 : 60 });
+        return;
+      }
+      var tWs = e.target.closest('[data-tier-ws]');
+      if (tWs) { printWorksheet(['mul', 'div'], '7', 20, 2, true, true); return; }
+    });
+
+    // Roster controls
+    $('t-roster-search').addEventListener('input', function (e) { rosterSearch = e.target.value; renderRoster(cachedAnalytics); });
+    $('t-roster-sort').addEventListener('change', function (e) { rosterSort = e.target.value; renderRoster(cachedAnalytics); });
+    document.querySelectorAll('#t-roster-filters .t-flt-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        rosterFilter = b.getAttribute('data-rf');
+        document.querySelectorAll('#t-roster-filters .t-flt-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
+        renderRoster(cachedAnalytics);
+      });
+    });
+
+    // Student Drawer actions
+    $('btn-drw-close').addEventListener('click', closeStudentDrawer);
+    $('t-drawer-backdrop').addEventListener('click', closeStudentDrawer);
+    $('btn-drw-report').addEventListener('click', function () {
+      var st = cachedAnalytics.students.find(function (s) { return s.uid === drawerStudentUid; });
+      if (st) printStudentReport(st);
+    });
+    $('btn-drw-cert').addEventListener('click', function () {
+      var st = cachedAnalytics.students.find(function (s) { return s.uid === drawerStudentUid; });
+      if (st) printStudentCertificate(st);
+    });
+    $('btn-drw-whatsapp').addEventListener('click', function () {
+      var st = cachedAnalytics.students.find(function (s) { return s.uid === drawerStudentUid; });
+      if (!st) return;
+      var weakTxt = st.weakestTable ? ('×' + st.weakestTable.table) : '×7';
+      var msg = '🌟 ' + tr('brand_name') + '\n' +
+        '👨‍🎓 ' + st.name + '\n' +
+        '🎯 ' + tr('t_col_acc') + ': ' + st.accuracy + '% | ⚡ ' + st.avgSpeedSec + 's | 🔥 ' + st.streak + '\n' +
+        '📌 ' + tr('t_col_weak') + ': ' + weakTxt +
+        (st.teacherNote ? ('\n📝 ' + st.teacherNote) : '');
+      copyText(msg, tr('t_wa_copied'));
+    });
+    $('btn-drw-save-note').addEventListener('click', function () {
+      var cls = getActiveClass();
+      var note = $('drw-note-input').value.trim();
+      if (cachedAnalytics) {
+        var st = cachedAnalytics.students.find(function (s) { return s.uid === drawerStudentUid; });
+        if (st) st.teacherNote = note;
+      }
+      if (cls && !demoMode) {
+        var target = (cls.students || []).find(function (s) { return s.uid === drawerStudentUid; });
+        if (target) target.teacherNote = note;
+        saveLocalClasses();
+      }
+      toast(tr('t_drw_note_saved'), 'success');
+    });
+    $('btn-drw-mission').addEventListener('click', function () {
+      var st = cachedAnalytics.students.find(function (s) { return s.uid === drawerStudentUid; });
+      if (!st) return;
+      var tbl = st.weakestTable ? String(st.weakestTable.table) : 'all';
+      assignMissionObj({ id: 'm_' + Date.now(), title: st.name + ' — ' + tr('t_drw_mission'), target: st.uid, ops: ['mul'], table: tbl, duration: 60 });
+    });
+
+    // Multi-select op pills for Mission & Worksheet
+    ['#t-mc-ops', '#t-ws-ops'].forEach(function (sel) {
+      document.querySelectorAll(sel + ' .t-flt-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var activeCount = document.querySelectorAll(sel + ' .t-flt-btn.active').length;
+          if (b.classList.contains('active') && activeCount <= 1) return;
+          b.classList.toggle('active');
+        });
+      });
+    });
+
+    $('t-mission-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var ops = Array.from(document.querySelectorAll('#t-mc-ops .t-flt-btn.active')).map(function (b) { return b.getAttribute('data-mcop'); });
+      assignMissionObj({
+        id: 'm_' + Date.now(),
+        title: $('t-mc-title-input').value.trim(),
+        target: $('t-mc-target').value,
+        ops: ops.length ? ops : ['mul'],
+        table: $('t-mc-table').value,
+        duration: Number($('t-mc-duration').value) || 60,
+        due: $('t-mc-due').value || ''
+      });
+      $('t-mc-title-input').value = '';
+    });
+
+    // Smartboard Classroom Competition Launcher
+    $('btn-t-launch-sb').addEventListener('click', function () {
+      var src = $('t-sb-source').value;
+      var op = $('t-sb-op').value;
+      var pool = src === 'all' ? cachedAnalytics.students : (cachedAnalytics.tierGroups[src] || []);
+      var names = pool.map(function (s) { return s.name; }).slice(0, 30);
+      try {
+        localStorage.setItem('dhihnius_smartboard_launch', JSON.stringify({ students: names, operation: op, subOption: 'all', ts: Date.now() }));
+        localStorage.setItem('dhihnius_session', JSON.stringify({ mode: 'classroom', role: 'teacher', displayName: (session && session.displayName) || 'Teacher', lang: I18n ? I18n.getLang() : 'ar', theme: Auth ? Auth.getSavedTheme() : 'light', createdAt: Date.now() }));
+      } catch (e) {}
+      global.location.href = 'game.html';
+    });
+
+    // Fair Random Student Picker
+    $('btn-t-pick').addEventListener('click', function () {
+      var all = cachedAnalytics ? cachedAnalytics.students : [];
+      if (!all.length) return;
+      var exclude = $('t-pk-exclude').checked;
+      var pool = exclude ? all.filter(function (s) { return !pickedSet[s.uid]; }) : all;
+      if (!pool.length) { pickedSet = {}; pool = all; toast(tr('t_pk_done_all'), 'success'); }
+      var ticks = 0;
+      var iv = setInterval(function () {
+        $('t-picker-name').textContent = pool[Math.floor(Math.random() * pool.length)].name;
+        ticks++;
+        if (ticks >= 12) {
+          clearInterval(iv);
+          var winner = pool[Math.floor(Math.random() * pool.length)];
+          $('t-picker-name').textContent = '🎉 ' + winner.name;
+          if (exclude) pickedSet[winner.uid] = true;
+        }
+      }, 65);
+    });
+    $('btn-t-pick-reset').addEventListener('click', function () { pickedSet = {}; $('t-picker-name').textContent = '—'; });
+
+    // Printable Worksheet Generator
+    $('btn-t-gen-ws').addEventListener('click', function () {
+      var ops = Array.from(document.querySelectorAll('#t-ws-ops .t-flt-btn.active')).map(function (b) { return b.getAttribute('data-wsop'); });
+      printWorksheet(ops, $('t-ws-table').value, $('t-ws-count').value, $('t-ws-cols').value, $('t-ws-header').checked, $('t-ws-key').checked);
+    });
+
+    // Create Class & Local Student modals
+    $('btn-t-new-class').addEventListener('click', function () { $('t-modal-class').classList.remove('hidden'); });
+    $('btn-t-close-class-modal').addEventListener('click', function () { $('t-modal-class').classList.add('hidden'); });
+    $('t-create-class-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var nc = { id: 'cls_' + Date.now(), name: $('t-new-class-name').value.trim(), gradeLevel: $('t-new-class-grade').value.trim(), joinCode: genCode(), students: [], missions: [], createdAt: Date.now() };
+      classes.push(nc); activeClassId = nc.id; demoMode = false;
+      saveLocalClasses(); syncClassToCloud(nc);
+      $('t-modal-class').classList.add('hidden'); $('t-new-class-name').value = ''; $('t-new-class-grade').value = '';
+      renderAll();
+    });
+
+    $('btn-t-add-local-stu').addEventListener('click', function () { $('t-modal-add-stu').classList.remove('hidden'); });
+    $('btn-t-close-stu-modal').addEventListener('click', function () { $('t-modal-add-stu').classList.add('hidden'); });
+    $('t-add-stu-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var cls = getActiveClass(); if (!cls) return;
+      cls.students = cls.students || [];
+      cls.students.push(Analytics.normalizeStudent({ name: $('t-add-stu-name').value.trim(), accountType: 'local', avatarColor: '#2563eb', accuracy: 0, avgSpeedSec: 0, updatedAtMs: Date.now() }));
+      demoMode = false; saveLocalClasses();
+      $('t-modal-add-stu').classList.add('hidden'); $('t-add-stu-name').value = '';
+      renderAll();
+    });
+
+    // Class management buttons
+    $('btn-t-copy-invite').addEventListener('click', function () {
+      var cls = getActiveClass(); if (!cls) return;
+      copyText(tr('t_cls_invite_tpl', { name: cls.name, code: cls.joinCode }), tr('t_cls_invite_copied', { code: cls.joinCode }));
+    });
+    $('btn-t-regen-code').addEventListener('click', function () {
+      var cls = getActiveClass(); if (!cls) return;
+      cls.joinCode = genCode(); saveLocalClasses(); syncClassToCloud(cls); renderAll();
+      toast(tr('t_code_copied', { code: cls.joinCode }), 'success');
+    });
+    $('btn-t-del-class').addEventListener('click', function () {
+      if (classes.length <= 1) return;
+      classes = classes.filter(function (c) { return c.id !== activeClassId; });
+      activeClassId = classes[0].id; saveLocalClasses(); renderAll();
+    });
+
+    // .dns Vault Import/Export
+    var dz = $('t-dns-drop-zone');
+    var fi = $('t-dns-file-input');
+    function handleDnsFile(file) {
+      if (!file || !Vault) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var raw = String(reader.result || '');
+        Vault.decryptFromDns(raw, '').then(function (dec) {
+          var cls = getActiveClass(); if (!cls) return;
+          cls.students = cls.students || [];
+          var incoming = dec.type === 'bundle' && dec.data && Array.isArray(dec.data.profiles) ? dec.data.profiles : (dec.data && dec.data.profile ? [dec.data.profile] : []);
+          incoming.forEach(function (p) {
+            var entry = Analytics.convertLocalProfileToRosterEntry(p);
+            if (entry) cls.students.push(entry);
+          });
+          demoMode = false; saveLocalClasses(); renderAll();
+          toast(tr('dns_import_ok_many', { n: incoming.length }), 'success');
+        }).catch(function () { toast(tr('dns_invalid_file'), 'error'); });
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+    dz.addEventListener('click', function () { fi.value = ''; fi.click(); });
+    fi.addEventListener('change', function (e) { handleDnsFile(e.target.files && e.target.files[0]); });
+    dz.addEventListener('dragover', function (e) { e.preventDefault(); dz.classList.add('drag-over'); });
+    dz.addEventListener('dragleave', function () { dz.classList.remove('drag-over'); });
+    dz.addEventListener('drop', function (e) { e.preventDefault(); dz.classList.remove('drag-over'); if (e.dataTransfer.files[0]) handleDnsFile(e.dataTransfer.files[0]); });
+
+    $('btn-t-export-dns').addEventListener('click', function () {
+      if (!Vault) return;
+      var cls = getActiveClass();
+      var payload = { classMeta: cls, profiles: getActiveRawStudents() };
+      Vault.encryptToDns(payload, { type: 'bundle', summary: { count: payload.profiles.length } }).then(function (str) {
+        var fn = Vault.downloadDnsFile(str, 'Dhihnius_Class_' + (cls ? cls.name : 'Backup'));
+        toast(tr('dns_export_ok', { file: fn }), 'success');
+      });
+    });
+
+    // UTF-8 BOM CSV Export
+    $('btn-t-export-csv').addEventListener('click', function () {
+      var csv = Analytics.buildCsvUtf8Bom(cachedAnalytics ? cachedAnalytics.students : [], tr);
+      var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a'); a.href = url; a.download = 'Dhihnius_Class_' + new Date().toISOString().slice(0, 10) + '.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    });
+
+    $('btn-t-print-summary').addEventListener('click', printClassSummary);
+  }
+
+  function boot() {
+    session = Auth ? Auth.getSession() : null;
+    classes = loadLocalClasses();
+    activeClassId = classes[0] ? classes[0].id : null;
+    try { demoMode = localStorage.getItem(DEMO_KEY) === '1'; } catch (e) {}
+    // Auto-show Demo Data on first visit when no real students exist yet so teacher sees rich charts right away!
+    if (!demoMode && getActiveRawStudents().length === 0) demoMode = true;
+
+    if (I18n) {
+      I18n.applyTranslations(document);
+      I18n.onChange(function () { renderAll(); });
+    }
+    wireEvents();
+    renderAll();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})(window);
