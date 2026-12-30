@@ -1528,3 +1528,121 @@ html[dir="rtl"] .pwd-checkbox:checked + .pwd-toggle-slider::after {
 .shake-error {
   animation: shakeX 0.36s ease;
 }
+
+/* ==================== 2-Step Role-First Login Flow ==================== */
+@keyframes authFadeSlide {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.auth-step {
+  animation: authFadeSlide 0.24s ease;
+}
+
+.step1-title {
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: #0c4a6e;
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.role-pick-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.role-big-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 22px 14px;
+  border-radius: 22px;
+  border: 2.5px solid transparent;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.role-big-card.student {
+  background: linear-gradient(155deg, #e0f2fe 0%, #f0fdf4 100%);
+  border-color: #38bdf8;
+  color: #0c4a6e;
+  box-shadow: 0 10px 22px rgba(2, 132, 199, 0.16);
+}
+
+.role-big-card.teacher {
+  background: linear-gradient(155deg, #ede9fe 0%, #fef3c7 100%);
+  border-color: #818cf8;
+  color: #1e1b4b;
+  box-shadow: 0 10px 22px rgba(79, 70, 229, 0.16);
+}
+
+.role-big-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 30px rgba(15, 23, 42, 0.18);
+}
+
+.rbc-emoji {
+  font-size: 2.6rem;
+  line-height: 1;
+}
+
+.role-big-card strong {
+  font-size: 1.15rem;
+  font-weight: 900;
+}
+
+.role-big-card small {
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.4;
+  opacity: 0.88;
+}
+
+.step2-role-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.step2-role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #fde68a;
+  font-size: 0.82rem;
+  font-weight: 900;
+}
+
+.step2-change-btn {
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 800;
+  transition: background 0.13s ease;
+}
+
+.step2-change-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+@media (max-width: 520px) {
+  .role-pick-cards {
+    grid-template-columns: 1fr;
+  }
+  .role-big-card {
+    padding: 18px 14px;
+  }
+}

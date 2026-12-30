@@ -219,8 +219,17 @@
     var infoBox = $('ps-joined-class-info');
     var infoTxt = $('ps-joined-class-text');
     var form = $('ps-join-class-form');
+    var localHint = $('ps-join-local-hint');
     if (!infoBox || !infoTxt) return;
+    var isCloud = Boolean(activeAppSession && activeAppSession.mode === 'solo-cloud');
     var jc = getJoinedClassInfo();
+    if (!isCloud) {
+      infoBox.classList.add('hidden');
+      if (form) form.classList.add('hidden');
+      if (localHint) localHint.classList.remove('hidden');
+      return;
+    }
+    if (localHint) localHint.classList.add('hidden');
     if (jc && jc.classId) {
       infoTxt.textContent = tr('t_join_linked', { name: jc.className || jc.joinCode, code: jc.joinCode || '' });
       infoBox.classList.remove('hidden');
@@ -238,6 +247,9 @@
     try {
       var raw = localStorage.getItem('dhihnius_teacher_mission_latest');
       mission = raw ? JSON.parse(raw) : null;
+      if (mission && sessionStorage.getItem('dhihnius_dismissed_mission') === String(mission.id || mission.title)) {
+        mission = null;
+      }
     } catch (e) {}
     if (!mission || !mission.title) {
       banner.classList.add('hidden');
@@ -277,6 +289,7 @@
       var meta = (Auth && Auth.getCloudAccountMeta) ? Auth.getCloudAccountMeta(activeAppSession.uid) : null;
       global.firebase.firestore().collection('classes').doc(jc.classId).collection('roster').doc(activeAppSession.uid).set({
         name: prof.name || activeAppSession.displayName || 'Student',
+        displayName: prof.name || activeAppSession.displayName || 'Student',
         accountType: 'cloud',
         avatarColor: prof.avatarColor || '#2563eb',
         accuracy: kpi.accuracy || 0,
@@ -287,6 +300,7 @@
         opsStats: opsOut,
         tablesStats: tblOut,
         recentSessions: (prof.stats && Array.isArray(prof.stats.history)) ? prof.stats.history.slice(0, 15) : [],
+        lastActiveAt: Date.now(),
         updatedAt: Date.now(),
         expiresAtMs: (meta && meta.expiresAtMs) || (Date.now() + 90 * 86400000)
       }, { merge: true }).catch(function () {});
@@ -972,10 +986,33 @@
     const chipsWrap = $('student-chips');
     $('student-count').textContent = String(Classroom.students.length);
 
+    const isLinkedFromTeacher = Boolean(linkedClassComp && linkedClassComp.className);
     const clsBackBtn = $('btn-cls-back');
     if (clsBackBtn) {
-      const isTeacherDirect = activeAppSession && activeAppSession.role === 'teacher' && activeAppSession.mode !== 'classroom';
-      clsBackBtn.textContent = isTeacherDirect ? tr('nav_back_teacher') : tr('nav_back_entry');
+      const isTeacherRole = activeAppSession && activeAppSession.role === 'teacher';
+      clsBackBtn.textContent = (isLinkedFromTeacher || isTeacherRole) ? tr('t_back_to_teacher') : tr('nav_back_entry');
+    }
+
+    // Single Source of Truth: hide redundant standalone student card & show class name in title when linked!
+    const titleEl = $('cls-setup-title');
+    if (titleEl) {
+      titleEl.textContent = isLinkedFromTeacher
+        ? (tr('cls_setup_title') + ' — ' + linkedClassComp.className)
+        : tr('cls_setup_title');
+    }
+    const stuCard = $('cls-students-card');
+    const setupGrid = $('cls-setup-grid');
+    const rosterSum = $('cls-linked-roster-summary');
+    if (stuCard) stuCard.classList.toggle('hidden', isLinkedFromTeacher);
+    if (setupGrid) setupGrid.classList.toggle('single-col', isLinkedFromTeacher);
+    if (rosterSum) {
+      if (isLinkedFromTeacher) {
+        rosterSum.classList.remove('hidden');
+        rosterSum.innerHTML = '<strong>👥 ' + escHtml(linkedClassComp.className) + ' (' + Classroom.students.length + '):</strong> ' +
+          Classroom.students.map(function (s) { return '<span class="cls-sum-pill">' + escHtml(s.name) + '</span>'; }).join('');
+      } else {
+        rosterSum.classList.add('hidden');
+      }
     }
 
     if (Classroom.students.length === 0) {
@@ -1007,17 +1044,6 @@
         chip.append(num, nm, del);
         chipsWrap.appendChild(chip);
       });
-    }
-
-    // Linked class banner if launched from Teacher Space
-    const linkedBanner = $('cls-linked-banner');
-    if (linkedBanner) {
-      if (linkedClassComp && linkedClassComp.className) {
-        linkedBanner.textContent = tr('t_comp_linked_banner', { name: linkedClassComp.className });
-        linkedBanner.classList.remove('hidden');
-      } else {
-        linkedBanner.classList.add('hidden');
-      }
     }
 
     Classroom.config.subOption = populateSubOptions(
@@ -2492,6 +2518,23 @@
     }
 
     // Join a Class & Start Teacher Mission handlers
+    if ($('btn-ps-join-upgrade')) {
+      $('btn-ps-join-upgrade').addEventListener('click', function () {
+        const upgCard = $('ps-upgrade-card');
+        if (upgCard) upgCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if ($('ps-upgrade-email')) setTimeout(function () { $('ps-upgrade-email').focus(); }, 220);
+      });
+    }
+    if ($('btn-dismiss-teacher-mission')) {
+      $('btn-dismiss-teacher-mission').addEventListener('click', function () {
+        try {
+          var raw = localStorage.getItem('dhihnius_teacher_mission_latest');
+          var m = raw ? JSON.parse(raw) : null;
+          if (m) sessionStorage.setItem('dhihnius_dismissed_mission', String(m.id || m.title));
+        } catch (e) {}
+        if ($('teacher-mission-banner')) $('teacher-mission-banner').classList.add('hidden');
+      });
+    }
     if ($('ps-join-class-form')) {
       $('ps-join-class-form').addEventListener('submit', function (e) {
         e.preventDefault();
@@ -2506,6 +2549,15 @@
             if (!snap || !snap.exists) { showToast(tr('t_join_not_found'), 'error'); return; }
             var data = snap.data() || {};
             localStorage.setItem('dhihnius_joined_class', JSON.stringify({ classId: data.classId, className: data.className || code, joinCode: code }));
+            // Persist joined class metadata in dhihnius_users/{uid} respecting hard load gate!
+            if (Auth && Auth.isCloudGateOpen && Auth.isCloudGateOpen(activeAppSession.uid)) {
+              global.firebase.firestore().collection('dhihnius_users').doc(activeAppSession.uid).set({
+                classId: data.classId,
+                className: data.className || code,
+                joinCode: code,
+                updatedAt: Date.now()
+              }, { merge: true }).catch(function () {});
+            }
             renderJoinedClassUI();
             syncRosterSummaryToClass(Shop.getActiveProfile());
             showToast(tr('t_join_ok', { name: data.className || code }), 'success');
@@ -2682,13 +2734,13 @@
     const btnTeacherBack = $('btn-teacher-back-entry');
     if (btnTeacherBack) btnTeacherBack.addEventListener('click', backToEntryPage);
 
-    // Classroom Setup Back button
+    // Classroom Setup Back button -> always return to teacher.html for teacher/linked classes!
     const btnClsBack = $('btn-cls-back');
     if (btnClsBack) {
       btnClsBack.addEventListener('click', function () {
-        if (activeAppSession && activeAppSession.role === 'teacher' && activeAppSession.mode !== 'classroom') {
+        if ((linkedClassComp && linkedClassComp.launchedFromTeacher) || (activeAppSession && activeAppSession.role === 'teacher')) {
           Sound.click();
-          showScreen('teacher-hub');
+          global.location.href = 'teacher.html';
         } else {
           backToEntryPage();
         }
@@ -2780,18 +2832,7 @@
         const op = btn.getAttribute('data-cls-op');
         Classroom.setConfig('operation', op);
         setExclusiveActive(document.querySelectorAll('[data-cls-op]'), btn);
-        // Linked class banner if launched from Teacher Space
-    const linkedBanner = $('cls-linked-banner');
-    if (linkedBanner) {
-      if (linkedClassComp && linkedClassComp.className) {
-        linkedBanner.textContent = tr('t_comp_linked_banner', { name: linkedClassComp.className });
-        linkedBanner.classList.remove('hidden');
-      } else {
-        linkedBanner.classList.add('hidden');
-      }
-    }
-
-    Classroom.config.subOption = populateSubOptions(op, $('cls-subopt-group'), $('cls-subopt-label'), $('cls-table-select'), Classroom.config.subOption);
+        Classroom.config.subOption = populateSubOptions(op, $('cls-subopt-group'), $('cls-subopt-label'), $('cls-table-select'), Classroom.config.subOption);
       });
     });
 

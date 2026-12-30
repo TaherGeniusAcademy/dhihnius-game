@@ -645,7 +645,19 @@
       dns_no_accounts_export: 'لا توجد حسابات محلية لتصديرها بعد.',
       cloud_ttl_active: '🛡️ حساب سحابي نشط — يُحفظ تلقائياً لمدة 90 يوماً من آخر نشاط',
       cloud_ttl_empty: '⏳ حساب سحابي جديد — مدة الحفظ 30 يوماً (تتمدد إلى 90 يوماً فور أول تمرين).',
-      cloud_ttl_expires_on: 'تاريخ الانتهاء المتوقع: {date}'
+      cloud_ttl_expires_on: 'تاريخ الانتهاء المتوقع: {date}',
+      step1_role_title: 'من أنت اليوم؟ اختر دورك للمتابعة',
+      role_card_student_title: 'أنا تلميذ',
+      role_card_student_sub: 'العب، تدرّب على الحساب الذهني، وانضم إلى قسمك',
+      role_card_teacher_title: 'أنا أستاذ',
+      role_card_teacher_sub: 'أنشئ أقسامك، تابع نتائج التلاميذ، وأطلق المسابقات الصفّية',
+      role_change_btn: '← تغيير الدور',
+      role_entry_student: 'دخول التلميذ 🧑‍🎓',
+      role_entry_teacher: 'دخول الأستاذ 👨‍🏫',
+      t_back_to_teacher: '← العودة إلى لوحة الأستاذ',
+      t_join_local_prompt: 'للانضمام إلى قسم أستاذك ومزامنة نتائجك، حوّل حسابك المحلي إلى حساب سحابي بنقرة واحدة:',
+      t_join_upgrade_btn: '☁️ ترقية إلى حساب سحابي الآن',
+      t_tm_new_badge: '👨‍🏫 تحدٍّ جديد من أستاذك'
     },
 
     en: {
@@ -1237,7 +1249,19 @@
       dns_no_accounts_export: 'No local accounts to export yet.',
       cloud_ttl_active: '🛡️ Active cloud account — auto-saved for 90 days from last activity',
       cloud_ttl_empty: '⏳ New cloud account — kept for 30 days (extends to 90 days after your first exercise).',
-      cloud_ttl_expires_on: 'Estimated expiry: {date}'
+      cloud_ttl_expires_on: 'Estimated expiry: {date}',
+      step1_role_title: 'Who are you today? Pick your role',
+      role_card_student_title: 'I am a Student',
+      role_card_student_sub: 'Play, train mental math, and join your class',
+      role_card_teacher_title: 'I am a Teacher',
+      role_card_teacher_sub: 'Create classes, track progress, and launch competitions',
+      role_change_btn: '← Change Role',
+      role_entry_student: 'Student Sign-In 🧑‍🎓',
+      role_entry_teacher: 'Teacher Sign-In 👨‍🏫',
+      t_back_to_teacher: '← Back to Teacher Dashboard',
+      t_join_local_prompt: 'To join your teacher’s class and sync results, upgrade your local account to Cloud:',
+      t_join_upgrade_btn: '☁️ Upgrade to Cloud Now',
+      t_tm_new_badge: '👨‍🏫 New Challenge from Your Teacher'
     },
 
     fr: {
@@ -1829,7 +1853,19 @@
       dns_no_accounts_export: 'Aucun compte local à exporter.',
       cloud_ttl_active: '🛡️ Compte cloud actif — conservé automatiquement 90 jours après la dernière activité',
       cloud_ttl_empty: '⏳ Nouveau compte cloud — conservé 30 jours (étendu à 90 jours dès le premier exercice).',
-      cloud_ttl_expires_on: 'Expiration estimée : {date}'
+      cloud_ttl_expires_on: 'Expiration estimée : {date}',
+      step1_role_title: 'Qui êtes-vous ? Choisissez votre rôle',
+      role_card_student_title: 'Je suis élève',
+      role_card_student_sub: 'Joue, entraîne le calcul mental et rejoins ta classe',
+      role_card_teacher_title: 'Je suis enseignant',
+      role_card_teacher_sub: 'Créez vos classes, suivez les élèves et lancez des défis',
+      role_change_btn: '← Changer de rôle',
+      role_entry_student: 'Connexion élève 🧑‍🎓',
+      role_entry_teacher: 'Connexion enseignant 👨‍🏫',
+      t_back_to_teacher: '← Retour au tableau enseignant',
+      t_join_local_prompt: 'Pour rejoindre une classe et synchroniser, passez au compte Cloud :',
+      t_join_upgrade_btn: '☁️ Passer au Cloud maintenant',
+      t_tm_new_badge: '👨‍🏫 Nouveau défi du professeur'
     },
 
     de: {
@@ -2421,7 +2457,19 @@
       dns_no_accounts_export: 'Keine lokalen Konten zum Exportieren.',
       cloud_ttl_active: '🛡️ Aktives Cloud-Konto — wird 90 Tage ab letzter Aktivität gespeichert',
       cloud_ttl_empty: '⏳ Neues Cloud-Konto — 30 Tage gespeichert (verlängert sich nach der ersten Übung auf 90 Tage).',
-      cloud_ttl_expires_on: 'Voraussichtlicher Ablauf: {date}'
+      cloud_ttl_expires_on: 'Voraussichtlicher Ablauf: {date}',
+      step1_role_title: 'Wer bist du heute? Wähle deine Rolle',
+      role_card_student_title: 'Ich bin Schüler',
+      role_card_student_sub: 'Spiele, trainiere Kopfrechnen und tritt deiner Klasse bei',
+      role_card_teacher_title: 'Ich bin Lehrkraft',
+      role_card_teacher_sub: 'Klassen erstellen, Fortschritt verfolgen, Wettbewerbe starten',
+      role_change_btn: '← Rolle ändern',
+      role_entry_student: 'Schüler-Anmeldung 🧑‍🎓',
+      role_entry_teacher: 'Lehrer-Anmeldung 👨‍🏫',
+      t_back_to_teacher: '← Zurück zum Lehrer-Dashboard',
+      t_join_local_prompt: 'Um einer Klasse beizutreten, rüste dein Konto auf Cloud auf:',
+      t_join_upgrade_btn: '☁️ Jetzt auf Cloud upgraden',
+      t_tm_new_badge: '👨‍🏫 Neue Aufgabe von der Lehrkraft'
     },
 
     ja: {
@@ -3013,7 +3061,19 @@
       dns_no_accounts_export: '書き出すローカルアカウントがありません。',
       cloud_ttl_active: '🛡️ アクティブなクラウドアカウント — 最終利用から90日間自動保存されます',
       cloud_ttl_empty: '⏳ 新規クラウドアカウント — 保存期間30日（最初の練習後に90日へ延長）。',
-      cloud_ttl_expires_on: '有効期限目安: {date}'
+      cloud_ttl_expires_on: '有効期限目安: {date}',
+      step1_role_title: '役割を選んでください',
+      role_card_student_title: '生徒です',
+      role_card_student_sub: '暗算を練習して、クラスに参加しよう',
+      role_card_teacher_title: '先生です',
+      role_card_teacher_sub: 'クラス作成・成績管理・クラス大会を開催',
+      role_change_btn: '← 役割を変更',
+      role_entry_student: '生徒ログイン 🧑‍🎓',
+      role_entry_teacher: '先生ログイン 👨‍🏫',
+      t_back_to_teacher: '← 先生ダッシュボードへ戻る',
+      t_join_local_prompt: 'クラスに参加するにはクラウドアカウントへ移行してください:',
+      t_join_upgrade_btn: '☁️ 今すぐクラウドへ移行',
+      t_tm_new_badge: '👨‍🏫 先生からの新しい課題'
     },
 
     zh: {
@@ -3605,7 +3665,19 @@
       dns_no_accounts_export: '暂无本地账户可导出。',
       cloud_ttl_active: '🛡️ 活跃云端账户 — 自最后活跃起自动保留90天',
       cloud_ttl_empty: '⏳ 新建云端账户 — 保留30天（完成首次练习后自动延长至90天）。',
-      cloud_ttl_expires_on: '预计到期日：{date}'
+      cloud_ttl_expires_on: '预计到期日：{date}',
+      step1_role_title: '请选择您的身份',
+      role_card_student_title: '我是学生',
+      role_card_student_sub: '练习心算，加入你的班级挑战',
+      role_card_teacher_title: '我是教师',
+      role_card_teacher_sub: '创建班级、跟踪进度并发起课堂竞赛',
+      role_change_btn: '← 切换身份',
+      role_entry_student: '学生登录 🧑‍🎓',
+      role_entry_teacher: '教师登录 👨‍🏫',
+      t_back_to_teacher: '← 返回教师面板',
+      t_join_local_prompt: '加入班级并同步成绩，请一键升级为云端账户：',
+      t_join_upgrade_btn: '☁️ 立即升级至云端',
+      t_tm_new_badge: '👨‍🏫 老师的新挑战'
     },
 
     tr: {
@@ -4197,7 +4269,19 @@
       dns_no_accounts_export: 'Dışa aktarılacak yerel hesap yok.',
       cloud_ttl_active: '🛡️ Aktif bulut hesabı — son etkinlikten itibaren 90 gün otomatik saklanır',
       cloud_ttl_empty: '⏳ Yeni bulut hesabı — 30 gün saklanır (ilk egzersizden sonra 90 güne uzar).',
-      cloud_ttl_expires_on: 'Tahmini bitiş: {date}'
+      cloud_ttl_expires_on: 'Tahmini bitiş: {date}',
+      step1_role_title: 'Bugün kimsiniz? Rolünüzü seçin',
+      role_card_student_title: 'Öğrenciyim',
+      role_card_student_sub: 'Oyna, zihinden matematik çalış ve sınıfına katıl',
+      role_card_teacher_title: 'Öğretmenim',
+      role_card_teacher_sub: 'Sınıf oluştur, gelişimi izle ve yarışma başlat',
+      role_change_btn: '← Rolü Değiştir',
+      role_entry_student: 'Öğrenci Girişi 🧑‍🎓',
+      role_entry_teacher: 'Öğretmen Girişi 👨‍🏫',
+      t_back_to_teacher: '← Öğretmen Paneline Dön',
+      t_join_local_prompt: 'Sınıfa katılmak için yerel hesabınızı Buluta yükseltin:',
+      t_join_upgrade_btn: '☁️ Şimdi Buluta Yükselt',
+      t_tm_new_badge: '👨‍🏫 Öğretmeninden Yeni Görev'
     }
   };
 

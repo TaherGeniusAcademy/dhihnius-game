@@ -225,15 +225,13 @@
     <section id="screen-classroom-setup" class="screen" aria-label="Classroom Setup">
       <div class="screen-header-bar">
         <button type="button" class="back-btn" id="btn-cls-back" data-i18n="nav_back_entry">→ صفحة الدخول</button>
-        <h2 data-i18n="cls_setup_title">🏫 إعداد مسابقة الصف</h2>
+        <h2 id="cls-setup-title" data-i18n="cls_setup_title">🏫 إعداد مسابقة الصف</h2>
         <div></div>
       </div>
 
-      <div id="cls-linked-banner" class="cls-linked-banner hidden" role="status"></div>
-
-      <div class="setup-grid">
-        <!-- Students List & Saved Class Rosters Card -->
-        <div class="panel-card">
+      <div class="setup-grid" id="cls-setup-grid">
+        <!-- Students List & Saved Class Rosters Card (Hidden when launched from Teacher Space!) -->
+        <div class="panel-card" id="cls-students-card">
           <div class="panel-title-row">
             <h3><span data-i18n="cls_students_heading">👥 قائمة التلاميذ</span> (<span id="student-count">0</span>)</h3>
             <button type="button" id="btn-fill-sample" class="mini-ghost-btn" data-i18n="cls_fill_sample">إضافة أسماء تجريبية</button>
@@ -271,7 +269,8 @@
         </div>
 
         <!-- Competition Settings Card -->
-        <div class="panel-card">
+        <div class="panel-card" id="cls-settings-card">
+          <div id="cls-linked-roster-summary" class="cls-linked-roster hidden"></div>
           <h3 data-i18n="cls_settings_title">⚙️ إعدادات المسابقة</h3>
 
           <!-- Operation Selector -->
@@ -443,14 +442,17 @@
       <!-- ========== VIEW A: 🏠 TRAINING (COMPACT, LIGHTWEIGHT & FOCUSED) ========== -->
       <div id="solo-view-play" class="solo-view active">
         <div class="play-home-stack">
-          <!-- Teacher Assigned Mission & Note Banner (shown when assigned!) -->
+          <!-- Teacher Assigned Mission & Note Banner (Dismissible!) -->
           <div id="teacher-mission-banner" class="teacher-mission-banner hidden">
             <div class="tmb-body">
-              <strong data-i18n="t_tm_heading">👨‍🏫 رسالة وتحدّي أستاذك</strong>
+              <strong data-i18n="t_tm_new_badge">👨‍🏫 تحدٍّ جديد من أستاذك</strong>
               <div id="tmb-title" class="tmb-title">—</div>
               <small id="tmb-meta" class="tmb-meta"></small>
             </div>
-            <button type="button" id="btn-start-teacher-mission" class="btn btn-primary btn-sm" data-i18n="t_tm_start_btn">▶ ابدأ تحدي الأستاذ</button>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" id="btn-start-teacher-mission" class="btn btn-primary btn-sm" data-i18n="t_tm_start_btn">▶ ابدأ تحدي الأستاذ</button>
+              <button type="button" id="btn-dismiss-teacher-mission" class="tmb-close-btn" aria-label="Dismiss">✕</button>
+            </div>
           </div>
 
           <!-- Compact Competency & Smart Coach Card -->
@@ -1218,6 +1220,10 @@
         <div id="ps-joined-class-info" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:0.82rem;font-weight:800;">
           <span id="ps-joined-class-text"></span>
           <button type="button" id="btn-ps-leave-class" class="btn btn-danger-soft btn-sm" data-i18n="t_join_leave">مغادرة القسم</button>
+        </div>
+        <div id="ps-join-local-hint" class="hidden" style="display:flex;flex-direction:column;gap:7px;font-size:0.78rem;font-weight:700;">
+          <span data-i18n="t_join_local_prompt">للانضمام إلى قسم أستاذك ومزامنة نتائجك، حوّل حسابك المحلي إلى حساب سحابي بنقرة واحدة:</span>
+          <button type="button" id="btn-ps-join-upgrade" class="btn btn-cta btn-sm" data-i18n="t_join_upgrade_btn">☁️ ترقية إلى حساب سحابي الآن</button>
         </div>
         <form id="ps-join-class-form" class="ps-name-row" autocomplete="off">
           <input type="text" id="ps-join-code-input" class="styled-input-ps" dir="ltr" maxlength="16" data-i18n-placeholder="t_join_ph" placeholder="أدخل رمز القسم (مثال: DZ-4A-2026)" />

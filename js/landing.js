@@ -77,6 +77,28 @@
     document.querySelectorAll('[data-role-pick]').forEach(function (btn) {
       btn.classList.toggle('active', btn.getAttribute('data-role-pick') === selectedRole);
     });
+    var badge = $('auth-role-badge');
+    if (badge) {
+      badge.textContent = selectedRole === 'teacher' ? I18n.t('role_entry_teacher') : I18n.t('role_entry_student');
+    }
+    var segWrap = $('auth-seg-toggle-wrap');
+    if (segWrap) segWrap.classList.toggle('hidden', selectedRole === 'teacher');
+    if (selectedRole === 'teacher') switchAuthMode('cloud');
+  }
+
+  function showRoleStep(stepNum, rolePick) {
+    if (rolePick) selectedRole = rolePick === 'teacher' ? 'teacher' : 'student';
+    var s1 = $('auth-step-role');
+    var s2 = $('auth-step-login');
+    if (stepNum === 2) {
+      if (s1) s1.classList.add('hidden');
+      if (s2) s2.classList.remove('hidden');
+      syncRoleButtons();
+      if (selectedRole === 'teacher') switchAuthMode('cloud');
+    } else {
+      if (s2) s2.classList.add('hidden');
+      if (s1) s1.classList.remove('hidden');
+    }
   }
 
   function $(id) { return document.getElementById(id); }
@@ -319,6 +341,16 @@
         $('landing-theme-menu').classList.add('hidden');
       }
     });
+
+    // Step 1 -> Step 2 Big Role Selection Cards
+    document.querySelectorAll('[data-enter-role]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        showRoleStep(2, btn.getAttribute('data-enter-role'));
+      });
+    });
+    if ($('btn-change-role')) {
+      $('btn-change-role').addEventListener('click', function () { showRoleStep(1); });
+    }
 
     // Role Selector (Teacher / Student) synced across Cloud & Local tabs
     document.querySelectorAll('[data-role-pick]').forEach(function (btn) {
@@ -618,6 +650,7 @@
     renderLocalProfiles();
     renderVisitedCountries();
     switchAuthMode('cloud');
+    showRoleStep(1);
     initEvents();
 
     // Non-blocking single geo-IP lookup: updates Visited Countries + auto-selects language on first visit

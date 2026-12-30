@@ -6300,3 +6300,43 @@ a.teacher-action-card *,
   margin: 12px auto 0;
   max-width: 440px;
 }
+
+.setup-grid.single-col {
+  grid-template-columns: minmax(0, 760px);
+  justify-content: center;
+}
+
+.cls-linked-roster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  font-size: 0.82rem;
+}
+
+.cls-sum-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.tmb-close-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.08);
+  font-weight: 900;
+  color: var(--text-muted);
+}
+
+.tmb-close-btn:hover {
+  background: rgba(239, 68, 68, 0.16);
+  color: #dc2626;
+}

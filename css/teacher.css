@@ -271,7 +271,16 @@ a { color: inherit; text-decoration: none; }
 }
 
 .t-view { display: none; flex-direction: column; gap: 18px; }
-.t-view.active { display: flex; }
+.t-view.active { display: flex; animation: tSmoothSlide 0.24s ease; }
+
+@keyframes tSmoothSlide {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.t-drawer:not(.hidden) {
+  animation: tSmoothSlide 0.22s ease;
+}
 
 /* ==================== Cards & KPIs ==================== */
 .t-card {

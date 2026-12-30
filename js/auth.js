@@ -644,7 +644,21 @@
     } catch (e) {}
   }
 
-  function redirectToGame() {
+  function redirectToGame(role) {
+    var targetRole = role;
+    if (!targetRole) {
+      var sess = getSession();
+      targetRole = sess ? sess.role : 'student';
+    }
+    if (targetRole === 'teacher') {
+      var s = getSession();
+      if (s && s.mode === 'classroom') {
+        global.location.href = 'game.html';
+        return;
+      }
+      global.location.href = 'teacher.html';
+      return;
+    }
     global.location.href = 'game.html';
   }
 
