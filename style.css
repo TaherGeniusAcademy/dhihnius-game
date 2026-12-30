@@ -5983,3 +5983,210 @@ html, body {
 .lang-dropdown-popover {
   max-width: calc(100vw - 24px);
 }
+
+/* ==================== Local Account Security & Encrypted .dns Vault (game.html) ==================== */
+.ps-sec-box {
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  padding: 12px 14px;
+  gap: 10px;
+}
+
+.ps-sec-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ps-sec-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ps-sec-btns .btn {
+  flex: 1 1 130px;
+  min-height: 40px;
+}
+
+.pwd-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pwd-input-wrap input {
+  width: 100%;
+  padding-inline-end: 42px;
+}
+
+.pwd-eye-btn {
+  position: absolute;
+  inset-inline-end: 6px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  background: transparent;
+  color: var(--text-muted);
+  opacity: 0.85;
+  transition: opacity 0.12s ease, background 0.12s ease;
+}
+
+.pwd-eye-btn:hover {
+  opacity: 1;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.pwd-inline-error {
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #991b1b;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+[data-ui-theme="dark"] .pwd-inline-error,
+[data-ui-theme="neon"] .pwd-inline-error {
+  background: rgba(127, 29, 29, 0.42);
+  color: #fecaca;
+}
+
+.wide-dns-card {
+  width: min(94vw, 520px);
+}
+
+.dns-aes-pill {
+  align-self: flex-start;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.42);
+  color: var(--green-dark);
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+
+[data-ui-theme="dark"] .dns-aes-pill,
+[data-ui-theme="neon"] .dns-aes-pill {
+  color: #6ee7b7;
+}
+
+.dns-preview-card {
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dns-preview-type {
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: var(--blue);
+}
+
+.dns-preview-names {
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: var(--text);
+}
+
+.dns-preview-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.dns-stat-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.dns-conflict-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dns-conflict-title {
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  padding: 8px 11px;
+  border-radius: 11px;
+}
+
+[data-ui-theme="dark"] .dns-conflict-title,
+[data-ui-theme="neon"] .dns-conflict-title {
+  background: rgba(120, 53, 15, 0.35);
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.dns-strategy-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.dns-strategy-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-soft);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.dns-strategy-opt.active {
+  border-color: var(--blue);
+  background: rgba(45, 140, 255, 0.14);
+}
+
+.dns-strategy-opt strong {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: var(--text);
+}
+
+.dns-strategy-opt small {
+  display: block;
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+@keyframes shakeX {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(6px); }
+}
+
+.shake-error {
+  animation: shakeX 0.36s ease;
+}

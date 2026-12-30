@@ -133,15 +133,23 @@
     } catch (e) {}
   }
 
-  function buildProfile(name, idx, role) {
+  function buildProfile(name, idx, role, securityOpts) {
     const tableStats = {};
     for (let i = 1; i <= 10; i++) {
       tableStats[String(i)] = { correct: 0, attempts: 0, streak: 0, mastered: false, recent: [] };
     }
+    const sec = securityOpts && securityOpts.passwordHash && securityOpts.passwordSalt
+      ? { hasPassword: true, passwordSalt: String(securityOpts.passwordSalt), passwordHash: String(securityOpts.passwordHash) }
+      : { hasPassword: false, passwordSalt: null, passwordHash: null };
     return {
       id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
       name: String(name || '').trim(),
       role: normalizeRole(role),
+      accountType: 'local',
+      createdAt: new Date().toISOString(),
+      hasPassword: sec.hasPassword,
+      passwordSalt: sec.passwordSalt,
+      passwordHash: sec.passwordHash,
       avatarColor: PROFILE_COLORS[(idx || 0) % PROFILE_COLORS.length],
       coins: 60,
       totalCorrect: 0,
@@ -211,15 +219,346 @@
     return target;
   }
 
-  function createLocalProfile(name, role) {
+  function getLocalProfileById(profileId) {
+    if (!profileId) return null;
+    return ensureStateContainer().profiles.find(function (p) { return p.id === profileId; }) || null;
+  }
+
+  function createLocalProfile(name, role, securityOpts) {
     const clean = String(name || '').trim();
     if (!clean) return { ok: false, reason: 'empty' };
     const st = ensureStateContainer();
-    const profile = buildProfile(clean, st.profiles.length, role);
+    const profile = buildProfile(clean, st.profiles.length, role, securityOpts);
     st.profiles.push(profile);
     st.activeProfileId = profile.id;
     writeAppState(st);
     return { ok: true, profile: profile };
+  }
+
+  function setLocalProfilePassword(profileId, salt, hash) {
+    if (!profileId || !salt || !hash) return { ok: false };
+    const st = ensureStateContainer();
+    const target = st.profiles.find(function (p) { return p.id === profileId; });
+    if (!target) return { ok: false };
+    target.hasPassword = true;
+    target.passwordSalt = String(salt);
+    target.passwordHash = String(hash);
+    writeAppState(st);
+    return { ok: true, profile: target };
+  }
+
+  function removeLocalProfilePassword(profileId) {
+    if (!profileId) return { ok: false };
+    const st = ensureStateContainer();
+    const target = st.profiles.find(function (p) { return p.id === profileId; });
+    if (!target) return { ok: false };
+    target.hasPassword = false;
+    target.passwordSalt = null;
+    target.passwordHash = null;
+    writeAppState(st);
+    return { ok: true, profile: target };
+  }
+
+  /* ---------------- Encrypted .dns Vault Payload & Smart Merge Helpers ---------------- */
+  function readSmartCoachFor(profileId) {
+    try {
+      const raw = localStorage.getItem('dhihnius_smart_coach_v1_' + profileId);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeSmartCoachFor(profileId, scObj) {
+    if (!profileId || !scObj || typeof scObj !== 'object') return;
+    try {
+      localStorage.setItem('dhihnius_smart_coach_v1_' + profileId, JSON.stringify(scObj));
+    } catch (e) {}
+  }
+
+  function getRenderModeSaved() {
+    try {
+      return localStorage.getItem('dhihnius_render_mode') || ensureStateContainer().renderMode || '3d';
+    } catch (e) {
+      return '3d';
+    }
+  }
+
+  function buildProfileExportPayload(profile) {
+    const src = JSON.parse(JSON.stringify(profile || {}));
+    const sc = src.id ? readSmartCoachFor(src.id) : null;
+    return {
+      profile: src,
+      smartCoach: sc,
+      preferences: {
+        theme: getSavedTheme(),
+        lang: getSavedLang(),
+        renderMode: getRenderModeSaved()
+      }
+    };
+  }
+
+  function buildBundleExportPayload() {
+    const profiles = getLocalProfiles();
+    const smartCoachMap = {};
+    profiles.forEach(function (p) {
+      const sc = readSmartCoachFor(p.id);
+      if (sc) smartCoachMap[p.id] = sc;
+    });
+    return {
+      profiles: JSON.parse(JSON.stringify(profiles)),
+      smartCoachMap: smartCoachMap,
+      preferences: {
+        theme: getSavedTheme(),
+        lang: getSavedLang(),
+        renderMode: getRenderModeSaved()
+      }
+    };
+  }
+
+  function summarizeProfile(p) {
+    if (!p) return { name: '', coins: 0, accuracy: 0, badges: 0, streak: 0, hasPassword: false };
+    let attempts = Number(p.totalAnswered || 0);
+    let correct = Number(p.totalCorrect || 0);
+    if (p.stats && p.stats.operations) {
+      let sAtt = 0, sCor = 0;
+      ['mul', 'add', 'sub', 'div'].forEach(function (op) {
+        const o = p.stats.operations[op];
+        if (o) { sAtt += Number(o.attempts || 0); sCor += Number(o.correct || 0); }
+      });
+      if (sAtt > attempts) { attempts = sAtt; correct = sCor; }
+    }
+    const accuracy = attempts > 0 ? Math.round((correct / attempts) * 100) : 0;
+    let badges = 0;
+    if (p.tableStats) {
+      for (let i = 1; i <= 10; i++) {
+        if (p.tableStats[String(i)] && p.tableStats[String(i)].mastered) badges++;
+      }
+    }
+    const streak = Math.max(
+      Number(p.bestStreak || 0),
+      Number((p.stats && p.stats.daily && p.stats.daily.streak) || 0)
+    );
+    return {
+      name: String(p.name || ''),
+      coins: Number(p.coins || 0),
+      accuracy: accuracy,
+      badges: badges,
+      streak: streak,
+      hasPassword: Boolean(p.hasPassword && p.passwordHash)
+    };
+  }
+
+  function findConflictingLocalProfile(incoming) {
+    if (!incoming) return null;
+    const profiles = getLocalProfiles();
+    const normName = String(incoming.name || '').trim().toLowerCase();
+    return profiles.find(function (p) {
+      return p.id === incoming.id || (normName && String(p.name || '').trim().toLowerCase() === normName);
+    }) || null;
+  }
+
+  function unionStrings(a, b) {
+    const out = [];
+    const seen = {};
+    (Array.isArray(a) ? a : []).concat(Array.isArray(b) ? b : []).forEach(function (item) {
+      const k = String(item);
+      if (!seen[k]) { seen[k] = true; out.push(item); }
+    });
+    return out;
+  }
+
+  function smartMergeProfiles(existing, incoming) {
+    const merged = JSON.parse(JSON.stringify(existing));
+    const inc = JSON.parse(JSON.stringify(incoming));
+    merged.coins = Math.max(Number(existing.coins || 0), Number(inc.coins || 0));
+    merged.totalCorrect = Math.max(Number(existing.totalCorrect || 0), Number(inc.totalCorrect || 0));
+    merged.totalAnswered = Math.max(Number(existing.totalAnswered || 0), Number(inc.totalAnswered || 0));
+    merged.bestStreak = Math.max(Number(existing.bestStreak || 0), Number(inc.bestStreak || 0));
+
+    // Union owned shop items
+    merged.owned = merged.owned || { themes: ['sky-hero'], dances: [], stages: [], accessories: [] };
+    const incOwned = inc.owned || {};
+    ['themes', 'dances', 'stages', 'accessories'].forEach(function (cat) {
+      merged.owned[cat] = unionStrings(merged.owned[cat], incOwned[cat]);
+    });
+
+    // Keep avatar customization if incoming has one and existing does not
+    if (inc.customAvatar && (!merged.customAvatar || inc.useCustomAvatar)) {
+      merged.customAvatar = inc.customAvatar;
+      merged.useCustomAvatar = Boolean(inc.useCustomAvatar || merged.useCustomAvatar);
+    }
+
+    // Merge 1-10 tableStats mastery
+    merged.tableStats = merged.tableStats || {};
+    const incTbl = inc.tableStats || {};
+    for (let i = 1; i <= 10; i++) {
+      const k = String(i);
+      const a = merged.tableStats[k] || { correct: 0, attempts: 0, streak: 0, mastered: false, recent: [] };
+      const b = incTbl[k] || { correct: 0, attempts: 0, streak: 0, mastered: false, recent: [] };
+      merged.tableStats[k] = {
+        correct: Math.max(Number(a.correct || 0), Number(b.correct || 0)),
+        attempts: Math.max(Number(a.attempts || 0), Number(b.attempts || 0)),
+        streak: Math.max(Number(a.streak || 0), Number(b.streak || 0)),
+        mastered: Boolean(a.mastered || b.mastered),
+        recent: (Array.isArray(b.recent) && b.recent.length > (a.recent || []).length) ? b.recent : (a.recent || [])
+      };
+    }
+
+    // Merge per-op analytics stats & history
+    if (inc.stats && typeof inc.stats === 'object') {
+      merged.stats = merged.stats || { operations: {}, weakFacts: {}, history: [], daily: { lastCompletedDate: null, streak: 0, bestStreak: 0, todayProgress: 0, todayGoal: 10 } };
+      merged.stats.operations = merged.stats.operations || {};
+      ['mul', 'add', 'sub', 'div'].forEach(function (op) {
+        const oa = merged.stats.operations[op] || { attempts: 0, correct: 0, wrong: 0, totalTimeMs: 0, byTable: {} };
+        const ob = (inc.stats.operations && inc.stats.operations[op]) || { attempts: 0, correct: 0, wrong: 0, totalTimeMs: 0, byTable: {} };
+        const byTable = {};
+        for (let t = 1; t <= 10; t++) {
+          const tk = String(t);
+          const ta = (oa.byTable && oa.byTable[tk]) || { attempts: 0, correct: 0, wrong: 0, totalTimeMs: 0 };
+          const tb = (ob.byTable && ob.byTable[tk]) || { attempts: 0, correct: 0, wrong: 0, totalTimeMs: 0 };
+          byTable[tk] = (Number(tb.attempts || 0) >= Number(ta.attempts || 0)) ? tb : ta;
+        }
+        merged.stats.operations[op] = {
+          attempts: Math.max(Number(oa.attempts || 0), Number(ob.attempts || 0)),
+          correct: Math.max(Number(oa.correct || 0), Number(ob.correct || 0)),
+          wrong: Math.max(Number(oa.wrong || 0), Number(ob.wrong || 0)),
+          totalTimeMs: Math.max(Number(oa.totalTimeMs || 0), Number(ob.totalTimeMs || 0)),
+          byTable: byTable
+        };
+      });
+
+      // Deduplicate session history by timestamp+op+attempts
+      const histSeen = {};
+      const histMerged = [];
+      (Array.isArray(merged.stats.history) ? merged.stats.history : []).concat(Array.isArray(inc.stats.history) ? inc.stats.history : []).forEach(function (h) {
+        if (!h) return;
+        const hk = (h.timestamp || h.date || '') + '_' + (h.op || '') + '_' + (h.attempts || 0);
+        if (!histSeen[hk]) { histSeen[hk] = true; histMerged.push(h); }
+      });
+      histMerged.sort(function (x, y) { return (y.timestamp || 0) - (x.timestamp || 0); });
+      merged.stats.history = histMerged.slice(0, 30);
+
+      // Merge daily streak
+      const da = merged.stats.daily || {};
+      const db = inc.stats.daily || {};
+      const latestDate = (!da.lastCompletedDate || (db.lastCompletedDate && db.lastCompletedDate > da.lastCompletedDate))
+        ? (db.lastCompletedDate || da.lastCompletedDate || null)
+        : da.lastCompletedDate;
+      merged.stats.daily = {
+        lastCompletedDate: latestDate,
+        streak: Math.max(Number(da.streak || 0), Number(db.streak || 0)),
+        bestStreak: Math.max(Number(da.bestStreak || 0), Number(db.bestStreak || 0)),
+        todayProgress: Math.max(Number(da.todayProgress || 0), Number(db.todayProgress || 0)),
+        todayGoal: Number(da.todayGoal || db.todayGoal || 10)
+      };
+    }
+
+    // Merge mistakes map
+    merged.mistakes = Object.assign({}, inc.mistakes || {}, merged.mistakes || {});
+
+    // Preserve password if either has one (existing kept if set, else incoming)
+    if (!merged.hasPassword && inc.hasPassword && inc.passwordHash && inc.passwordSalt) {
+      merged.hasPassword = true;
+      merged.passwordSalt = inc.passwordSalt;
+      merged.passwordHash = inc.passwordHash;
+    }
+
+    return merged;
+  }
+
+  function makeUniqueCopyName(baseName, existingProfiles) {
+    const clean = String(baseName || 'Player').replace(/\s*\(\d+\)\s*$/, '').trim();
+    let n = 2;
+    let candidate = clean + ' (' + n + ')';
+    const hasName = function (nm) {
+      return existingProfiles.some(function (p) { return String(p.name || '').trim().toLowerCase() === nm.toLowerCase(); });
+    };
+    while (hasName(candidate) && n < 99) {
+      n++;
+      candidate = clean + ' (' + n + ')';
+    }
+    return candidate;
+  }
+
+  function mergeSmartCoach(existingSc, incomingSc) {
+    if (!incomingSc || typeof incomingSc !== 'object') return existingSc;
+    if (!existingSc || typeof existingSc !== 'object') return incomingSc;
+    const stats = Object.assign({}, existingSc.stats || {});
+    Object.keys(incomingSc.stats || {}).forEach(function (k) {
+      const a = stats[k];
+      const b = incomingSc.stats[k];
+      if (!a || (b && b.attempts >= a.attempts)) stats[k] = b;
+    });
+    const reviewQueue = Object.assign({}, incomingSc.reviewQueue || {}, existingSc.reviewQueue || {});
+    return { stats: stats, reviewQueue: reviewQueue };
+  }
+
+  function importDnsProfiles(decryptedObj, strategy) {
+    const mode = (strategy === 'replace' || strategy === 'copy') ? strategy : 'smart';
+    const st = ensureStateContainer();
+    const list = [];
+    const scMap = {};
+
+    if (decryptedObj.type === 'bundle' && decryptedObj.data && Array.isArray(decryptedObj.data.profiles)) {
+      decryptedObj.data.profiles.forEach(function (p) { if (p && p.name) list.push(p); });
+      Object.assign(scMap, decryptedObj.data.smartCoachMap || {});
+    } else if (decryptedObj.data && decryptedObj.data.profile) {
+      const p = decryptedObj.data.profile;
+      list.push(p);
+      if (decryptedObj.data.smartCoach && p.id) scMap[p.id] = decryptedObj.data.smartCoach;
+    } else if (decryptedObj.data && decryptedObj.data.name) {
+      list.push(decryptedObj.data);
+    }
+
+    const importedNames = [];
+    let lastId = st.activeProfileId;
+
+    list.forEach(function (rawProf) {
+      const inc = JSON.parse(JSON.stringify(rawProf));
+      const incSc = scMap[inc.id] || null;
+      const existingIdx = st.profiles.findIndex(function (p) {
+        return p.id === inc.id || String(p.name || '').trim().toLowerCase() === String(inc.name || '').trim().toLowerCase();
+      });
+
+      if (existingIdx === -1) {
+        if (!inc.id) inc.id = 'p_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        inc.role = normalizeRole(inc.role);
+        st.profiles.push(inc);
+        if (incSc) writeSmartCoachFor(inc.id, incSc);
+        importedNames.push(inc.name);
+        lastId = inc.id;
+      } else if (mode === 'copy') {
+        const copyId = 'p_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        inc.id = copyId;
+        inc.name = makeUniqueCopyName(inc.name, st.profiles);
+        inc.role = normalizeRole(inc.role);
+        st.profiles.push(inc);
+        if (incSc) writeSmartCoachFor(copyId, incSc);
+        importedNames.push(inc.name);
+        lastId = copyId;
+      } else if (mode === 'replace') {
+        const keepId = st.profiles[existingIdx].id;
+        inc.id = keepId;
+        inc.role = normalizeRole(inc.role);
+        st.profiles[existingIdx] = inc;
+        if (incSc) writeSmartCoachFor(keepId, incSc);
+        importedNames.push(inc.name);
+        lastId = keepId;
+      } else {
+        // Smart Merge
+        const merged = smartMergeProfiles(st.profiles[existingIdx], inc);
+        st.profiles[existingIdx] = merged;
+        if (incSc) writeSmartCoachFor(merged.id, mergeSmartCoach(readSmartCoachFor(merged.id), incSc));
+        importedNames.push(merged.name);
+        lastId = merged.id;
+      }
+    });
+
+    if (lastId) st.activeProfileId = lastId;
+    writeAppState(st);
+
+    return { count: importedNames.length, importedNames: importedNames, activeProfileId: lastId };
   }
 
   /* ---------------- Session Persistence ---------------- */
@@ -484,8 +823,16 @@
     getSavedTheme: getSavedTheme,
     saveTheme: saveTheme,
     getLocalProfiles: getLocalProfiles,
+    getLocalProfileById: getLocalProfileById,
     setActiveLocalProfile: setActiveLocalProfile,
     createLocalProfile: createLocalProfile,
+    setLocalProfilePassword: setLocalProfilePassword,
+    removeLocalProfilePassword: removeLocalProfilePassword,
+    buildProfileExportPayload: buildProfileExportPayload,
+    buildBundleExportPayload: buildBundleExportPayload,
+    summarizeProfile: summarizeProfile,
+    findConflictingLocalProfile: findConflictingLocalProfile,
+    importDnsProfiles: importDnsProfiles,
     saveSession: saveSession,
     getSession: getSession,
     clearSession: clearSession,

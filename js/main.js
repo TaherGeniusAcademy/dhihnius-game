@@ -21,8 +21,117 @@
   const AvatarBuilder = App.AvatarBuilder;
   const I18n = global.DhihniusI18n || null;
   const Auth = global.DhihniusAuth || null;
+  const Vault = global.DnsVault || null;
   const Coach = global.DhihniusCoach || null;
   const SmartCoach = global.SmartCoach || null;
+
+  let psPwdMode = null; // 'add' | 'change' | 'remove'
+  let gamePendingDnsRaw = null;
+  let gamePendingDnsDecrypted = null;
+
+  function setInlineErrGame(el, msg) {
+    if (!el) return;
+    if (!msg) { el.textContent = ''; el.classList.add('hidden'); }
+    else { el.textContent = msg; el.classList.remove('hidden'); }
+  }
+
+  function triggerShakeGame(el) {
+    if (!el) return;
+    el.classList.remove('shake-error');
+    void el.offsetWidth;
+    el.classList.add('shake-error');
+  }
+
+  function syncPsSecurityUI(profile) {
+    const secBox = $('ps-local-security-section');
+    if (!secBox) return;
+    const isCloud = Boolean(activeAppSession && activeAppSession.mode === 'solo-cloud');
+    const isLocal = !isCloud && profile && !profile.isVirtual;
+    secBox.classList.toggle('hidden', !isLocal);
+    if (!isLocal) return;
+    const fresh = (Auth && Auth.getLocalProfileById) ? (Auth.getLocalProfileById(profile.id) || profile) : profile;
+    const hasPwd = Boolean(fresh.hasPassword && fresh.passwordHash);
+    if ($('ps-pwd-status')) $('ps-pwd-status').textContent = hasPwd ? tr('sec_status_protected') : tr('sec_status_open');
+    if ($('ps-sec-actions-no-pwd')) $('ps-sec-actions-no-pwd').classList.toggle('hidden', hasPwd);
+    if ($('ps-sec-actions-has-pwd')) $('ps-sec-actions-has-pwd').classList.toggle('hidden', !hasPwd);
+    if ($('ps-pwd-form')) $('ps-pwd-form').classList.add('hidden');
+    setInlineErrGame($('ps-pwd-error'), '');
+    psPwdMode = null;
+  }
+
+  function openPsPwdForm(mode) {
+    psPwdMode = mode;
+    const form = $('ps-pwd-form');
+    if (!form) return;
+    form.classList.remove('hidden');
+    setInlineErrGame($('ps-pwd-error'), '');
+    ['ps-pwd-current', 'ps-pwd-new', 'ps-pwd-confirm'].forEach(function (id) {
+      if ($(id)) { $(id).value = ''; $(id).type = 'password'; }
+    });
+    if ($('ps-pwd-current-wrap')) $('ps-pwd-current-wrap').classList.toggle('hidden', mode === 'add');
+    if ($('ps-pwd-new-wrap')) $('ps-pwd-new-wrap').classList.toggle('hidden', mode === 'remove');
+    if ($('ps-pwd-confirm-wrap')) $('ps-pwd-confirm-wrap').classList.toggle('hidden', mode === 'remove');
+    if ($('btn-ps-pwd-submit')) {
+      $('btn-ps-pwd-submit').textContent = mode === 'remove' ? tr('sec_confirm_remove_btn') : tr('sec_save_pwd_btn');
+    }
+  }
+
+  function showGameDnsImportPreview(decrypted) {
+    gamePendingDnsDecrypted = decrypted;
+    const isBundle = decrypted.type === 'bundle' && decrypted.data && Array.isArray(decrypted.data.profiles);
+    const profiles = isBundle
+      ? decrypted.data.profiles
+      : (decrypted.data && decrypted.data.profile ? [decrypted.data.profile] : [decrypted.data]);
+    const summaries = profiles.map(function (p) { return Auth ? Auth.summarizeProfile(p) : { name: p.name, coins: p.coins || 0, accuracy: 0, badges: 0, hasPassword: false }; });
+    const hasConflict = Auth ? profiles.some(function (p) { return Boolean(Auth.findConflictingLocalProfile(p)); }) : false;
+    const totalCoins = summaries.reduce(function (s, x) { return s + x.coins; }, 0);
+    const avgAcc = summaries.length ? Math.round(summaries.reduce(function (s, x) { return s + x.accuracy; }, 0) / summaries.length) : 0;
+    const totalBadges = summaries.reduce(function (s, x) { return s + x.badges; }, 0);
+    const dateStr = decrypted.exportedAt ? String(decrypted.exportedAt).slice(0, 10) : '';
+    const typeLabel = isBundle ? tr('dns_type_bundle', { n: profiles.length }) : tr('dns_type_profile');
+    const namesText = summaries.map(function (x) { return (x.hasPassword ? '🔒 ' : '') + x.name; }).slice(0, 8).join(', ') + (summaries.length > 8 ? '…' : '');
+    if ($('dns-imp-summary')) {
+      $('dns-imp-summary').innerHTML =
+        '<div class="dns-preview-type">' + escHtml(typeLabel) + '</div>' +
+        '<div class="dns-preview-names">' + escHtml(namesText) + '</div>' +
+        '<div class="dns-preview-stats">' +
+          '<span class="dns-stat-pill">🪙 ' + escHtml(tr('dns_meta_coins')) + ': ' + totalCoins + '</span>' +
+          '<span class="dns-stat-pill">📊 ' + escHtml(tr('dns_meta_mastery')) + ': ' + avgAcc + '%</span>' +
+          '<span class="dns-stat-pill">🏅 ' + escHtml(tr('dns_meta_badges')) + ': ' + totalBadges + '</span>' +
+          (dateStr ? '<span class="dns-stat-pill">📅 ' + escHtml(tr('dns_meta_date')) + ': ' + escHtml(dateStr) + '</span>' : '') +
+        '</div>';
+    }
+    if ($('dns-conflict-box')) $('dns-conflict-box').classList.toggle('hidden', !hasConflict);
+    document.querySelectorAll('.dns-strategy-opt').forEach(function (lbl) {
+      const inp = lbl.querySelector('input[type="radio"]');
+      if (inp) { inp.checked = inp.value === 'smart'; lbl.classList.toggle('active', inp.checked); }
+    });
+    if ($('modal-dns-import-preview')) $('modal-dns-import-preview').classList.remove('hidden');
+  }
+
+  function handleGameDnsRawText(rawText) {
+    if (!Vault) return;
+    let info;
+    try {
+      info = Vault.inspectDnsFile(rawText);
+    } catch (e) {
+      showToast(tr('dns_invalid_file'), 'error');
+      return;
+    }
+    gamePendingDnsRaw = rawText;
+    if (info.locked) {
+      if ($('dns-pass-input')) { $('dns-pass-input').value = ''; $('dns-pass-input').type = 'password'; }
+      setInlineErrGame($('dns-pass-error'), '');
+      if ($('modal-dns-passphrase')) $('modal-dns-passphrase').classList.remove('hidden');
+      setTimeout(function () { if ($('dns-pass-input')) $('dns-pass-input').focus(); }, 60);
+    } else {
+      Vault.decryptFromDns(rawText, '').then(function (decrypted) {
+        showGameDnsImportPreview(decrypted);
+      }).catch(function (err) {
+        showToast(err && err.message === 'WEBCRYPTO_REQUIRED' ? tr('dns_webcrypto_req') : tr('dns_tampered_file'), 'error');
+      });
+    }
+  }
 
   function tr(key, vars) {
     if (I18n && typeof I18n.t === 'function') return I18n.t(key, vars);
@@ -115,6 +224,7 @@
     if ($('ps-delete-confirm-box')) $('ps-delete-confirm-box').classList.add('hidden');
     if ($('ps-upgrade-email') && isCloud && activeAppSession.email) $('ps-upgrade-email').value = activeAppSession.email;
     if ($('ps-upgrade-pass')) $('ps-upgrade-pass').value = '';
+    syncPsSecurityUI(profile);
 
     const prevMount = $('ps-avatar-preview');
     if (prevMount && App.create2DRenderer) {
@@ -2125,6 +2235,156 @@
         showScreen('avatar-studio');
       });
     }
+    // Show/Hide password eye toggles
+    document.querySelectorAll('[data-toggle-eye]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const inp = $(btn.getAttribute('data-toggle-eye'));
+        if (!inp) return;
+        const show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        btn.textContent = show ? '🙈' : '👁️';
+      });
+    });
+
+    // Local Account Security inside Player Settings Modal
+    if ($('btn-ps-add-pwd')) $('btn-ps-add-pwd').addEventListener('click', function () { Sound.click(); openPsPwdForm('add'); });
+    if ($('btn-ps-change-pwd')) $('btn-ps-change-pwd').addEventListener('click', function () { Sound.click(); openPsPwdForm('change'); });
+    if ($('btn-ps-remove-pwd')) $('btn-ps-remove-pwd').addEventListener('click', function () { Sound.click(); openPsPwdForm('remove'); });
+    if ($('btn-ps-pwd-cancel')) $('btn-ps-pwd-cancel').addEventListener('click', function () { Sound.click(); if ($('ps-pwd-form')) $('ps-pwd-form').classList.add('hidden'); setInlineErrGame($('ps-pwd-error'), ''); });
+    if ($('ps-pwd-form') && Auth && Vault) {
+      $('ps-pwd-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const activeProf = Shop.getActiveProfile();
+        if (!activeProf || activeProf.isVirtual) return;
+        const fresh = Auth.getLocalProfileById ? (Auth.getLocalProfileById(activeProf.id) || activeProf) : activeProf;
+        const curPwd = $('ps-pwd-current') ? $('ps-pwd-current').value : '';
+        const newPwd = $('ps-pwd-new') ? $('ps-pwd-new').value : '';
+        const cfmPwd = $('ps-pwd-confirm') ? $('ps-pwd-confirm').value : '';
+
+        const verifyCurrent = function () {
+          if (psPwdMode === 'add') return Promise.resolve(true);
+          return Vault.verifyPassword(curPwd, fresh.passwordSalt, fresh.passwordHash);
+        };
+
+        verifyCurrent().then(function (ok) {
+          if (!ok) {
+            setInlineErrGame($('ps-pwd-error'), tr('sec_current_wrong'));
+            triggerShakeGame($('ps-pwd-form'));
+            return;
+          }
+          if (psPwdMode === 'remove') {
+            Auth.removeLocalProfilePassword(fresh.id);
+            syncPsSecurityUI(fresh);
+            showToast(tr('sec_pwd_removed_ok'), 'success');
+            return;
+          }
+          if (newPwd.length < 4) {
+            setInlineErrGame($('ps-pwd-error'), tr('pwd_too_short'));
+            return;
+          }
+          if (newPwd !== cfmPwd) {
+            setInlineErrGame($('ps-pwd-error'), tr('pwd_mismatch'));
+            return;
+          }
+          Vault.hashPassword(newPwd).then(function (hashed) {
+            Auth.setLocalProfilePassword(fresh.id, hashed.salt, hashed.hash);
+            syncPsSecurityUI(fresh);
+            showToast(tr('sec_pwd_saved_ok'), 'success');
+          });
+        });
+      });
+    }
+
+    // Encrypted .dns Export / Import inside Player Settings Modal
+    if ($('btn-ps-export-dns')) {
+      $('btn-ps-export-dns').addEventListener('click', function () {
+        Sound.click();
+        if ($('dns-export-pass')) { $('dns-export-pass').value = ''; $('dns-export-pass').type = 'password'; }
+        $('modal-dns-export').classList.remove('hidden');
+      });
+    }
+    if ($('btn-close-dns-export')) $('btn-close-dns-export').addEventListener('click', function () { $('modal-dns-export').classList.add('hidden'); });
+    if ($('dns-export-form') && Auth && Vault) {
+      $('dns-export-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const prof = Shop.getActiveProfile();
+        const pass = $('dns-export-pass') ? $('dns-export-pass').value : '';
+        const payload = Auth.buildProfileExportPayload(prof);
+        Vault.encryptToDns(payload, { type: 'profile', passphrase: pass, summary: Auth.summarizeProfile(prof) })
+          .then(function (dnsStr) {
+            const fname = Vault.downloadDnsFile(dnsStr, 'Dhihnius_' + (prof.name || 'Student'));
+            $('modal-dns-export').classList.add('hidden');
+            showToast(tr('dns_export_ok', { file: fname }), 'success');
+          })
+          .catch(function () { showToast(tr('dns_export_err'), 'error'); });
+      });
+    }
+
+    if ($('btn-ps-import-dns') && $('game-dns-file-input')) {
+      $('btn-ps-import-dns').addEventListener('click', function () {
+        Sound.click();
+        $('game-dns-file-input').value = '';
+        $('game-dns-file-input').click();
+      });
+      $('game-dns-file-input').addEventListener('change', function (e) {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = function () { handleGameDnsRawText(String(r.result || '')); };
+        r.onerror = function () { showToast(tr('dns_invalid_file'), 'error'); };
+        r.readAsText(f, 'utf-8');
+      });
+    }
+
+    if ($('btn-close-dns-pass')) $('btn-close-dns-pass').addEventListener('click', function () { $('modal-dns-passphrase').classList.add('hidden'); });
+    if ($('dns-pass-form') && Vault) {
+      $('dns-pass-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!gamePendingDnsRaw) return;
+        Vault.decryptFromDns(gamePendingDnsRaw, $('dns-pass-input').value).then(function (decrypted) {
+          $('modal-dns-passphrase').classList.add('hidden');
+          showGameDnsImportPreview(decrypted);
+        }).catch(function (err) {
+          const msg = err && err.message === 'WEBCRYPTO_REQUIRED'
+            ? tr('dns_webcrypto_req')
+            : (err && err.message === 'WRONG_PASSPHRASE' ? tr('dns_wrong_pass') : tr('dns_tampered_file'));
+          setInlineErrGame($('dns-pass-error'), msg);
+          triggerShakeGame($('dns-pass-card'));
+        });
+      });
+    }
+
+    if ($('btn-close-dns-imp')) $('btn-close-dns-imp').addEventListener('click', function () { $('modal-dns-import-preview').classList.add('hidden'); gamePendingDnsDecrypted = null; });
+    document.querySelectorAll('.dns-strategy-opt input[type="radio"]').forEach(function (radio) {
+      radio.addEventListener('change', function () {
+        document.querySelectorAll('.dns-strategy-opt').forEach(function (lbl) {
+          const inp = lbl.querySelector('input[type="radio"]');
+          lbl.classList.toggle('active', Boolean(inp && inp.checked));
+        });
+      });
+    });
+    if ($('btn-dns-confirm-import') && Auth) {
+      $('btn-dns-confirm-import').addEventListener('click', function () {
+        if (!gamePendingDnsDecrypted) return;
+        const picked = document.querySelector('input[name="dns-strategy"]:checked');
+        const strategy = picked ? picked.value : 'smart';
+        const res = Auth.importDnsProfiles(gamePendingDnsDecrypted, strategy);
+        $('modal-dns-import-preview').classList.add('hidden');
+        gamePendingDnsDecrypted = null;
+        if (res.activeProfileId) {
+          Shop.setActiveProfile(res.activeProfileId);
+          if (activeAppSession && activeAppSession.mode === 'solo-local') {
+            activeAppSession.profileId = res.activeProfileId;
+            if (res.importedNames[0]) activeAppSession.displayName = res.importedNames[0];
+          }
+        }
+        syncHeader();
+        if (currentScreen === 'solo-hub') renderSoloHub();
+        if ($('player-settings-modal') && !$('player-settings-modal').classList.contains('hidden')) openPlayerSettingsModal();
+        showToast(res.count === 1 ? tr('dns_import_ok_one', { name: res.importedNames[0] || '' }) : tr('dns_import_ok_many', { n: res.count }), 'success');
+      });
+    }
+
     const psUpgradeForm = $('ps-upgrade-form');
     if (psUpgradeForm && Auth) {
       psUpgradeForm.addEventListener('submit', function (e) {

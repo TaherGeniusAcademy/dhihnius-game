@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
   <!-- Ultra-lightweight standalone styles (ZERO Three.js or MediaPipe Pose!) -->
-  <link rel="stylesheet" href="landing.css?v=20261230j" />
+  <link rel="stylesheet" href="landing.css?v=20261230k" />
 </head>
 <body data-page-title-key="doc_title_landing">
   <!-- Global Toast Container -->
@@ -204,9 +204,41 @@
               />
             </div>
 
+            <!-- Optional Password / PIN Protection Toggle (OFF by default!) -->
+            <div class="pwd-opt-box">
+              <label class="pwd-toggle-row" for="local-pwd-toggle">
+                <input type="checkbox" id="local-pwd-toggle" class="pwd-checkbox" />
+                <span class="pwd-toggle-slider" aria-hidden="true"></span>
+                <span class="pwd-toggle-label" data-i18n="pwd_protect_toggle">🔒 حماية الحساب بكلمة سر (اختياري)</span>
+              </label>
+
+              <div id="local-pwd-fields" class="pwd-fields-expand hidden">
+                <div class="pwd-input-wrap">
+                  <input type="password" id="local-new-pwd" class="yellow-input" dir="ltr" autocomplete="new-password" data-i18n-placeholder="pwd_input_ph" placeholder="كلمة السر أو رمز PIN (4 أحرف+)" />
+                  <button type="button" class="pwd-eye-btn" data-toggle-eye="local-new-pwd" data-i18n-title="pwd_show_hide" title="إظهار / إخفاء" aria-label="Show/Hide">👁️</button>
+                </div>
+                <div class="pwd-input-wrap">
+                  <input type="password" id="local-new-pwd-confirm" class="yellow-input" dir="ltr" autocomplete="new-password" data-i18n-placeholder="pwd_confirm_ph" placeholder="تأكيد كلمة السر" />
+                  <button type="button" class="pwd-eye-btn" data-toggle-eye="local-new-pwd-confirm" data-i18n-title="pwd_show_hide" title="إظهار / إخفاء" aria-label="Show/Hide">👁️</button>
+                </div>
+                <div id="local-pwd-error" class="pwd-inline-error hidden" role="alert"></div>
+              </div>
+            </div>
+
             <div class="auth-btn-pair">
               <button type="button" id="btn-local-enter" class="btn-solid-blue" data-i18n="local_enter_btn">🚀 دخول بالحساب المختار</button>
               <button type="button" id="btn-local-create" class="btn-solid-green" data-i18n="local_create_btn">✨ إنشاء حساب محلي</button>
+            </div>
+
+            <!-- Encrypted .dns Vault Backup & Drag-Drop Zone -->
+            <div id="dns-drop-zone" class="dns-toolbar-box">
+              <div class="dns-toolbar-title" data-i18n="dns_backup_title">🛡️ النسخ الاحتياطي والنقل المشفّر (.dns)</div>
+              <div class="dns-toolbar-actions">
+                <button type="button" id="btn-dns-import" class="dns-action-btn import" data-i18n="dns_import_btn">📥 استيراد ملف .dns</button>
+                <button type="button" id="btn-dns-export-all" class="dns-action-btn export hidden" data-i18n="dns_export_all_btn">📦 تصدير كل الحسابات (.dns)</button>
+                <input type="file" id="dns-file-input" accept=".dns" class="hidden" />
+              </div>
+              <div id="dns-drop-hint" class="dns-drop-hint" data-i18n="dns_drop_hint">أفلت ملف .dns هنا للاستيراد الفوري...</div>
             </div>
 
             <div class="inset-notice" data-i18n="local_privacy_note">
@@ -253,14 +285,107 @@
     </div>
   </footer>
 
+  <!-- Unlock Protected Local Account Modal -->
+  <div id="modal-unlock-local" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="unlock-modal-title">
+    <div id="unlock-modal-card" class="sec-modal-card">
+      <div class="sec-modal-head">
+        <h3 id="unlock-modal-title" data-i18n="pwd_unlock_title">🔒 فتح الحساب المحمي</h3>
+        <button type="button" id="btn-close-unlock" class="sec-close-btn" aria-label="Close">✕</button>
+      </div>
+      <div class="unlock-player-badge">
+        <span id="unlock-avatar-dot" class="unlock-avatar-dot">🧑‍🎓</span>
+        <strong id="unlock-player-name">—</strong>
+      </div>
+      <p class="sec-modal-sub" data-i18n="pwd_unlock_sub">أدخل كلمة السر أو رمز PIN للدخول:</p>
+      <form id="unlock-local-form" class="sec-form" autocomplete="off">
+        <div class="pwd-input-wrap">
+          <input type="password" id="unlock-pwd-input" class="yellow-input" dir="ltr" required data-i18n-placeholder="pwd_input_ph" placeholder="كلمة السر أو رمز PIN (4 أحرف+)" />
+          <button type="button" class="pwd-eye-btn" data-toggle-eye="unlock-pwd-input" data-i18n-title="pwd_show_hide" title="إظهار / إخفاء" aria-label="Show/Hide">👁️</button>
+        </div>
+        <div id="unlock-pwd-error" class="pwd-inline-error hidden" role="alert"></div>
+        <button type="submit" class="btn-solid-blue full-w" data-i18n="pwd_unlock_btn">🔓 فتح والدخول</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Export Encrypted .dns Modal (Classroom Bundle) -->
+  <div id="modal-dns-export" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dns-export-modal-title">
+    <div class="sec-modal-card">
+      <div class="sec-modal-head">
+        <h3 id="dns-export-modal-title" data-i18n="dns_export_title">📤 تصدير نسخة مشفّرة (.dns)</h3>
+        <button type="button" id="btn-close-dns-export" class="sec-close-btn" aria-label="Close">✕</button>
+      </div>
+      <div class="dns-aes-pill" data-i18n="dns_aes_badge">🛡️ تشفير AES-256-GCM ضد التلاعب</div>
+      <form id="dns-export-form" class="sec-form" autocomplete="off">
+        <label class="field-label" for="dns-export-pass" data-i18n="dns_export_pass_label">كلمة سر إضافية للملف (اختياري):</label>
+        <div class="pwd-input-wrap">
+          <input type="password" id="dns-export-pass" class="yellow-input" dir="ltr" data-i18n-placeholder="dns_export_pass_ph" placeholder="اتركها فارغة للتصدير بدون قفل..." />
+          <button type="button" class="pwd-eye-btn" data-toggle-eye="dns-export-pass" data-i18n-title="pwd_show_hide" title="إظهار / إخفاء" aria-label="Show/Hide">👁️</button>
+        </div>
+        <button type="submit" class="btn-solid-green full-w" data-i18n="dns_export_confirm_btn">⬇️ تحميل ملف .dns</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Locked .dns File Passphrase Prompt -->
+  <div id="modal-dns-passphrase" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dns-pass-title">
+    <div id="dns-pass-card" class="sec-modal-card">
+      <div class="sec-modal-head">
+        <h3 id="dns-pass-title" data-i18n="dns_pass_modal_title">🔒 ملف .dns محمي بكلمة سر</h3>
+        <button type="button" id="btn-close-dns-pass" class="sec-close-btn" aria-label="Close">✕</button>
+      </div>
+      <p class="sec-modal-sub" data-i18n="dns_pass_modal_sub">أدخل كلمة سر الملف لفك التشفير ومعاينة المحتوى:</p>
+      <form id="dns-pass-form" class="sec-form" autocomplete="off">
+        <div class="pwd-input-wrap">
+          <input type="password" id="dns-pass-input" class="yellow-input" dir="ltr" required data-i18n-placeholder="pwd_input_ph" placeholder="كلمة السر أو رمز PIN" />
+          <button type="button" class="pwd-eye-btn" data-toggle-eye="dns-pass-input" data-i18n-title="pwd_show_hide" title="إظهار / إخفاء" aria-label="Show/Hide">👁️</button>
+        </div>
+        <div id="dns-pass-error" class="pwd-inline-error hidden" role="alert"></div>
+        <button type="submit" class="btn-solid-blue full-w" data-i18n="dns_pass_unlock_btn">🔓 فك التشفير والمعاينة</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Smart .dns Import Preview & Conflict Resolution Modal -->
+  <div id="modal-dns-import-preview" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dns-imp-title">
+    <div class="sec-modal-card wide">
+      <div class="sec-modal-head">
+        <h3 id="dns-imp-title" data-i18n="dns_import_title">📥 معاينة الاستيراد (.dns)</h3>
+        <button type="button" id="btn-close-dns-imp" class="sec-close-btn" aria-label="Close">✕</button>
+      </div>
+      <div id="dns-imp-summary" class="dns-preview-card"></div>
+
+      <div id="dns-conflict-box" class="dns-conflict-box hidden">
+        <div class="dns-conflict-title" data-i18n="dns_conflict_title">تم العثور على حساب موجود بنفس الاسم/المعرّف — اختر طريقة الاستيراد:</div>
+        <div class="dns-strategy-list" role="radiogroup">
+          <label class="dns-strategy-opt active">
+            <input type="radio" name="dns-strategy" value="smart" checked />
+            <span><strong data-i18n="dns_merge_smart">✨ دمج ذكي (الأفضل)</strong><small data-i18n="dns_merge_smart_sub">يحتفظ بأعلى عملات وأطول سلسلة ويدمج الشارات والإحصائيات والعناصر دون فقدان أي تقدّم.</small></span>
+          </label>
+          <label class="dns-strategy-opt">
+            <input type="radio" name="dns-strategy" value="replace" />
+            <span><strong data-i18n="dns_merge_replace">🔄 استبدال كامل</strong><small data-i18n="dns_merge_replace_sub">يستبدل الحساب المحلي الموجود بنسخة الملف المستورد.</small></span>
+          </label>
+          <label class="dns-strategy-opt">
+            <input type="radio" name="dns-strategy" value="copy" />
+            <span><strong data-i18n="dns_merge_copy">➕ استيراد كحساب جديد</strong><small data-i18n="dns_merge_copy_sub">يحتفظ بالحسابين معاً مع إضافة رقم مثل (2).</small></span>
+          </label>
+        </div>
+      </div>
+
+      <button type="button" id="btn-dns-confirm-import" class="btn-solid-green full-w" data-i18n="dns_import_confirm_btn">✅ تأكيد الاستيراد</button>
+    </div>
+  </div>
+
   <!-- Firebase Compat SDK (Auth + Firestore) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" defer></script>
 
-  <!-- Only lightweight i18n, auth, and landing scripts (NO Three.js / MediaPipe!) -->
-  <script src="js/i18n.js?v=20261230j" defer></script>
-  <script src="js/auth.js?v=20261230j" defer></script>
-  <script src="js/landing.js?v=20261230j" defer></script>
+  <!-- Only lightweight i18n, vault, auth, and landing scripts (NO Three.js / MediaPipe!) -->
+  <script src="js/i18n.js?v=20261230k" defer></script>
+  <script src="js/dns_vault.js?v=20261230k" defer></script>
+  <script src="js/auth.js?v=20261230k" defer></script>
+  <script src="js/landing.js?v=20261230k" defer></script>
 </body>
 </html>
