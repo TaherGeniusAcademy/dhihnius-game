@@ -21,6 +21,7 @@
 
   var CLASSES_KEY = 'dhihnius_teacher_classes_v1';
   var DEMO_KEY = 'dhihnius_teacher_demo_mode';
+  var MERGE_PROMPTED_KEY = 'dhihnius_teacher_merge_prompted_';
   var THEME_CYCLE = ['light', 'dark', 'ocean', 'forest', 'sunset', 'neon'];
 
   function $(id) { return document.getElementById(id); }
@@ -142,8 +143,10 @@
       onConfirm: function () {
         var db = getDb();
         if (db && session && session.mode === 'solo-cloud') {
-          if (target.joinCode) db.collection('classCodes').doc(target.joinCode).delete().catch(function () {});
-          db.collection('classes').doc(target.id).delete().catch(function () {});
+          if (target.joinCode) {
+            db.collection('classCodes').doc(target.joinCode).delete().catch(function (err) { logSyncError('deleteClassCode', err); });
+          }
+          db.collection('classes').doc(target.id).delete().catch(function (err) { logSyncError('deleteClass', err); });
         }
         classes = classes.filter(function (c) { return c.id !== classId; });
         if (activeClassId === classId) activeClassId = classes[0].id;
@@ -171,10 +174,7 @@
       onConfirm: function () {
         cls.students = (cls.students || []).filter(function (s) { return s.uid !== uid; });
         saveLocalClasses();
-        var db = getDb();
-        if (db && session && session.mode === 'solo-cloud') {
-          db.collection('classes').doc(cls.id).collection('roster').doc(uid).delete().catch(function () {});
-        }
+        deleteStudentFromCloud(cls.id, uid);
         if (drawerStudentUid === uid) closeStudentDrawer();
         renderAll();
         toast(tr('t_stu_removed_ok'), 'success');
@@ -275,63 +275,235 @@
     }
   }
 
-  /* ---------------- Spark-Plan Hybrid Cloud Sync (Manual Refresh, NO onSnapshot!) ---------------- */
+  /* ---------------- Spark-Plan Cloud Sync (Authoritative Firestore Hydration + Instant Write) ---------------- */
+  function logSyncError(op, err) {
+    console.error('[TEACHER SYNC]', op, err);
+    toast(tr('t_sync_error_toast'), 'error');
+  }
+
+  function saveShowDemoPref(flag) {
+    demoMode = Boolean(flag);
+    try { localStorage.setItem(DEMO_KEY, demoMode ? '1' : '0'); } catch (e) {}
+    var db = getDb();
+    if (db && session && session.mode === 'solo-cloud' && session.uid) {
+      db.collection('dhihnius_users').doc(session.uid).set({
+        settings: { showDemoData: demoMode },
+        updatedAt: Date.now()
+      }, { merge: true }).catch(function (err) {
+        logSyncError('saveShowDemoPref', err);
+      });
+    }
+  }
+
   function syncClassToCloud(cls) {
     var db = getDb();
     if (!db || !session || session.mode !== 'solo-cloud' || !session.uid || !cls) return Promise.resolve(false);
     var classDoc = {
       teacherUid: session.uid,
+      teacherId: session.uid,
       teacherName: session.displayName || 'Teacher',
       name: cls.name,
       gradeLevel: cls.gradeLevel || '',
       description: cls.description || '',
       joinCode: cls.joinCode,
+      missions: Array.isArray(cls.missions) ? cls.missions : [],
       activeMission: (cls.missions && cls.missions[0]) || null,
       updatedAt: Date.now()
     };
     return db.collection('classes').doc(cls.id).set(classDoc, { merge: true })
       .then(function () {
+        if (!cls.joinCode) return true;
         return db.collection('classCodes').doc(cls.joinCode).set({
           classId: cls.id,
           teacherUid: session.uid,
+          teacherId: session.uid,
           className: cls.name
-        }, { merge: true });
+        }, { merge: true }).then(function () { return true; });
       })
+      .catch(function (err) {
+        logSyncError('syncClassToCloud:' + cls.id, err);
+        return false;
+      });
+  }
+
+  function syncStudentToCloud(classId, stuObj) {
+    var db = getDb();
+    if (!db || !session || session.mode !== 'solo-cloud' || !session.uid || !classId || !stuObj || !stuObj.uid) {
+      return Promise.resolve(false);
+    }
+    var payload = Object.assign({}, stuObj, { updatedAt: Date.now() });
+    return db.collection('classes').doc(classId).collection('roster').doc(stuObj.uid).set(payload, { merge: true })
       .then(function () { return true; })
-      .catch(function () { return false; });
+      .catch(function (err) {
+        logSyncError('syncStudentToCloud:' + stuObj.uid, err);
+        return false;
+      });
+  }
+
+  function deleteStudentFromCloud(classId, uid) {
+    var db = getDb();
+    if (!db || !session || session.mode !== 'solo-cloud' || !classId || !uid) return Promise.resolve(false);
+    return db.collection('classes').doc(classId).collection('roster').doc(uid).delete()
+      .then(function () { return true; })
+      .catch(function (err) {
+        logSyncError('deleteStudentFromCloud:' + uid, err);
+        return false;
+      });
+  }
+
+  function isMeaningfulLocalClass(c) {
+    if (!c) return false;
+    if (Array.isArray(c.students) && c.students.length > 0) return true;
+    if (Array.isArray(c.missions) && c.missions.length > 0) return true;
+    if (c.description && c.description.trim()) return true;
+    return false;
+  }
+
+  function uploadLocalClassesToCloud(localOnlyList) {
+    var tasks = localOnlyList.map(function (cls) {
+      return syncClassToCloud(cls).then(function () {
+        var sTasks = (cls.students || []).map(function (stu) { return syncStudentToCloud(cls.id, stu); });
+        return Promise.all(sTasks);
+      });
+    });
+    return Promise.all(tasks);
+  }
+
+  function hydrateAllClassesFromCloud(isManualRefresh) {
+    var db = getDb();
+    if (!db || !session || session.mode !== 'solo-cloud' || !session.uid) {
+      renderAll();
+      if (isManualRefresh) toast(tr('t_refreshed_toast'), 'success');
+      return Promise.resolve(false);
+    }
+
+    var uid = session.uid;
+    var localSnapshot = classes.slice();
+
+    return Promise.all([
+      db.collection('classes').where('teacherUid', '==', uid).get().catch(function (err) {
+        console.warn('[TEACHER SYNC] query teacherUid failed:', err);
+        return null;
+      }),
+      db.collection('classes').where('teacherId', '==', uid).get().catch(function (err) {
+        console.warn('[TEACHER SYNC] query teacherId failed:', err);
+        return null;
+      })
+    ]).then(function (snaps) {
+      if (!snaps[0] && !snaps[1]) {
+        logSyncError('hydrateAllClassesFromCloud', 'Both teacherUid and teacherId queries failed');
+        renderAll();
+        return false;
+      }
+
+      var docsMap = {};
+      snaps.forEach(function (snap) {
+        if (!snap || snap.empty) return;
+        snap.forEach(function (doc) {
+          docsMap[doc.id] = doc.data() || {};
+        });
+      });
+
+      var classIds = Object.keys(docsMap);
+      var rosterPromises = classIds.map(function (cid) {
+        return db.collection('classes').doc(cid).collection('roster').get()
+          .then(function (rSnap) {
+            var roster = [];
+            if (rSnap && !rSnap.empty) {
+              rSnap.forEach(function (d) {
+                var item = d.data() || {};
+                item.uid = d.id;
+                roster.push(item);
+              });
+            }
+            var data = docsMap[cid];
+            return {
+              id: cid,
+              name: data.name || 'Class',
+              gradeLevel: data.gradeLevel || '',
+              description: data.description || '',
+              joinCode: data.joinCode || genCode(),
+              isCloud: true,
+              students: roster,
+              missions: Array.isArray(data.missions) ? data.missions : (data.activeMission ? [data.activeMission] : []),
+              createdAt: data.createdAt || Date.now()
+            };
+          })
+          .catch(function (err) {
+            logSyncError('fetchRoster:' + cid, err);
+            var data = docsMap[cid];
+            return {
+              id: cid,
+              name: data.name || 'Class',
+              gradeLevel: data.gradeLevel || '',
+              description: data.description || '',
+              joinCode: data.joinCode || genCode(),
+              isCloud: true,
+              students: [],
+              missions: Array.isArray(data.missions) ? data.missions : [],
+              createdAt: data.createdAt || Date.now()
+            };
+          });
+      });
+
+      return Promise.all(rosterPromises).then(function (cloudClasses) {
+        cloudClasses.sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
+
+        // Detect meaningful local-only classes not yet in Firestore
+        var localOnly = localSnapshot.filter(function (lc) {
+          return !docsMap[lc.id] && isMeaningfulLocalClass(lc);
+        });
+
+        if (cloudClasses.length > 0) {
+          classes = cloudClasses;
+          if (!classes.some(function (c) { return c.id === activeClassId; })) {
+            activeClassId = classes[0].id;
+          }
+          saveLocalClasses();
+        } else if (localOnly.length === 0 && localSnapshot.length > 0) {
+          // Brand-new cloud teacher with no cloud classes yet: keep starter empty class locally
+          classes = localSnapshot;
+          activeClassId = classes[0].id;
+        }
+
+        // One-time merge/upload offer so zero desktop data is lost!
+        var mergeFlagKey = MERGE_PROMPTED_KEY + uid;
+        var alreadyPrompted = false;
+        try { alreadyPrompted = localStorage.getItem(mergeFlagKey) === '1'; } catch (e) {}
+        if (localOnly.length > 0 && !alreadyPrompted) {
+          openTConfirm({
+            icon: '☁️',
+            title: tr('t_merge_local_title'),
+            message: tr('t_merge_local_msg', { n: localOnly.length }),
+            itemName: localOnly.map(function (c) { return c.name; }).slice(0, 4).join(' • '),
+            confirmLabel: tr('t_merge_local_confirm'),
+            onConfirm: function () {
+              try { localStorage.setItem(mergeFlagKey, '1'); } catch (e) {}
+              uploadLocalClassesToCloud(localOnly).then(function () {
+                localOnly.forEach(function (lc) {
+                  if (!classes.some(function (cc) { return cc.id === lc.id; })) classes.push(lc);
+                });
+                saveLocalClasses();
+                renderAll();
+                toast(tr('t_refreshed_toast'), 'success');
+              });
+            }
+          });
+        }
+
+        renderAll();
+        if (isManualRefresh) toast(tr('t_refreshed_toast'), 'success');
+        return true;
+      });
+    }).catch(function (err) {
+      logSyncError('hydrateAllClassesFromCloud', err);
+      renderAll();
+      return false;
+    });
   }
 
   function refreshFromCloud() {
-    var cls = getActiveClass();
-    var db = getDb();
-    if (!db || !cls || !session || session.mode !== 'solo-cloud') {
-      renderAll();
-      toast(tr('t_refreshed_toast'), 'success');
-      return;
-    }
-    db.collection('classes').doc(cls.id).collection('roster').get()
-      .then(function (snap) {
-        if (snap && !snap.empty) {
-          var cloudList = [];
-          snap.forEach(function (d) {
-            var data = d.data() || {};
-            data.uid = d.id;
-            cloudList.push(data);
-          });
-          // Merge cloud roster with local-only students inside this class
-          var map = {};
-          (cls.students || []).forEach(function (s) { map[s.uid || s.name] = s; });
-          cloudList.forEach(function (s) { map[s.uid] = s; });
-          cls.students = Object.keys(map).map(function (k) { return map[k]; });
-          saveLocalClasses();
-        }
-        renderAll();
-        toast(tr('t_refreshed_toast'), 'success');
-      })
-      .catch(function () {
-        renderAll();
-        toast(tr('t_refreshed_toast'), 'success');
-      });
+    hydrateAllClassesFromCloud(true);
   }
 
   /* ---------------- Print Engine (A4 Clean Templates) ---------------- */
@@ -891,14 +1063,12 @@
           itemName: tr('t_demo_btn'),
           confirmLabel: tr('cfm_del_confirm'),
           onConfirm: function () {
-            demoMode = false;
-            try { localStorage.setItem(DEMO_KEY, '0'); } catch (e) {}
+            saveShowDemoPref(false);
             renderAll();
           }
         });
       } else {
-        demoMode = true;
-        try { localStorage.setItem(DEMO_KEY, '1'); } catch (e) {}
+        saveShowDemoPref(true);
         renderAll();
       }
     });
@@ -1126,14 +1296,11 @@
       }
       if (cls && !demoMode) {
         var target = (cls.students || []).find(function (s) { return s.uid === drawerStudentUid; });
-        if (target) {
-          target.teacherNote = note;
-          target.remedialFocus = focus;
-          var db = getDb();
-          if (db && session && session.mode === 'solo-cloud') {
-            db.collection('classes').doc(cls.id).collection('roster').doc(drawerStudentUid).set({ teacherNote: note, remedialFocus: focus, updatedAt: Date.now() }, { merge: true }).catch(function () {});
+          if (target) {
+            target.teacherNote = note;
+            target.remedialFocus = focus;
+            syncStudentToCloud(cls.id, target);
           }
-        }
         saveLocalClasses();
       }
       toast(tr('t_drw_note_saved'), 'success');
@@ -1150,10 +1317,7 @@
             target.name = newName;
             target.displayName = newName;
             saveLocalClasses();
-            var db = getDb();
-            if (db && session && session.mode === 'solo-cloud') {
-              db.collection('classes').doc(cls.id).collection('roster').doc(drawerStudentUid).set({ name: newName, displayName: newName, updatedAt: Date.now() }, { merge: true }).catch(function () {});
-            }
+            syncStudentToCloud(cls.id, target);
           }
         }
         renderAll();
@@ -1175,11 +1339,8 @@
         dstCls.students = dstCls.students || [];
         dstCls.students.push(stuObj);
         saveLocalClasses();
-        var db = getDb();
-        if (db && session && session.mode === 'solo-cloud') {
-          db.collection('classes').doc(dstCls.id).collection('roster').doc(drawerStudentUid).set(stuObj, { merge: true }).catch(function () {});
-          db.collection('classes').doc(srcCls.id).collection('roster').doc(drawerStudentUid).delete().catch(function () {});
-        }
+        syncStudentToCloud(dstCls.id, stuObj);
+        deleteStudentFromCloud(srcCls.id, drawerStudentUid);
         closeStudentDrawer();
         renderAll();
         toast(tr('t_stu_moved_ok', { name: dstCls.name }), 'success');
@@ -1347,7 +1508,8 @@
         missions: [],
         createdAt: Date.now()
       };
-      classes.push(nc); activeClassId = nc.id; demoMode = false;
+      classes.push(nc); activeClassId = nc.id;
+      if (demoMode) saveShowDemoPref(false);
       saveLocalClasses(); syncClassToCloud(nc);
       $('t-modal-class').classList.add('hidden');
       $('t-new-class-name').value = '';
@@ -1396,8 +1558,11 @@
       e.preventDefault();
       var cls = getActiveClass(); if (!cls) return;
       cls.students = cls.students || [];
-      cls.students.push(Analytics.normalizeStudent({ name: $('t-add-stu-name').value.trim(), accountType: 'local', avatarColor: '#2563eb', accuracy: 0, avgSpeedSec: 0, updatedAtMs: Date.now() }));
-      demoMode = false; saveLocalClasses();
+      var newStu = Analytics.normalizeStudent({ name: $('t-add-stu-name').value.trim(), accountType: 'local', avatarColor: '#2563eb', accuracy: 0, avgSpeedSec: 0, updatedAtMs: Date.now() });
+      cls.students.push(newStu);
+      if (demoMode) saveShowDemoPref(false);
+      saveLocalClasses();
+      syncStudentToCloud(cls.id, newStu);
       $('t-modal-add-stu').classList.add('hidden'); $('t-add-stu-name').value = '';
       renderAll();
     });
@@ -1430,9 +1595,13 @@
           var incoming = dec.type === 'bundle' && dec.data && Array.isArray(dec.data.profiles) ? dec.data.profiles : (dec.data && dec.data.profile ? [dec.data.profile] : []);
           incoming.forEach(function (p) {
             var entry = Analytics.convertLocalProfileToRosterEntry(p);
-            if (entry) cls.students.push(entry);
+            if (entry) {
+              cls.students.push(entry);
+              syncStudentToCloud(cls.id, entry);
+            }
           });
-          demoMode = false; saveLocalClasses(); renderAll();
+          if (demoMode) saveShowDemoPref(false);
+          saveLocalClasses(); renderAll();
           toast(tr('dns_import_ok_many', { n: incoming.length }), 'success');
         }).catch(function () { toast(tr('dns_invalid_file'), 'error'); });
       };
@@ -1469,36 +1638,55 @@
 
   function boot() {
     session = Auth ? Auth.getSession() : null;
-    // Strict Server-First Role Guard: redirect student accounts immediately back to game.html!
-    if (Auth && typeof Auth.enforcePageRoleGuard === 'function') {
-      Auth.enforcePageRoleGuard('teacher');
-    }
     classes = loadLocalClasses();
     activeClassId = classes[0] ? classes[0].id : null;
-    try { demoMode = localStorage.getItem(DEMO_KEY) === '1'; } catch (e) {}
-    // Auto-show Demo Data on first visit when no real students exist yet so teacher sees rich charts right away!
-    if (!demoMode && getActiveRawStudents().length === 0) demoMode = true;
+    // Default for real accounts is ALWAYS hidden (false) — NEVER auto-re-enable sample demo data!
+    try { demoMode = localStorage.getItem(DEMO_KEY) === '1'; } catch (e) { demoMode = false; }
 
     if (I18n) {
       I18n.applyTranslations(document);
       I18n.onChange(function () { renderAll(); });
     }
-    // Load persisted teacher name from Firestore if signed in via Cloud (respects load gate!)
-    if (Auth && session && session.mode === 'solo-cloud' && session.uid && typeof Auth.loadCloudProfile === 'function') {
-      Auth.loadCloudProfile(session.uid).then(function (res) {
-        if (res && res.ok) {
-          var d = res.data || {};
-          var savedName = d.name || d.displayName || (d.profile && d.profile.name) || session.displayName;
-          if (savedName) {
-            session.displayName = savedName;
-            syncClassHeader();
-          }
-          if (res.exists) Auth.markCloudProfileLoaded(session.uid, Boolean(res.hasProgress));
-        }
-      });
-    }
     wireEvents();
     renderAll();
+
+    function onTeacherVerified(verifiedSession) {
+      if (verifiedSession) session = verifiedSession;
+      if (!Auth || !session || session.mode !== 'solo-cloud' || !session.uid) return;
+      if (typeof Auth.loadCloudProfile === 'function') {
+        Auth.loadCloudProfile(session.uid).then(function (res) {
+          if (res && res.ok) {
+            var d = res.data || {};
+            var savedName = d.name || d.displayName || (d.profile && d.profile.name) || session.displayName;
+            if (savedName) session.displayName = savedName;
+            // Restore persisted showDemoData preference from Firestore (overrides local cache!)
+            if (d.settings && typeof d.settings.showDemoData === 'boolean') {
+              demoMode = d.settings.showDemoData;
+              try { localStorage.setItem(DEMO_KEY, demoMode ? '1' : '0'); } catch (e) {}
+            } else {
+              // Real cloud teachers default to HIDDEN unless explicitly turned ON
+              demoMode = false;
+              try { localStorage.setItem(DEMO_KEY, '0'); } catch (e) {}
+            }
+            if (res.exists) Auth.markCloudProfileLoaded(session.uid, Boolean(res.hasProgress));
+            syncClassHeader();
+          }
+          hydrateAllClassesFromCloud(false);
+        }).catch(function (err) {
+          logSyncError('loadCloudProfile', err);
+          hydrateAllClassesFromCloud(false);
+        });
+      } else {
+        hydrateAllClassesFromCloud(false);
+      }
+    }
+
+    // Strict Server-First Role Guard: wait for Auth ready, then hydrate classes from Firestore!
+    if (Auth && typeof Auth.enforcePageRoleGuard === 'function') {
+      Auth.enforcePageRoleGuard('teacher', onTeacherVerified);
+    } else {
+      onTeacherVerified(session);
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
