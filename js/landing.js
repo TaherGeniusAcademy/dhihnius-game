@@ -105,6 +105,8 @@
     }
     var segWrap = $('auth-seg-toggle-wrap');
     if (segWrap) segWrap.classList.toggle('hidden', selectedRole === 'teacher');
+    var cmpWrap = $('auth-mode-compare');
+    if (cmpWrap) cmpWrap.classList.toggle('hidden', selectedRole === 'teacher');
     if (selectedRole === 'teacher') switchAuthMode('cloud');
   }
 
@@ -141,6 +143,11 @@
   function setStatusBanner(msg, type) {
     const box = $('auth-status-banner');
     if (!box) return;
+    if (!msg) {
+      box.textContent = '';
+      box.className = 'status-banner hidden';
+      return;
+    }
     box.className = 'status-banner' + (type ? ' ' + type : '');
     box.textContent = msg;
   }
@@ -198,7 +205,7 @@
     $('tab-local').classList.toggle('active', !isCloud);
     $('panel-cloud').classList.toggle('hidden', !isCloud);
     $('panel-local').classList.toggle('hidden', isCloud);
-    setStatusBanner(I18n.t('auth_status_ready'), '');
+    setStatusBanner('', '');
   }
 
   function renderLocalProfiles() {
@@ -465,7 +472,7 @@
         // Switch cleanly to the correct login tab so the user signs in on the right portal!
         showRoleStep(2, info.actualRole);
         switchAuthMode('cloud');
-        setStatusBanner(I18n.t('auth_status_ready'), '');
+        setStatusBanner('', '');
       });
     }
     if ($('btn-role-mm-signout')) {
@@ -709,7 +716,7 @@
       renderThemeMenu();
       renderLocalProfiles();
       renderVisitedCountries();
-      setStatusBanner(I18n.t('auth_status_ready'), '');
+      setStatusBanner('', '');
     });
   }
 

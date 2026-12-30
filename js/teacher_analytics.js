@@ -333,7 +333,7 @@
       { name: 'أنس بلحاج', acc: 61, spd: 4.5, streak: 1, coins: 110, type: 'cloud', daysAgo: 8, delta: -2, color: '#ef4444' },
       { name: 'سارة عمراني', acc: 56, spd: 5.1, streak: 2, coins: 95, type: 'local', daysAgo: 9, delta: 1, color: '#f43f5e' },
       { name: 'بلال شريف', acc: 52, spd: 4.8, streak: 0, coins: 75, type: 'cloud', daysAgo: 10, delta: -3, color: '#dc2626' },
-      { name: 'رania طاهري'.replace('رania', 'رانيا'), acc: 82, spd: 3.1, streak: 6, coins: 255, type: 'cloud', daysAgo: 1, delta: 10, color: '#0284c7' }
+      { name: 'رانيا طاهري', acc: 82, spd: 3.1, streak: 6, coins: 255, type: 'cloud', daysAgo: 1, delta: 10, color: '#0284c7' }
     ];
 
     return specs.map(function (sp, idx) {
@@ -438,28 +438,28 @@
       return '"' + s + '"';
     };
     var header = [
-      t('col_op_table').indexOf('op') !== -1 ? 'Student' : 'اسم التلميذ',
-      'النوع',
-      'الدقة %',
-      'متوسط السرعة (ث)',
-      'الجمع %',
-      'الطرح %',
-      'الضرب %',
-      'القسمة %',
-      'السلسلة',
-      'العملات',
-      'التصنيف البيداغوجي'
+      t('t_col_student'),
+      t('t_col_type'),
+      t('t_col_acc'),
+      t('t_col_speed'),
+      t('op_short_add') + ' %',
+      t('op_short_sub') + ' %',
+      t('op_short_mul') + ' %',
+      t('op_short_div') + ' %',
+      t('t_col_streak'),
+      t('t_csv_col_coins'),
+      t('t_csv_col_tier')
     ];
     var tierName = {
-      tier1: 'دعم علاجي',
-      tier2: 'تثبيت وسرعة',
-      tier3: 'تميّز وتحدي'
+      tier1: t('t_tier1_title'),
+      tier2: t('t_tier2_title'),
+      tier3: t('t_tier3_title')
     };
     var rows = [header.map(esc).join(',')];
     (students || []).forEach(function (st) {
       rows.push([
         st.name,
-        st.accountType === 'cloud' ? 'سحابي' : 'محلي',
+        st.accountType === 'cloud' ? t('t_acct_cloud') : t('t_acct_local'),
         st.accuracy + '%',
         st.avgSpeedSec,
         st.opsStats.add.accuracy + '%',
