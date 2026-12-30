@@ -1038,18 +1038,19 @@
       ctx.scale(scale * sx * flipSpin, scale * sy);
 
       // ----- Back Accessories (Wings, Cape, Jet Pack) -----
-      if (accId === 'angel-wings' || accId === 'wings') {
+      if (accId === 'angel-wings' || accId === 'wings' || accId === 'phoenix-wings-gold') {
+        const isPh = accId === 'phoenix-wings-gold';
         const flap = Math.sin(clock * (state === 'dance' ? 16 : 5)) * 0.28;
         [-1, 1].forEach(function (side) {
           ctx.save();
           ctx.translate(side * 22, -74);
           ctx.rotate(side * (-0.35 + flap));
-          ctx.fillStyle = 'rgba(255,255,255,0.96)';
-          ctx.strokeStyle = '#74c0fc';
-          ctx.lineWidth = 3;
+          ctx.fillStyle = isPh ? 'rgba(251,191,36,0.96)' : 'rgba(255,255,255,0.96)';
+          ctx.strokeStyle = isPh ? '#ea580c' : '#74c0fc';
+          ctx.lineWidth = isPh ? 3.5 : 3;
           ctx.beginPath();
           ctx.moveTo(0, 0);
-          ctx.bezierCurveTo(side * 44, -36, side * 68, -12, side * 46, 16);
+          ctx.bezierCurveTo(side * (isPh ? 52 : 44), -38, side * (isPh ? 78 : 68), -12, side * (isPh ? 54 : 46), 18);
           ctx.bezierCurveTo(side * 34, 24, side * 14, 18, 0, 12);
           ctx.closePath(); ctx.fill(); ctx.stroke();
           ctx.restore();
@@ -1272,14 +1273,20 @@
         ctx.beginPath(); ctx.arc(0, 6, 8, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
       }
 
-      // ----- Head Accessories (all 20 supported!) -----
-      if (accId === 'sunglasses') {
-        ctx.fillStyle = '#111827';
-        drawRoundRect(-28, -13, 24, 15, 5); ctx.fill();
-        drawRoundRect(4, -13, 24, 15, 5); ctx.fill();
-        ctx.fillRect(-4, -8, 8, 3);
-        ctx.fillStyle = 'rgba(56,189,248,0.55)';
-        ctx.fillRect(-23, -10, 7, 4); ctx.fillRect(9, -10, 7, 4);
+      // ----- Head Accessories (all 24 supported!) -----
+      if (accId === 'sunglasses' || accId === 'cyber-visor-neon') {
+        if (accId === 'cyber-visor-neon') {
+          ctx.fillStyle = '#06b6d4'; ctx.strokeStyle = '#e879f9'; ctx.lineWidth = 2.5;
+          drawRoundRect(-34, -14, 68, 17, 7); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(-26, -10, 22, 4);
+        } else {
+          ctx.fillStyle = '#111827';
+          drawRoundRect(-28, -13, 24, 15, 5); ctx.fill();
+          drawRoundRect(4, -13, 24, 15, 5); ctx.fill();
+          ctx.fillRect(-4, -8, 8, 3);
+          ctx.fillStyle = 'rgba(56,189,248,0.55)';
+          ctx.fillRect(-23, -10, 7, 4); ctx.fillRect(9, -10, 7, 4);
+        }
       } else if (accId === 'astronaut-helmet') {
         ctx.strokeStyle = 'rgba(202,240,248,0.92)';
         ctx.fillStyle = 'rgba(144,224,239,0.22)';
@@ -1291,12 +1298,19 @@
         ctx.fillStyle = '#ff5470';
         drawRoundRect(-49, -14, 13, 28, 6); ctx.fill();
         drawRoundRect(36, -14, 13, 28, 6); ctx.fill();
-      } else if (accId === 'royal-crown') {
-        ctx.fillStyle = '#ffd43b'; ctx.strokeStyle = '#d99100'; ctx.lineWidth = 2.5;
+      } else if (accId === 'royal-crown' || accId === 'golden-crown-supreme') {
+        const isSup = accId === 'golden-crown-supreme';
+        ctx.fillStyle = isSup ? '#facc15' : '#ffd43b'; ctx.strokeStyle = isSup ? '#b45309' : '#d99100'; ctx.lineWidth = isSup ? 3 : 2.5;
+        const sc = isSup ? 1.15 : 1;
         ctx.beginPath();
-        ctx.moveTo(-24, -33); ctx.lineTo(-27, -60); ctx.lineTo(-10, -45); ctx.lineTo(0, -64); ctx.lineTo(10, -45); ctx.lineTo(27, -60); ctx.lineTo(24, -33);
+        ctx.moveTo(-24 * sc, -33); ctx.lineTo(-27 * sc, -62 * sc); ctx.lineTo(-10 * sc, -45); ctx.lineTo(0, -68 * sc); ctx.lineTo(10 * sc, -45); ctx.lineTo(27 * sc, -62 * sc); ctx.lineTo(24 * sc, -33);
         ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#ff5470'; ctx.beginPath(); ctx.arc(0, -42, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = isSup ? '#22d3ee' : '#ff5470'; ctx.beginPath(); ctx.arc(0, -42, 4.8, 0, Math.PI * 2); ctx.fill();
+        if (isSup) {
+          ctx.fillStyle = '#f43f5e';
+          ctx.beginPath(); ctx.arc(-14, -42, 3.8, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(14, -42, 3.8, 0, Math.PI * 2); ctx.fill();
+        }
       } else if (accId === 'wizard-hat') {
         ctx.fillStyle = '#3b2896';
         ctx.beginPath(); ctx.ellipse(0, -32, 44, 10, 0, 0, Math.PI * 2); ctx.fill();
@@ -1316,9 +1330,18 @@
         ctx.beginPath(); ctx.moveTo(-46, -44); ctx.lineTo(0, -56); ctx.lineTo(46, -44); ctx.lineTo(0, -32); ctx.closePath(); ctx.fill();
         ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.moveTo(34, -44); ctx.lineTo(38, -22); ctx.stroke();
-      } else if (accId === 'halo-ring') {
-        ctx.strokeStyle = '#ffd43b'; ctx.lineWidth = 5;
-        ctx.beginPath(); ctx.ellipse(0, -54 + Math.sin(clock * 4) * 3, 28, 7, 0, 0, Math.PI * 2); ctx.stroke();
+      } else if (accId === 'halo-ring' || accId === 'confetti-aura-ring') {
+        const isConf = accId === 'confetti-aura-ring';
+        ctx.strokeStyle = isConf ? '#e879f9' : '#ffd43b'; ctx.lineWidth = 5;
+        const hy = -54 + Math.sin(clock * 4) * 3;
+        ctx.beginPath(); ctx.ellipse(0, hy, isConf ? 34 : 28, 7, 0, 0, Math.PI * 2); ctx.stroke();
+        if (isConf) {
+          ['#22d3ee', '#fde047', '#f43f5e', '#34d399'].forEach(function (col, idx) {
+            const ang = clock * 2.5 + idx * (Math.PI / 2);
+            ctx.fillStyle = col;
+            ctx.beginPath(); ctx.arc(Math.cos(ang) * 36, hy + Math.sin(ang) * 9, 4.5, 0, Math.PI * 2); ctx.fill();
+          });
+        }
       } else if (accId === 'viking-horns' || accId === 'dragon-horns') {
         ctx.fillStyle = accId === 'dragon-horns' ? '#ff5400' : '#f1f5f9';
         ctx.strokeStyle = accId === 'dragon-horns' ? '#9d0208' : '#94a3b8';

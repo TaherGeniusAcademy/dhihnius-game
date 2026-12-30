@@ -15,6 +15,12 @@
         var sess = raw ? JSON.parse(raw) : null;
         if (!sess || !sess.mode) {
           window.location.replace('index.html');
+          return;
+        }
+        // Strict Role Guard: redirect teacher accounts to teacher.html unless running Classroom Competition!
+        if (sess.role === 'teacher' && sess.mode !== 'classroom') {
+          window.location.replace('teacher.html');
+          return;
         }
         var lang = localStorage.getItem('dhihnius_lang') || 'ar';
         var valid = ['ar', 'en', 'fr', 'de', 'ja', 'zh', 'tr'];
@@ -32,8 +38,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="style.css?v=20261230v" />
-  <link rel="stylesheet" href="css/unified_header.css?v=20261230v" />
+  <link rel="stylesheet" href="style.css?v=20261230y" />
+  <link rel="stylesheet" href="css/unified_header.css?v=20261230y" />
 </head>
 <body data-page-title-key="doc_title_game">
   <!-- Decorative subtle background blobs -->
@@ -813,13 +819,18 @@
           <span class="back-arrow-dir" aria-hidden="true"></span>
           <span data-i18n="shop_back_btn">العودة إلى التدرّب</span>
         </button>
-        <h2 data-i18n="shop_title">🛍️ متجر المكافآت (80 عنصر)</h2>
+        <h2 data-i18n="shop_title">🛍️ متجر المكافآت (96 عنصر)</h2>
         <div class="wallet-badge big">🪙 <strong id="shop-coins">0</strong></div>
       </div>
 
       <div class="shop-layout">
-        <!-- Live Preview Stage (2D / 3D) -->
+        <!-- Live Preview Stage (2D / 3D + Smooth 360° Drag Rotation) -->
         <div class="shop-preview-panel">
+          <div class="studio-angle-row shop-angle-row">
+            <span class="caption-pill soft" id="shop-angle-badge">أمام</span>
+            <small class="muted-note" data-i18n="shop_drag_hint">اسحب لتدوير الروبوت 360°</small>
+          </div>
+
           <div class="live-preview-badge hidden" id="live-preview-badge">
             <span><span data-i18n="shop_preview_label">👁️ معاينة حية:</span> <strong id="live-preview-name">عنصر</strong></span>
             <span id="live-preview-rarity" class="rarity-pill">عادي</span>
@@ -835,7 +846,13 @@
 
           <div class="shop-preview-info">
             <strong id="shop-preview-profile">بطل الأكاديمية</strong>
-            <div class="preview-action-row">
+            <div class="preview-action-row shop-preview-controls">
+              <div class="render-toggle shop-render-toggle" id="shop-render-toggle" data-mode="3d" role="group" aria-label="Shop Preview Render Mode">
+                <button type="button" class="toggle-opt" data-shop-render="2d" id="btn-shop-render-2d" data-i18n="mode_2d">2D</button>
+                <button type="button" class="toggle-opt active" data-shop-render="3d" id="btn-shop-render-3d" data-i18n="mode_3d">3D</button>
+                <span class="toggle-thumb" aria-hidden="true"></span>
+              </div>
+              <button type="button" id="btn-shop-rot-auto" class="btn btn-secondary btn-sm" data-i18n="shop_auto_rotate">🔄 تدوير تلقائي</button>
               <button type="button" id="btn-preview-dance" class="btn btn-secondary btn-sm" data-i18n="shop_try_dance">💃 تجربة الرقصة</button>
               <button type="button" id="btn-preview-angry" class="btn btn-danger-soft btn-sm" data-i18n="shop_try_angry">😠 تجربة الغضب</button>
             </div>
@@ -845,11 +862,14 @@
 
         <!-- Shop Catalog -->
         <div class="shop-catalog-panel">
+          <!-- Highlighted Daily Featured / Recommended Card -->
+          <div id="shop-daily-featured" class="shop-featured-card hidden"></div>
+
           <div class="shop-tabs" role="tablist">
-            <button type="button" class="shop-tab active" data-tab="themes" role="tab" data-i18n="shop_tab_themes">🦸 النماذج (20)</button>
-            <button type="button" class="shop-tab" data-tab="dances" role="tab" data-i18n="shop_tab_dances">💃 الرقصات (20)</button>
-            <button type="button" class="shop-tab" data-tab="stages" role="tab" data-i18n="shop_tab_stages">🌍 المسارح (20)</button>
-            <button type="button" class="shop-tab" data-tab="accessories" role="tab" data-i18n="shop_tab_acc">👑 الإكسسوارات (20)</button>
+            <button type="button" class="shop-tab active" data-tab="themes" role="tab" data-i18n="shop_tab_themes">🦸 النماذج (24)</button>
+            <button type="button" class="shop-tab" data-tab="dances" role="tab" data-i18n="shop_tab_dances">💃 الرقصات (24)</button>
+            <button type="button" class="shop-tab" data-tab="stages" role="tab" data-i18n="shop_tab_stages">🌍 المسارح (24)</button>
+            <button type="button" class="shop-tab" data-tab="accessories" role="tab" data-i18n="shop_tab_acc">👑 الإكسسوارات (24)</button>
           </div>
 
           <div class="shop-toolbar">
@@ -857,6 +877,12 @@
               <button type="button" class="filter-chip active" data-filter="all" data-i18n="shop_filter_all">الكل</button>
               <button type="button" class="filter-chip" data-filter="owned" data-i18n="shop_filter_owned">المملوكة</button>
               <button type="button" class="filter-chip" data-filter="unowned" data-i18n="shop_filter_unowned">غير المملوكة</button>
+            </div>
+            <div class="shop-filter-group shop-rarity-filters" id="shop-rarity-filters" role="group" aria-label="Filter by rarity">
+              <button type="button" class="filter-chip active" data-rarity-filter="all" data-i18n="shop_rarity_all">الكل</button>
+              <button type="button" class="filter-chip" data-rarity-filter="common" data-i18n="rarity_common">عادي</button>
+              <button type="button" class="filter-chip" data-rarity-filter="rare" data-i18n="rarity_rare">نادر</button>
+              <button type="button" class="filter-chip" data-rarity-filter="legendary" data-i18n="rarity_legendary">أسطوري</button>
             </div>
             <div class="shop-tool-btns">
               <button type="button" id="btn-remove-accessory" class="mini-ghost-btn hidden" data-i18n="shop_remove_acc">🚫 إزالة الإكسسوار</button>
@@ -1406,24 +1432,24 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" defer></script>
 
   <!-- Shared i18n, Teacher i18n, Vault, TTL Guard, Catalog Translations & Session Auth -->
-  <script src="js/i18n.js?v=20261230v" defer></script>
-  <script src="js/teacher_i18n.js?v=20261230v" defer></script>
-  <script src="js/dns_vault.js?v=20261230v" defer></script>
-  <script src="js/cloud_ttl_guard.js?v=20261230v" defer></script>
-  <script src="js/i18n_catalog.js?v=20261230v" defer></script>
-  <script src="js/auth.js?v=20261230v" defer></script>
+  <script src="js/i18n.js?v=20261230y" defer></script>
+  <script src="js/teacher_i18n.js?v=20261230y" defer></script>
+  <script src="js/dns_vault.js?v=20261230y" defer></script>
+  <script src="js/cloud_ttl_guard.js?v=20261230y" defer></script>
+  <script src="js/i18n_catalog.js?v=20261230y" defer></script>
+  <script src="js/auth.js?v=20261230y" defer></script>
 
   <!-- Modular App Scripts (classic scripts so file:// works without a server!) -->
-  <script src="js/audio.js?v=20261230v" defer></script>
-  <script src="js/avatarBuilder.js?v=20261230v" defer></script>
-  <script src="js/shop.js?v=20261230v" defer></script>
-  <script src="js/coach.js?v=20261230v" defer></script>
-  <script src="js/smart_coach.js?v=20261230v" defer></script>
-  <script src="js/renderer2d.js?v=20261230v" defer></script>
-  <script src="js/renderer3d.js?v=20261230v" defer></script>
-  <script src="js/pose.js?v=20261230v" defer></script>
-  <script src="js/game.js?v=20261230v" defer></script>
-  <script src="js/classroom.js?v=20261230v" defer></script>
-  <script src="js/main.js?v=20261230v" defer></script>
+  <script src="js/audio.js?v=20261230y" defer></script>
+  <script src="js/avatarBuilder.js?v=20261230y" defer></script>
+  <script src="js/shop.js?v=20261230y" defer></script>
+  <script src="js/coach.js?v=20261230y" defer></script>
+  <script src="js/smart_coach.js?v=20261230y" defer></script>
+  <script src="js/renderer2d.js?v=20261230y" defer></script>
+  <script src="js/renderer3d.js?v=20261230y" defer></script>
+  <script src="js/pose.js?v=20261230y" defer></script>
+  <script src="js/game.js?v=20261230y" defer></script>
+  <script src="js/classroom.js?v=20261230y" defer></script>
+  <script src="js/main.js?v=20261230y" defer></script>
 </body>
 </html>

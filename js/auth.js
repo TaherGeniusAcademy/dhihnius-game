@@ -734,12 +734,15 @@
     const docRef = db.collection('dhihnius_users').doc(uid);
     return docRef.get().then(function (snap) {
       const remoteData = (snap && snap.exists) ? (snap.data() || {}) : null;
+      // Strict Role Guard: NEVER overwrite an existing saved role!
+      const savedRemoteRole = (remoteData && (remoteData.role === 'teacher' || remoteData.role === 'student')) ? remoteData.role : null;
+      const effectiveRole = savedRemoteRole || chosenRole;
       const mergedProfile = (remoteData && remoteData.profile && profileSnapshot)
         ? smartMergeProfiles(remoteData.profile, profileSnapshot)
         : (profileSnapshot || (remoteData && remoteData.profile) || null);
       if (mergedProfile) {
         mergedProfile.accountType = 'cloud';
-        mergedProfile.role = chosenRole;
+        mergedProfile.role = effectiveRole;
       }
       const mergedSc = (remoteData && remoteData.smartCoach)
         ? mergeSmartCoach(remoteData.smartCoach, smartCoachData)
@@ -769,7 +772,7 @@
       const writePayload = {
         uid: uid,
         email: (user && user.email) || null,
-        role: chosenRole,
+        role: effectiveRole,
         displayName: finalName,
         profile: mergedProfile,
         smartCoach: mergedSc,
@@ -796,7 +799,7 @@
         }
         return {
           name: finalName,
-          role: chosenRole,
+          role: effectiveRole,
           metaObj: metaObj,
           profileId: (mergedProfile && mergedProfile.id) || (profileSnapshot && profileSnapshot.id) || null
         };
@@ -804,29 +807,91 @@
     });
   }
 
+  function resolveCloudIdentity(uid, fallbackName) {
+    const db = ensureFirestore();
+    if (!db || !uid) return Promise.resolve({ exists: false, role: null, name: fallbackName });
+    return db.collection('dhihnius_users').doc(uid).get()
+      .then(function (snap) {
+        if (snap && snap.exists) {
+          const d = snap.data() || {};
+          const r = (d.role === 'teacher' || d.role === 'student') ? d.role : null;
+          const nm = d.name || d.displayName || (d.profile && d.profile.name) || fallbackName;
+          return { exists: true, role: r, name: nm };
+        }
+        return { exists: false, role: null, name: fallbackName };
+      })
+      .catch(function () {
+        return { exists: false, role: null, name: fallbackName };
+      });
+  }
+
   function finalizeCloudSessionFromCred(cred, chosenRole, localProfileToMigrate) {
     const user = cred.user;
     const uid = user ? user.uid : null;
-    if (localProfileToMigrate && chosenRole === 'student') {
-      const scData = localProfileToMigrate.id ? readSmartCoachFor(localProfileToMigrate.id) : null;
-      return migrateLocalToRemoteDoc(user, localProfileToMigrate, scData, 'student').then(function (info) {
-        saveSession({
-          mode: 'solo-cloud',
-          role: 'student',
-          profileId: info.profileId,
-          displayName: info.name,
+    const fallbackName = (user && (user.displayName || (user.email ? user.email.split('@')[0] : ''))) || 'Cloud Player';
+
+    // Strict Role Guard: check Firestore saved role BEFORE entering either portal!
+    return resolveCloudIdentity(uid, fallbackName).then(function (ident) {
+      if (ident.role && ident.role !== chosenRole) {
+        return {
+          roleMismatch: true,
+          actualRole: ident.role,
+          attemptedRole: chosenRole,
+          name: ident.name,
+          user: user,
           email: user ? user.email : null,
           uid: uid
+        };
+      }
+
+      if (localProfileToMigrate && chosenRole === 'student') {
+        const scData = localProfileToMigrate.id ? readSmartCoachFor(localProfileToMigrate.id) : null;
+        return migrateLocalToRemoteDoc(user, localProfileToMigrate, scData, 'student').then(function (info) {
+          saveSession({
+            mode: 'solo-cloud',
+            role: info.role,
+            profileId: info.profileId,
+            displayName: info.name,
+            email: user ? user.email : null,
+            uid: uid
+          });
+          if (uid) markCloudProfileLoaded(uid, info.metaObj && info.metaObj.accountStatus === 'active', info.metaObj);
+          return { user: user, upgraded: true, name: info.name, role: info.role };
         });
-        if (uid) markCloudProfileLoaded(uid, info.metaObj && info.metaObj.accountStatus === 'active', info.metaObj);
-        return { user: user, upgraded: true, name: info.name };
+      }
+
+      // Brand-new account (!ident.exists) -> persist chosen role cleanly so future logins stay strictly locked!
+      const saveNewRolePromise = (!ident.exists && uid)
+        ? (function () {
+            const db = ensureFirestore();
+            if (!db) return Promise.resolve();
+            return db.collection('dhihnius_users').doc(uid).set({
+              uid: uid,
+              email: user ? user.email : null,
+              role: chosenRole,
+              name: ident.name,
+              displayName: ident.name,
+              createdAt: Date.now(),
+              updatedAt: Date.now()
+            }, { merge: true }).catch(function () {});
+          })()
+        : Promise.resolve();
+
+      return saveNewRolePromise.then(function () {
+        const finalRole = ident.role || chosenRole;
+        saveSession({ mode: 'solo-cloud', role: finalRole, displayName: ident.name, email: user ? user.email : null, uid: uid });
+        return { user: user, upgraded: false, name: ident.name, role: finalRole };
       });
-    }
-    const fallbackName = (user && (user.displayName || (user.email ? user.email.split('@')[0] : ''))) || 'Cloud Player';
-    return resolveSavedCloudName(uid, fallbackName).then(function (name) {
-      saveSession({ mode: 'solo-cloud', role: chosenRole, displayName: name, email: user ? user.email : null, uid: uid });
-      return { user: user, upgraded: false, name: name };
     });
+  }
+
+  function signOutFirebaseSilent() {
+    try {
+      if (ensureFirebaseApp() && global.firebase.auth) {
+        return global.firebase.auth().signOut().catch(function () {});
+      }
+    } catch (e) {}
+    return Promise.resolve();
   }
 
   function cloudGoogleSignIn(role, localProfileToMigrate) {
@@ -838,7 +903,19 @@
     return global.firebase.auth().signInWithPopup(provider)
       .then(function (cred) {
         return finalizeCloudSessionFromCred(cred, chosenRole, localProfileToMigrate).then(function (res) {
-          return { ok: true, user: res.user, role: chosenRole, upgraded: res.upgraded, message: tr(res.upgraded ? 'upgrade_success' : 'cloud_login_ok') };
+          if (res.roleMismatch) {
+            return {
+              ok: false,
+              reason: 'role-mismatch',
+              actualRole: res.actualRole,
+              attemptedRole: res.attemptedRole,
+              displayName: res.name,
+              email: res.email,
+              uid: res.uid,
+              message: tr(res.actualRole === 'teacher' ? 'role_mismatch_is_teacher' : 'role_mismatch_is_student')
+            };
+          }
+          return { ok: true, user: res.user, role: res.role || chosenRole, upgraded: res.upgraded, message: tr(res.upgraded ? 'upgrade_success' : 'cloud_login_ok') };
         });
       })
       .catch(function (err) {
@@ -864,8 +941,20 @@
     return op
       .then(function (cred) {
         return finalizeCloudSessionFromCred(cred, chosenRole, localProfileToMigrate).then(function (res) {
+          if (res.roleMismatch) {
+            return {
+              ok: false,
+              reason: 'role-mismatch',
+              actualRole: res.actualRole,
+              attemptedRole: res.attemptedRole,
+              displayName: res.name,
+              email: res.email,
+              uid: res.uid,
+              message: tr(res.actualRole === 'teacher' ? 'role_mismatch_is_teacher' : 'role_mismatch_is_student')
+            };
+          }
           const msgKey = res.upgraded ? 'upgrade_success' : (action === 'register' ? 'cloud_signup_ok' : 'cloud_login_ok');
-          return { ok: true, user: res.user, role: chosenRole, upgraded: res.upgraded, message: tr(msgKey) };
+          return { ok: true, user: res.user, role: res.role || chosenRole, upgraded: res.upgraded, message: tr(msgKey) };
         });
       })
       .catch(function (err) {
@@ -1221,6 +1310,7 @@
     cloudEmailAuth: cloudEmailAuth,
     findAutoUpgradeLocalStudent: findAutoUpgradeLocalStudent,
     markLocalProfileAsCloud: markLocalProfileAsCloud,
+    signOutFirebaseSilent: signOutFirebaseSilent,
     loadCloudProfile: loadCloudProfile,
     syncCloudProfile: syncCloudProfile,
     upgradeLocalToCloud: upgradeLocalToCloud,

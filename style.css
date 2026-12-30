@@ -2692,6 +2692,47 @@ button {
   margin-top: 10px;
 }
 
+/* ==================== Shop 360° Preview Controls, Rarity Filters & Daily Featured ==================== */
+.shop-angle-row { margin-bottom: 6px; }
+.shop-preview-controls { align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.shop-render-toggle { transform: scale(0.95); }
+#btn-shop-rot-auto.active {
+  background: var(--accent, #2563eb);
+  color: #ffffff;
+  border-color: transparent;
+}
+.shop-featured-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.22), rgba(59, 130, 246, 0.14));
+  border: 2px solid rgba(245, 158, 11, 0.55);
+  box-shadow: 0 8px 22px rgba(245, 158, 11, 0.14);
+}
+.sfc-badge {
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 900;
+}
+.sfc-main { display: flex; align-items: center; gap: 12px; }
+.sfc-icon { font-size: 2.3rem; line-height: 1; }
+.sfc-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sfc-text strong { font-size: 0.98rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sfc-text small { font-size: 0.8rem; opacity: 0.82; }
+.sfc-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.shop-rarity-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 640px) {
+  .shop-toolbar { flex-direction: column; align-items: stretch; }
+  .sfc-actions .btn { flex: 1; }
+}
+
 .shop-toolbar {
   display: flex;
   flex-wrap: wrap;

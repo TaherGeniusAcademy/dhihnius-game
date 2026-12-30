@@ -21,6 +21,15 @@
   let selectedProfileId = null;
   let selectedRole = 'student';
   let pendingUnlockProfile = null;
+  let pendingRoleMismatch = null;
+
+  function showRoleMismatchModal(info) {
+    pendingRoleMismatch = info;
+    const isTeacher = info.actualRole === 'teacher';
+    if ($('role-mm-msg')) $('role-mm-msg').textContent = info.message || I18n.t(isTeacher ? 'role_mismatch_is_teacher' : 'role_mismatch_is_student');
+    if ($('btn-role-mm-go')) $('btn-role-mm-go').textContent = I18n.t(isTeacher ? 'role_mismatch_go_teacher' : 'role_mismatch_go_student');
+    if ($('modal-role-mismatch')) $('modal-role-mismatch').classList.remove('hidden');
+  }
   let pendingDnsRaw = null;
   let pendingDnsDecrypted = null;
 
@@ -364,7 +373,7 @@
     $('tab-cloud').addEventListener('click', function () { switchAuthMode('cloud'); });
     $('tab-local').addEventListener('click', function () { switchAuthMode('local'); });
 
-    // Cloud Google Sign-In (auto-upgrades existing local student profile!)
+    // Cloud Google Sign-In (auto-upgrades existing local student profile + strict role guard!)
     $('btn-cloud-google').addEventListener('click', function () {
       const localStu = selectedRole === 'student' && Auth.findAutoUpgradeLocalStudent
         ? Auth.findAutoUpgradeLocalStudent(selectedProfileId)
@@ -373,7 +382,10 @@
         if (res.ok) {
           setStatusBanner(res.message, '');
           showToast(res.message, 'success');
-          setTimeout(Auth.redirectToGame, 450);
+          setTimeout(function () { Auth.redirectToGame(res.role || selectedRole); }, 450);
+        } else if (res.reason === 'role-mismatch') {
+          setStatusBanner(res.message, 'warn');
+          showRoleMismatchModal(res);
         } else {
           setStatusBanner(res.message, res.reason === 'not-configured' ? 'warn' : 'error');
           showToast(res.message, res.reason === 'not-configured' ? 'warn' : 'error');
@@ -381,7 +393,7 @@
       });
     });
 
-    // Cloud Email Login (auto-upgrades existing local student profile!)
+    // Cloud Email Login (auto-upgrades existing local student profile + strict role guard!)
     $('cloud-auth-form').addEventListener('submit', function (e) {
       e.preventDefault();
       const localStu = selectedRole === 'student' && Auth.findAutoUpgradeLocalStudent
@@ -391,7 +403,10 @@
         if (res.ok) {
           setStatusBanner(res.message, '');
           showToast(res.message, 'success');
-          setTimeout(Auth.redirectToGame, 450);
+          setTimeout(function () { Auth.redirectToGame(res.role || selectedRole); }, 450);
+        } else if (res.reason === 'role-mismatch') {
+          setStatusBanner(res.message, 'warn');
+          showRoleMismatchModal(res);
         } else {
           setStatusBanner(res.message, res.reason === 'not-configured' ? 'warn' : 'error');
           showToast(res.message, res.reason === 'not-configured' ? 'warn' : 'error');
@@ -399,7 +414,7 @@
       });
     });
 
-    // Cloud Email Sign Up (auto-upgrades existing local student profile!)
+    // Cloud Email Sign Up (auto-upgrades existing local student profile + strict role guard!)
     $('btn-cloud-signup').addEventListener('click', function () {
       const localStu = selectedRole === 'student' && Auth.findAutoUpgradeLocalStudent
         ? Auth.findAutoUpgradeLocalStudent(selectedProfileId)
@@ -408,13 +423,44 @@
         if (res.ok) {
           setStatusBanner(res.message, '');
           showToast(res.message, 'success');
-          setTimeout(Auth.redirectToGame, 450);
+          setTimeout(function () { Auth.redirectToGame(res.role || selectedRole); }, 450);
+        } else if (res.reason === 'role-mismatch') {
+          setStatusBanner(res.message, 'warn');
+          showRoleMismatchModal(res);
         } else {
           setStatusBanner(res.message, res.reason === 'not-configured' ? 'warn' : 'error');
           showToast(res.message, res.reason === 'not-configured' ? 'warn' : 'error');
         }
       });
     });
+
+    // Role Mismatch Guard Modal actions
+    if ($('btn-role-mm-go')) {
+      $('btn-role-mm-go').addEventListener('click', function () {
+        if (!pendingRoleMismatch) return;
+        const info = pendingRoleMismatch;
+        pendingRoleMismatch = null;
+        $('modal-role-mismatch').classList.add('hidden');
+        Auth.saveSession({
+          mode: info.mode || 'solo-cloud',
+          role: info.actualRole,
+          profileId: info.profileId || null,
+          displayName: info.displayName || '',
+          email: info.email || null,
+          uid: info.uid || null
+        });
+        Auth.redirectToGame(info.actualRole);
+      });
+    }
+    if ($('btn-role-mm-signout')) {
+      $('btn-role-mm-signout').addEventListener('click', function () {
+        pendingRoleMismatch = null;
+        $('modal-role-mismatch').classList.add('hidden');
+        Auth.clearSession();
+        if (Auth.signOutFirebaseSilent) Auth.signOutFirebaseSilent();
+        showRoleStep(1);
+      });
+    }
 
     // Local Profile Dropdown sync
     $('local-profile-select').addEventListener('change', function (e) {

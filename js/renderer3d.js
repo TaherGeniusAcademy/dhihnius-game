@@ -396,24 +396,37 @@
         band.position.y = 0.25; headGroup.add(band);
       }
 
-      // ---- All 20 Accessories ----
-      if (accId === 'royal-crown') {
+      // ---- All 24 Accessories ----
+      if (accId === 'royal-crown' || accId === 'golden-crown-supreme') {
         const crown = new THREE.Group();
-        const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, metalness: 0.72, roughness: 0.22 });
-        crown.add(new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.35, 0.22, 16), goldMat));
-        for (let i = 0; i < 5; i++) {
-          const ang = (i / 5) * Math.PI * 2;
-          const sp = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.3, 6), goldMat);
-          sp.position.set(Math.cos(ang) * 0.3, 0.24, Math.sin(ang) * 0.3); crown.add(sp);
+        const isSup = accId === 'golden-crown-supreme';
+        const goldMat = new THREE.MeshStandardMaterial({ color: isSup ? 0xfacc15 : 0xffd43b, metalness: 0.85, roughness: 0.16, emissive: isSup ? 0xca8a04 : 0x000000, emissiveIntensity: isSup ? 0.3 : 0 });
+        const sc = isSup ? 1.18 : 1.0;
+        crown.add(new THREE.Mesh(new THREE.CylinderGeometry(0.38 * sc, 0.35 * sc, 0.24 * sc, 16), goldMat));
+        for (let i = 0; i < (isSup ? 7 : 5); i++) {
+          const cnt = isSup ? 7 : 5;
+          const ang = (i / cnt) * Math.PI * 2;
+          const sp = new THREE.Mesh(new THREE.ConeGeometry(0.11 * sc, 0.34 * sc, 6), goldMat);
+          sp.position.set(Math.cos(ang) * 0.3 * sc, 0.26 * sc, Math.sin(ang) * 0.3 * sc); crown.add(sp);
+          if (isSup) {
+            const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.065), new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x22d3ee : 0xf43f5e }));
+            gem.position.set(Math.cos(ang) * 0.36 * sc, 0.05, Math.sin(ang) * 0.36 * sc); crown.add(gem);
+          }
         }
         crown.position.y = c.style === 'robot' ? 0.58 : 0.66; headGroup.add(crown);
-      } else if (accId === 'sunglasses') {
-        const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.6 });
+      } else if (accId === 'sunglasses' || accId === 'cyber-visor-neon') {
+        const isCyber = accId === 'cyber-visor-neon';
+        const darkMat = new THREE.MeshStandardMaterial({ color: isCyber ? 0x06b6d4 : 0x0f172a, roughness: 0.12, metalness: 0.7, emissive: isCyber ? 0x22d3ee : 0x000000, emissiveIntensity: isCyber ? 0.55 : 0 });
         const z = c.style === 'robot' ? 0.55 : 0.68;
-        [-0.22, 0.22].forEach(function (lx) {
-          const lens = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.2, 0.08), darkMat);
-          lens.position.set(lx, 0.04, z); headGroup.add(lens);
-        });
+        if (isCyber) {
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.22, 0.12), darkMat);
+          bar.position.set(0, 0.05, z); headGroup.add(bar);
+        } else {
+          [-0.22, 0.22].forEach(function (lx) {
+            const lens = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.2, 0.08), darkMat);
+            lens.position.set(lx, 0.04, z); headGroup.add(lens);
+          });
+        }
       } else if (accId === 'wizard-hat') {
         const wizMat = new THREE.MeshStandardMaterial({ color: 0x3b2896, roughness: 0.6 });
         const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.78, 0.08, 22), wizMat); brim.position.y = 0.56;
@@ -434,9 +447,18 @@
         const top = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.08, 0.95), capMat);
         top.position.y = 0.68; top.rotation.y = Math.PI / 4;
         headGroup.add(top);
-      } else if (accId === 'halo-ring') {
-        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.06, 10, 28), new THREE.MeshBasicMaterial({ color: 0xffd43b }));
-        halo.rotation.x = Math.PI / 2; halo.position.y = 0.92;
+      } else if (accId === 'halo-ring' || accId === 'confetti-aura-ring') {
+        const isConf = accId === 'confetti-aura-ring';
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(isConf ? 0.56 : 0.45, 0.06, 10, 28), new THREE.MeshBasicMaterial({ color: isConf ? 0xe879f9 : 0xffd43b }));
+        halo.rotation.x = Math.PI / 2; halo.position.y = 0.94;
+        if (isConf) {
+          const colors = [0x22d3ee, 0xfde047, 0xf43f5e, 0x34d399];
+          for (let ci = 0; ci < 6; ci++) {
+            const ang = (ci / 6) * Math.PI * 2;
+            const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.08), new THREE.MeshBasicMaterial({ color: colors[ci % colors.length] }));
+            st.position.set(Math.cos(ang) * 0.6, Math.sin(ang) * 0.6, 0); halo.add(st);
+          }
+        }
         headGroup.add(halo);
         refs.halo = halo;
       } else if (accId === 'headphones') {
@@ -468,13 +490,14 @@
           new THREE.MeshStandardMaterial({ color: 0xcaf0f8, transparent: true, opacity: 0.28, roughness: 0.1 })
         );
         headGroup.add(glass);
-      } else if (accId === 'angel-wings' || accId === 'wings') {
-        const wingMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x74c0fc, emissiveIntensity: 0.35 });
+      } else if (accId === 'angel-wings' || accId === 'wings' || accId === 'phoenix-wings-gold') {
+        const isPh = accId === 'phoenix-wings-gold';
+        const wingMat = new THREE.MeshStandardMaterial({ color: isPh ? 0xf59e0b : 0xffffff, emissive: isPh ? 0xea580c : 0x74c0fc, emissiveIntensity: isPh ? 0.55 : 0.35 });
         refs.wings = [];
         [-1, 1].forEach(function (side) {
           const wg = new THREE.Group();
-          const w1 = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.44, 0.08), wingMat);
-          w1.position.set(side * 0.46, 0.14, 0); w1.rotation.z = side * 0.28;
+          const w1 = new THREE.Mesh(new THREE.BoxGeometry(isPh ? 1.1 : 0.88, isPh ? 0.54 : 0.44, 0.08), wingMat);
+          w1.position.set(side * (isPh ? 0.56 : 0.46), 0.14, 0); w1.rotation.z = side * 0.28;
           wg.add(w1); wg.position.set(side * 0.32, 1.25, -0.45); bodyGroup.add(wg);
           refs.wings.push({ g: wg, side: side });
         });

@@ -35,6 +35,10 @@
     'rainbow-star':     ['Rainbow Star', 'Étoile Arc-en-Ciel', 'Regenbogenstern', 'レインボースター', '彩虹之星', 'Gökkuşağı Yıldızı'],
     'storm-dragon':     ['Storm Dragon', 'Dragon Tempête', 'Sturmdrache', 'ストームドラゴン', '风暴巨龙', 'Fırtına Ejderhası'],
     'crystal-golem':    ['Crystal Golem', 'Golem Cristal', 'Kristall-Golem', 'クリスタルゴーレム', '水晶巨人', 'Kristal Golem'],
+    'neon-cyber-hero':  ['Neon Cyber Hero', 'Héros Cyber Néon', 'Neon-Cyber-Held', 'ネオンサイバー', '霓虹赛博英雄', 'Neon Siber Kahraman'],
+    'desert-prince':    ['Golden Desert Prince', 'Prince du Désert', 'Wüstenprinz', '砂漠の王子', '黄金沙漠王子', 'Altın Çöl Prensi'],
+    'starlight-princess':['Starlight Princess', 'Princesse des Étoiles', 'Sternenprinzessin', '星光の王女', '星光公主', 'Yıldız Işığı Prensesi'],
+    'solar-phoenix-gold':['Solar Phoenix Legend', 'Phénix Solaire', 'Sonnenphönix Legende', '太陽の伝説鳳凰', '烈日传奇凤凰', 'Güneş Ankası Efsanesi'],
 
     // 20 Dances
     'happy-hop':        ['Happy Hop', 'Saut Joyeux', 'Freudensprung', 'ハッピーホップ', '快乐跳跃', 'Neşeli Zıplama'],
@@ -57,6 +61,10 @@
     'rocket-launch':    ['Rocket Launch', 'Décollage Fusée', 'Raketenstart', 'ロケット発射', '火箭发射', 'Roket Fırlatışı'],
     'rainbow-arc':      ['Rainbow Arc', 'Arc-en-Ciel', 'Regenbogen', 'レインボーアーク', '彩虹弧跃', 'Gökkuşağı Yayı'],
     'champion-bow':     ['Champion Bow', 'Salut Champion', 'Meistergruß', '王者の礼', '冠军鞠躬', 'Şampiyon Selamı'],
+    'victory-flip':     ['Victory Flip', 'Salto Victoire', 'Siegessalto', 'ビクトリーフリップ', '胜利空翻', 'Zafer Taklası'],
+    'confetti-aura':    ['Confetti Aura', 'Aura Confettis', 'Konfetti-Aura', '紙吹雪オーラ', '彩带光环舞', 'Konfeti Aurası'],
+    'breakdance-spin':  ['Breakdance Spin', 'Breakdance', 'Breakdance-Drehung', 'ブレイクスピン', '街舞旋转', 'Breakdance Dönüşü'],
+    'crown-shuffle':    ['Crown Shuffle', 'Pas Royal', 'Kronen-Shuffle', 'クラウンステップ', '皇冠滑步', 'Taç Adımı'],
 
     // 20 Stages
     'sunny-classroom':  ['Sunny Classroom', 'Classe Ensoleillée', 'Sonniges Klassenzimmer', '明るい教室', '阳光教室', 'Güneşli Sınıf'],
@@ -79,6 +87,10 @@
     'rainbow-meadow':   ['Rainbow Meadow', 'Prairie Arc-en-Ciel', 'Regenbogenwiese', '虹の草原', '彩虹草地', 'Gökkuşağı Çayırı'],
     'midnight-castle':  ['Midnight Castle', 'Château Minuit', 'Mitternachtsschloss', '真夜中の城', '午夜城堡', 'Gece Yarısı Kalesi'],
     'mars-base':        ['Mars Base', 'Base Mars', 'Mars-Basis', '火星基地', '火星基地', 'Mars Üssü'],
+    'galaxy-nebula':    ['Galaxy Nebula', 'Nébuleuse Galactique', 'Galaxie-Nebel', '星雲ギャラクシー', '星云银河', 'Galaksi Bulutsusu'],
+    'desert-palace':    ['Golden Desert Palace', 'Palais des Sables', 'Wüstenpalast', '黄金の砂宮殿', '黄金沙宫', 'Altın Çöl Sarayı'],
+    'aurora-arctic':    ['Arctic Aurora', 'Aurore Boréale', 'Nordlicht-Arktis', 'オーロラ氷原', '极光冰原', 'Kutup Işıkları'],
+    'confetti-arena':   ['Confetti Arena', 'Arène Festive', 'Konfetti-Arena', 'フェスティバル会場', '盛典竞技场', 'Kutlama Arenası'],
 
     // 20 Accessories
     'bow-tie':          ['Bow Tie', 'Nœud Papillon', 'Fliege', '蝶ネクタイ', '蝴蝶结', 'Papyon'],
@@ -100,7 +112,11 @@
     'astronaut-helmet': ['Astronaut Helmet', 'Casque Spatial', 'Astronautenhelm', '宇宙ヘルメット', '宇航头盔', 'Astronot Kaskı'],
     'angel-wings':      ['Angel Wings', 'Ailes d’Ange', 'Engelsflügel', '天使の羽', '天使之翼', 'Melek Kanatları'],
     'jet-pack':         ['Jet Pack', 'Jetpack', 'Jetpack', 'ジェットパック', '喷气背包', 'Jetpack'],
-    'dragon-horns':     ['Dragon Horns', 'Cornes Dragon', 'Drachenhörner', 'ドラゴンの角', '巨龙之角', 'Ejderha Boynuzları']
+    'dragon-horns':     ['Dragon Horns', 'Cornes Dragon', 'Drachenhörner', 'ドラゴンの角', '巨龙之角', 'Ejderha Boynuzları'],
+    'golden-crown-supreme': ['Supreme Golden Crown', 'Couronne Suprême', 'Meisterkrone', '究極の黄金冠', '至尊金皇冠', 'Efsanevi Altın Taç'],
+    'confetti-aura-ring':   ['Confetti Star Halo', 'Auréole Confettis', 'Konfetti-Heiligenschein', 'スター紙吹雪輪', '星光彩带环', 'Konfeti Yıldız Halesi'],
+    'cyber-visor-neon':     ['Cyber Neon Visor', 'Visière Néon', 'Cyber-Neon-Visier', 'サイバーバイザー', '赛博霓虹目镜', 'Siber Neon Vizör'],
+    'phoenix-wings-gold':   ['Golden Phoenix Wings', 'Ailes Phénix Or', 'Goldphönix-Flügel', '黄金鳳凰の翼', '黄金凤凰之翼', 'Altın Anka Kanatları']
   };
 
   const AVATAR_GROUPS = {

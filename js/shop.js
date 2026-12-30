@@ -53,7 +53,11 @@
       themeItem('shadow-samurai',   'ساموراي الظل',    'درع أسود غامض وخطوط أرجوانية.',      150, 'legendary', '⚔️', 'ninja',     '#18181b', '#a855f7', '#e11d48', '#27272a', '#3f3f46', '#09090b', '#7e22ce'),
       themeItem('rainbow-star',     'نجمة قوس قزح',    'بطل مشع بألوان قوس قزح المبهجة.',    165, 'legendary', '🌈', 'hero',      '#ff5470', '#ffd43b', '#38bdf8', '#fff4e6', '#74c0fc', '#845ef7', '#16c47f'),
       themeItem('storm-dragon',     'تنين العاصفة',    'تنين سماوي بقرون وبريق رعدي.',       180, 'legendary', '🐉', 'dragon',    '#0ea5e9', '#fde047', '#38bdf8', '#e0f2fe', '#bae6fd', '#0369a1', '#1e3a8a'),
-      themeItem('crystal-golem',    'عملاق الكريستال', 'هيكل ألماسي متوهج بقوة خارقة.',      200, 'legendary', '💎', 'crystal',   '#67e8f9', '#e879f9', '#ffffff', '#164e63', '#a5f3fc', '#0891b2', '#701a75')
+      themeItem('crystal-golem',    'عملاق الكريستال', 'هيكل ألماسي متوهج بقوة خارقة.',      200, 'legendary', '💎', 'crystal',   '#67e8f9', '#e879f9', '#ffffff', '#164e63', '#a5f3fc', '#0891b2', '#701a75'),
+      themeItem('neon-cyber-hero',  'بطل النيون السيبراني','درع سيبراني متوهج بأضواء النيون.', 175, 'legendary', '⚡', 'robot',     '#0f172a', '#22d3ee', '#e879f9', '#0ea5e9', '#1e293b', '#06b6d4', '#f43f5e'),
+      themeItem('desert-prince',    'أمير الصحراء الذهبي','رداء صحراوي فاخر بلمسات ذهبية.',   95,  'rare',      '👳', 'hero',      '#b45309', '#fde047', '#0284c7', '#f8d7b6', '#fffbeb', '#d97706', '#78350f'),
+      themeItem('starlight-princess','أميرة النجوم',   'فستان نجمي متلألئ وبريق ملكي.',     185, 'legendary', '👸', 'hero',      '#ec4899', '#fde047', '#38bdf8', '#ffe8d6', '#fdf2f8', '#db2777', '#a855f7'),
+      themeItem('solar-phoenix-gold','عنقاء الشمس الأسطورية','أجنحة شمسية ذهبية وتوهج ناري.',220, 'legendary', '🔥', 'bird',      '#ea580c', '#fde047', '#ef4444', '#ffedd5', '#fef08a', '#c2410c', '#7c2d12')
     ],
 
     /* ---------- 20 Celebratory Dances ---------- */
@@ -77,7 +81,11 @@
       { id: 'backflip-bounce', name: 'شقلبة خلفية',      desc: 'شقلبة بهلوانية كاملة في الهواء!',  price: 125, rarity: 'legendary', icon: '🤸' },
       { id: 'rocket-launch',   name: 'انطلاقة الصاروخ',  desc: 'انطلاق عمودي قوي مع شعلة نارية.',  price: 130, rarity: 'legendary', icon: '🚀' },
       { id: 'rainbow-arc',     name: 'قوس قزح',          desc: 'قوس قفز ملون يعبر المسرح كله.',    price: 140, rarity: 'legendary', icon: '🌈' },
-      { id: 'champion-bow',    name: 'انحناءة البطل',    desc: 'تحية ختامية فاخرة وتصفيق النجوم.', price: 150, rarity: 'legendary', icon: '🏆' }
+      { id: 'champion-bow',    name: 'انحناءة البطل',    desc: 'تحية ختامية فاخرة وتصفيق النجوم.', price: 150, rarity: 'legendary', icon: '🏆' },
+      { id: 'victory-flip',    name: 'شقلبة النصر',      desc: 'شقلبة بهلوانية حماسية بعد الفوز!', price: 135, rarity: 'legendary', icon: '🤸‍♂️' },
+      { id: 'confetti-aura',   name: 'هالة القصاصات الملونة',desc:'احتفال متألق بقصاصات ونجوم.',   price: 145, rarity: 'legendary', icon: '🎊' },
+      { id: 'breakdance-spin', name: 'بريك دانس سريع',   desc: 'حركة دوران أرضية مذهلة.',          price: 85,  rarity: 'rare',      icon: '🕺' },
+      { id: 'crown-shuffle',   name: 'خطوة التاج الملكي',desc: 'رقصة ملكية أنيقة على المنصة.',     price: 75,  rarity: 'rare',      icon: '👑' }
     ],
 
     /* ---------- 20 Background Stages ---------- */
@@ -101,7 +109,11 @@
       stageItem('dino-jungle',     'غابة الديناصورات',   'سرخس عملاق وأجواء مغامرات قديمة.',  130, 'legendary', '🦕', '#1b4332', '#52b788', '#2d6a4f', '#d97706', '#95d5b2', 'forest'),
       stageItem('rainbow-meadow',  'مرج قوس قزح',        'قوس قزح عملاق وزهور متفتحة.',       140, 'legendary', '🌈', '#38bdf8', '#fef08a', '#4ade80', '#f472b6', '#a855f7', 'rainbow'),
       stageItem('midnight-castle', 'قلعة منتصف الليل',   'أبراج ساحرة وقمر مكتمل ساطع.',      150, 'legendary', '🏰', '#0f172a', '#312e81', '#1e293b', '#facc15', '#818cf8', 'castle'),
-      stageItem('mars-base',       'قاعدة المريخ',       'تربة حمراء وقبة فضائية مستقبلية.',  165, 'legendary', '🪐', '#7c2d12', '#ea580c', '#9a3412', '#cbd5e1', '#38bdf8', 'mars')
+      stageItem('mars-base',       'قاعدة المريخ',       'تربة حمراء وقبة فضائية مستقبلية.',  165, 'legendary', '🪐', '#7c2d12', '#ea580c', '#9a3412', '#cbd5e1', '#38bdf8', 'mars'),
+      stageItem('galaxy-nebula',   'مجرة السديم المتألقة','سدم بنفسجية ونجوم لامعة.',        170, 'legendary', '🌌', '#1e1b4b', '#581c87', '#312e81', '#e879f9', '#38bdf8', 'space'),
+      stageItem('desert-palace',   'قصر الرمال الذهبي',  'قباب ذهبية وسماء شفق دافئة.',      90,  'rare',      '🕌', '#ea580c', '#fde68a', '#f59e0b', '#fef08a', '#7c2d12', 'desert'),
+      stageItem('aurora-arctic',   'الشفق القطبي الساحر','أضواء خضراء وبنفسجية في السماء.',  160, 'legendary', '✨', '#064e3b', '#1e1b4b', '#e0f2fe', '#34d399', '#a78bfa', 'snow'),
+      stageItem('confetti-arena',  'ساحة الاحتفال الكبرى','منصة بطولة مليئة بالأنوار.',       85,  'rare',      '🎉', '#2563eb', '#93c5fd', '#10b981', '#facc15', '#f43f5e', 'stadium')
     ],
 
     /* ---------- 20 Accessories ---------- */
@@ -125,7 +137,11 @@
       { id: 'astronaut-helmet', name: 'خوذة الفضاء',     desc: 'خوذة زجاجية شفافة لرواد النجوم.',  price: 115, rarity: 'legendary', icon: '👩‍🚀' },
       { id: 'angel-wings',      name: 'أجنحة الملاك',    desc: 'أجنحة بيضاء مضيئة ترفرف باستمرار.',price: 125, rarity: 'legendary', icon: '🪽' },
       { id: 'jet-pack',         name: 'الحقيبة النفاثة', desc: 'محرك نفاث بشعلة زرقاء مدهشة.',     price: 140, rarity: 'legendary', icon: '🚀' },
-      { id: 'dragon-horns',     name: 'قرون التنين',     desc: 'قرون أسطورية نارية المظهر.',       price: 150, rarity: 'legendary', icon: '🐲' }
+      { id: 'dragon-horns',     name: 'قرون التنين',     desc: 'قرون أسطورية نارية المظهر.',       price: 150, rarity: 'legendary', icon: '🐲' },
+      { id: 'golden-crown-supreme', name: 'التاج الذهبي الأسطوري', desc: 'تاج ملكي فخم متوهج بالماس.', price: 145, rarity: 'legendary', icon: '👑' },
+      { id: 'confetti-aura-ring',   name: 'هالة النجوم والقصاصات', desc: 'هالة مضيئة تدور فوق رأس البطل.', price: 130, rarity: 'legendary', icon: '🎊' },
+      { id: 'cyber-visor-neon',     name: 'نظارة النيون السيبرانية', desc: 'قناع نيون مستقبلي لامع.',   price: 70,  rarity: 'rare',      icon: '🕶️' },
+      { id: 'phoenix-wings-gold',   name: 'أجنحة العنقاء الذهبية',  desc: 'أجنحة نارية ذهبية متألقة.',  price: 165, rarity: 'legendary', icon: '🔥' }
     ]
   };
 
@@ -340,8 +356,29 @@
 
   const Shop = {
     CATALOG: CATALOG,
-    TOTAL_ITEMS: 80,
+    TOTAL_ITEMS: 96,
     UI_THEMES: UI_THEMES,
+
+    getDailyFeaturedItem: function () {
+      const p = getActiveProfile();
+      const cats = ['themes', 'dances', 'stages', 'accessories'];
+      const d = new Date();
+      const seed = d.getFullYear() * 372 + (d.getMonth() + 1) * 31 + d.getDate();
+      const pool = [];
+      cats.forEach(function (cat) {
+        (CATALOG[cat] || []).forEach(function (item) {
+          if ((item.rarity === 'rare' || item.rarity === 'legendary') && (!p.owned || !p.owned[cat] || p.owned[cat].indexOf(item.id) === -1)) {
+            pool.push({ category: cat, item: item });
+          }
+        });
+      });
+      if (pool.length === 0) {
+        const cat = cats[seed % cats.length];
+        const list = CATALOG[cat];
+        return { category: cat, item: list[seed % list.length] };
+      }
+      return pool[seed % pool.length];
+    },
 
     getRarityLabel: function (rarity) {
       if (global.DhihniusI18n && typeof global.DhihniusI18n.rarityLabel === 'function') {

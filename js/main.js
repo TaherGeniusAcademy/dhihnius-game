@@ -398,6 +398,8 @@
   // Shop state
   let activeShopTab = 'themes';
   let activeShopFilter = 'all';
+  let activeShopRarity = 'all';
+  let shopAutoSpin = false;
   let previewState = null;
 
   // Custom Avatar Studio state
@@ -819,10 +821,12 @@
     $('mute-icon').textContent = Sound.isMuted() ? '🔇' : '🔊';
 
     const mode = Shop.getRenderMode();
-    const toggleWrap = document.querySelector('.render-toggle');
-    if (toggleWrap) toggleWrap.setAttribute('data-mode', mode);
-    $('btn-render-2d').classList.toggle('active', mode === '2d');
-    $('btn-render-3d').classList.toggle('active', mode === '3d');
+    document.querySelectorAll('.render-toggle').forEach(function (tw) { tw.setAttribute('data-mode', mode); });
+    if ($('btn-render-2d')) $('btn-render-2d').classList.toggle('active', mode === '2d');
+    if ($('btn-render-3d')) $('btn-render-3d').classList.toggle('active', mode === '3d');
+    if ($('btn-shop-render-2d')) $('btn-shop-render-2d').classList.toggle('active', mode === '2d');
+    if ($('btn-shop-render-3d')) $('btn-shop-render-3d').classList.toggle('active', mode === '3d');
+    if ($('btn-shop-rot-auto')) $('btn-shop-rot-auto').classList.toggle('active', shopAutoSpin);
 
     document.querySelectorAll('[data-setting="render"] .seg-btn').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-val') === mode);
@@ -922,8 +926,17 @@
       });
       activeStage.setAutoSpin(studioAutoSpin);
     }
-    if (mountId === 'shop-stage-mount' && previewState && previewState.category === 'dances' && activeStage.setLoopDance) {
-      activeStage.setLoopDance(previewState.item.id);
+    if (mountId === 'shop-stage-mount' && activeStage) {
+      if (activeStage.setInteractiveRotate) {
+        activeStage.setInteractiveRotate(true, function (angleLabel) {
+          const badge = $('shop-angle-badge');
+          if (badge) badge.textContent = angleLabel;
+        });
+      }
+      if (activeStage.setAutoSpin) activeStage.setAutoSpin(shopAutoSpin);
+      if (previewState && previewState.category === 'dances' && activeStage.setLoopDance) {
+        activeStage.setLoopDance(previewState.item.id);
+      }
     }
     return activeStage;
   }
@@ -1715,12 +1728,57 @@
       ch.setAttribute('aria-pressed', isAct ? 'true' : 'false');
       if (isAct) ch.classList.add('active');
     });
+    document.querySelectorAll('.filter-chip[data-rarity-filter]').forEach(function (ch) {
+      const isAct = ch.getAttribute('data-rarity-filter') === activeShopRarity;
+      ch.classList.remove('active', 'selected');
+      ch.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+      if (isAct) ch.classList.add('active');
+    });
     $('btn-remove-accessory').classList.toggle('hidden', activeShopTab !== 'accessories' || profile.equipped.accessory === 'none');
+
+    // Highlighted Daily Featured / Recommended Card
+    const featBox = $('shop-daily-featured');
+    if (featBox && typeof Shop.getDailyFeaturedItem === 'function') {
+      const feat = Shop.getDailyFeaturedItem();
+      if (feat && feat.item) {
+        const fOwned = Shop.isOwned(feat.category, feat.item.id);
+        const fName = itemNameT(feat.item);
+        const fDesc = itemDescT(feat.item);
+        const fRarity = Shop.getRarityLabel(feat.item.rarity);
+        featBox.classList.remove('hidden');
+        featBox.innerHTML =
+          '<div class="sfc-badge">' + escHtml(tr('shop_featured_badge')) + '</div>' +
+          '<div class="sfc-main">' +
+            '<span class="sfc-icon">' + escHtml(feat.item.icon) + '</span>' +
+            '<div class="sfc-text">' +
+              '<strong>' + escHtml(fName) + ' <span class="rarity-pill rarity-' + escHtml(feat.item.rarity || 'rare') + '">' + escHtml(fRarity) + '</span></strong>' +
+              '<small>' + escHtml(fDesc) + '</small>' +
+            '</div>' +
+          '</div>' +
+          '<div class="sfc-actions">' +
+            '<button type="button" id="btn-feat-preview" class="btn btn-secondary btn-sm">' + escHtml(tr('shop_featured_preview')) + '</button>' +
+            '<button type="button" id="btn-feat-buy" class="btn btn-cta btn-sm">' + escHtml(fOwned ? tr('shop_equip') : tr('shop_buy_price', { price: feat.item.price })) + '</button>' +
+          '</div>';
+        const fp = $('btn-feat-preview');
+        if (fp) fp.addEventListener('click', function () {
+          activeShopTab = feat.category;
+          startShopPreview(feat.category, feat.item);
+        });
+        const fb = $('btn-feat-buy');
+        if (fb) {
+          if (!fOwned && profile.coins < feat.item.price) fb.disabled = true;
+          fb.addEventListener('click', function () { handleShopPurchaseOrEquip(feat.category, feat.item); });
+        }
+      } else {
+        featBox.classList.add('hidden');
+      }
+    }
 
     const items = (Shop.CATALOG[activeShopTab] || []).filter(function (item) {
       const owned = Shop.isOwned(activeShopTab, item.id);
-      if (activeShopFilter === 'owned') return owned;
-      if (activeShopFilter === 'unowned') return !owned;
+      if (activeShopFilter === 'owned' && !owned) return false;
+      if (activeShopFilter === 'unowned' && owned) return false;
+      if (activeShopRarity !== 'all' && item.rarity !== activeShopRarity) return false;
       return true;
     });
 
@@ -3265,6 +3323,25 @@
     document.querySelectorAll('.filter-chip[data-filter]').forEach(function (ch) {
       ch.addEventListener('click', function () { Sound.click(); activeShopFilter = ch.getAttribute('data-filter'); setExclusiveActive(document.querySelectorAll('.filter-chip[data-filter]'), ch); renderShop(); });
     });
+    document.querySelectorAll('.filter-chip[data-rarity-filter]').forEach(function (ch) {
+      ch.addEventListener('click', function () { Sound.click(); activeShopRarity = ch.getAttribute('data-rarity-filter'); setExclusiveActive(document.querySelectorAll('.filter-chip[data-rarity-filter]'), ch); renderShop(); });
+    });
+    // Shop Preview local 2D | 3D toggle + Auto-Rotate toggle
+    document.querySelectorAll('[data-shop-render]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setRenderMode(btn.getAttribute('data-shop-render'));
+      });
+    });
+    if ($('btn-shop-rot-auto')) {
+      $('btn-shop-rot-auto').addEventListener('click', function () {
+        Sound.click();
+        shopAutoSpin = !shopAutoSpin;
+        $('btn-shop-rot-auto').classList.toggle('active', shopAutoSpin);
+        if (activeStage && activeStageMountId === 'shop-stage-mount' && activeStage.setAutoSpin) {
+          activeStage.setAutoSpin(shopAutoSpin);
+        }
+      });
+    }
     $('btn-shop-random').addEventListener('click', function () {
       const picked = Shop.equipRandomOwned(activeShopTab);
       if (picked) {
