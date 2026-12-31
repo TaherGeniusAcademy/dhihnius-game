@@ -1837,22 +1837,82 @@
   function respondParentRequest(reqId, parentUid, accept) {
     const db = ensureFirestore();
     const sess = getSession();
-    if (!db || !sess || sess.mode !== 'solo-cloud' || !sess.uid) return Promise.resolve({ ok: false });
+    if (!db || !sess || sess.mode !== 'solo-cloud' || !sess.uid || !hasActiveFirebaseUser()) {
+      return Promise.resolve({ ok: false });
+    }
     const reqRef = db.collection('parent_requests').doc(reqId);
     if (!accept) {
       return reqRef.set({ status: 'rejected', updatedAt: Date.now() }, { merge: true })
         .then(function () { return { ok: true, message: tr('p_req_rejected_ok') }; });
     }
     const FV = global.firebase.firestore.FieldValue;
-    return reqRef.set({ status: 'approved', childUid: sess.uid, updatedAt: Date.now() }, { merge: true })
-      .then(function () {
-        return Promise.all([
-          db.collection('dhihnius_users').doc(parentUid).set({ children: FV.arrayUnion(sess.uid), updatedAt: Date.now() }, { merge: true }),
-          db.collection('dhihnius_users').doc(sess.uid).set({ parents: FV.arrayUnion(parentUid), updatedAt: Date.now() }, { merge: true })
-        ]);
-      })
-      .then(function () { return { ok: true, message: tr('p_req_accepted_ok') }; })
+    return reqRef.get().then(function (reqSnap) {
+      const reqData = (reqSnap && reqSnap.exists) ? (reqSnap.data() || {}) : {};
+      const parentName = reqData.parentName || reqData.parentEmail || 'Parent';
+      return reqRef.set({ status: 'approved', childUid: sess.uid, updatedAt: Date.now() }, { merge: true })
+        .then(function () {
+          return Promise.all([
+            db.collection('dhihnius_users').doc(parentUid).set({ children: FV.arrayUnion(sess.uid), updatedAt: Date.now() }, { merge: true }),
+            db.collection('dhihnius_users').doc(sess.uid).set({ parents: FV.arrayUnion(parentUid), updatedAt: Date.now() }, { merge: true })
+          ]);
+        })
+        .then(function () {
+          // Sync lightweight parent-link metadata into the student's joined class roster doc!
+          return db.collection('dhihnius_users').doc(sess.uid).get().then(function (stuSnap) {
+            const stuData = (stuSnap && stuSnap.exists) ? (stuSnap.data() || {}) : {};
+            const jc = readJoinedClassLocal('cloud', sess.uid);
+            const classId = (jc && jc.classId) || stuData.classId || null;
+            const parentsArr = Array.isArray(stuData.parents) ? stuData.parents : [parentUid];
+            if (parentsArr.indexOf(parentUid) === -1) parentsArr.push(parentUid);
+            if (!classId) return true;
+            return db.collection('classes').doc(classId).collection('roster').doc(sess.uid).set({
+              hasParent: true,
+              parentCount: parentsArr.length,
+              primaryParentUid: parentsArr[0] || parentUid,
+              primaryParentName: parentName,
+              updatedAt: Date.now()
+            }, { merge: true }).catch(function () { return true; });
+          }).catch(function () { return true; });
+        })
+        .then(function () { return { ok: true, message: tr('p_req_accepted_ok') }; });
+    }).catch(function (err) { return { ok: false, message: mapAuthError(err) }; });
+  }
+
+  function sendPraiseBadgeToChild(childUid, messageText) {
+    const db = ensureFirestore();
+    const sess = getSession();
+    if (!db || !sess || sess.mode !== 'solo-cloud' || !sess.uid || !hasActiveFirebaseUser() || !childUid) {
+      return Promise.resolve({ ok: false, message: tr('msg_cloud_only') });
+    }
+    const praiseObj = {
+      id: 'pr_' + Date.now(),
+      parentUid: sess.uid,
+      parentName: sess.displayName || sess.email || 'Parent',
+      message: String(messageText || '').trim().slice(0, 140),
+      coins: 10,
+      claimed: false,
+      createdAt: Date.now()
+    };
+    return db.collection('dhihnius_users').doc(childUid).set({
+      pendingPraise: praiseObj,
+      updatedAt: Date.now()
+    }, { merge: true })
+      .then(function () { return { ok: true, message: tr('p_praise_sent') }; })
       .catch(function (err) { return { ok: false, message: mapAuthError(err) }; });
+  }
+
+  function claimPendingPraise() {
+    const db = ensureFirestore();
+    const sess = getSession();
+    if (!db || !sess || sess.mode !== 'solo-cloud' || !sess.uid || !hasActiveFirebaseUser()) {
+      return Promise.resolve({ ok: false });
+    }
+    return db.collection('dhihnius_users').doc(sess.uid).set({
+      pendingPraise: null,
+      updatedAt: Date.now()
+    }, { merge: true })
+      .then(function () { return { ok: true }; })
+      .catch(function () { return { ok: false }; });
   }
 
   const DhihniusAuth = {
@@ -1923,7 +1983,9 @@
     subscribeVisitorStats: subscribeVisitorStats,
     incrementGlobalVisitorCountry: incrementGlobalVisitorCountry,
     sendParentLinkRequest: sendParentLinkRequest,
-    respondParentRequest: respondParentRequest
+    respondParentRequest: respondParentRequest,
+    sendPraiseBadgeToChild: sendPraiseBadgeToChild,
+    claimPendingPraise: claimPendingPraise
   };
 
   global.DhihniusAuth = DhihniusAuth;

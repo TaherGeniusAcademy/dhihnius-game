@@ -1,0 +1,450 @@
+/* =========================================================
+   css/parent_teacher_ext.css
+   Shared styles for:
+   - Enriched Parent Portal (Switcher, Digest, 5-Min Challenge,
+     Table Diagnostic Grid, Praise Badges, Certificate Print)
+   - Teacher <-> Parent Link Badges & Safe Messaging Notebook
+   - Smart Weekly / Monthly Calendar (Teacher + Parent)
+   ========================================================= */
+
+/* ---------- 6-Tab Teacher Nav & 3-Tab Parent Nav ---------- */
+.t-nav-tabs.cols-6 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.p-nav-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  padding: 6px;
+  border-radius: 18px;
+  background: var(--t-surface);
+  border: 1.5px solid var(--t-border);
+  box-shadow: var(--t-shadow);
+}
+.t-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  margin-inline-start: 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 900;
+}
+
+/* ---------- Parent Multi-Child Avatar Switcher ---------- */
+.p-switcher-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: var(--t-surface);
+  border: 1.5px solid var(--t-border);
+  box-shadow: var(--t-shadow);
+}
+.p-child-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 8px;
+  border-radius: 999px;
+  border: 2px solid var(--t-border);
+  background: var(--t-surface-soft);
+  color: var(--t-text);
+  font-weight: 800;
+  font-size: 0.88rem;
+  transition: all 0.16s ease;
+}
+.p-child-pill.active {
+  border-color: var(--t-primary);
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--t-primary);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.18);
+}
+.p-child-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ---------- Smart Daily Digest Hero Card ---------- */
+.p-digest-card {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.11), rgba(16, 185, 129, 0.10));
+  border: 1.5px solid rgba(37, 99, 235, 0.28);
+  border-radius: 22px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: var(--t-shadow);
+}
+.p-digest-msg {
+  font-size: 1.02rem;
+  font-weight: 800;
+  line-height: 1.65;
+  color: var(--t-text);
+}
+.p-big-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.p-big-kpi {
+  background: var(--t-surface);
+  border: 1.5px solid var(--t-border);
+  border-radius: 16px;
+  padding: 14px 10px;
+  text-align: center;
+}
+.p-big-kpi strong {
+  display: block;
+  font-size: 1.55rem;
+  font-weight: 900;
+  line-height: 1.15;
+}
+.p-big-kpi small {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--t-muted);
+  margin-top: 3px;
+}
+.p-big-kpi.acc strong { color: #059669; }
+.p-big-kpi.spd strong { color: #2563eb; }
+.p-big-kpi.str strong { color: #d97706; }
+
+/* ---------- Gentle Inactive Reminder Banner ---------- */
+.p-gentle-reminder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border-radius: 14px;
+  background: rgba(245, 158, 11, 0.13);
+  border: 1.5px solid rgba(245, 158, 11, 0.45);
+  color: #92400e;
+  font-weight: 800;
+  font-size: 0.88rem;
+}
+[data-ui-theme="dark"] .p-gentle-reminder,
+[data-ui-theme="neon"] .p-gentle-reminder { color: #fde68a; }
+
+/* ---------- 5-Min Challenge & 3-Day Weekly Plan ---------- */
+.p-checklist-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.p-check-day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1.5px solid var(--t-border);
+  background: var(--t-surface-soft);
+  font-weight: 800;
+  font-size: 0.86rem;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.p-check-day.done {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: #10b981;
+  color: #065f46;
+}
+[data-ui-theme="dark"] .p-check-day.done,
+[data-ui-theme="neon"] .p-check-day.done { color: #6ee7b7; }
+
+/* ---------- Parent 1-10 Table Diagnostic Grid ---------- */
+.p-diag-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 9px;
+}
+.p-diag-tile {
+  padding: 12px 6px;
+  border-radius: 14px;
+  text-align: center;
+  font-weight: 900;
+  font-size: 1rem;
+  border: 2px solid transparent;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  cursor: pointer;
+}
+.p-diag-tile:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12); }
+.p-diag-tile small { display: block; font-size: 0.72rem; font-weight: 800; margin-top: 2px; opacity: 0.9; }
+.p-diag-tile.good { background: rgba(16, 185, 129, 0.16); border-color: #10b981; color: #065f46; }
+.p-diag-tile.warn { background: rgba(245, 158, 11, 0.18); border-color: #f59e0b; color: #92400e; }
+.p-diag-tile.bad  { background: rgba(239, 68, 68, 0.16); border-color: #ef4444; color: #991b1b; }
+.p-diag-tile.none { background: var(--t-surface-soft); border-color: var(--t-border); color: var(--t-muted); }
+[data-ui-theme="dark"] .p-diag-tile.good, [data-ui-theme="neon"] .p-diag-tile.good { color: #6ee7b7; }
+[data-ui-theme="dark"] .p-diag-tile.warn, [data-ui-theme="neon"] .p-diag-tile.warn { color: #fde68a; }
+[data-ui-theme="dark"] .p-diag-tile.bad,  [data-ui-theme="neon"] .p-diag-tile.bad  { color: #fca5a5; }
+
+.p-legend-row { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.76rem; font-weight: 800; color: var(--t-muted); }
+.p-legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 4px; vertical-align: middle; }
+.p-legend-dot.good { background: #10b981; }
+.p-legend-dot.warn { background: #f59e0b; }
+.p-legend-dot.bad  { background: #ef4444; }
+.p-legend-dot.none { background: #94a3b8; }
+
+.p-missed-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  font-weight: 800;
+  font-size: 0.88rem;
+  width: 100%;
+  text-align: start;
+}
+.p-missed-btn:hover { background: rgba(239, 68, 68, 0.14); }
+
+/* ---------- Parent Praise Badge Grid ---------- */
+.p-praise-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.p-praise-btn {
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.18), rgba(244, 114, 182, 0.14));
+  border: 1.5px solid rgba(245, 158, 11, 0.45);
+  font-weight: 800;
+  font-size: 0.86rem;
+  color: var(--t-text);
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+.p-praise-btn:hover { transform: translateY(-1px); border-color: #f59e0b; }
+
+/* ---------- Teacher <-> Parent Badges & Messaging Notebook ---------- */
+.tp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.tp-badge.linked { background: rgba(16, 185, 129, 0.16); color: #065f46; border: 1px solid rgba(16, 185, 129, 0.4); }
+.tp-badge.unlinked { background: var(--t-surface-soft); color: var(--t-muted); border: 1px solid var(--t-border); }
+[data-ui-theme="dark"] .tp-badge.linked, [data-ui-theme="neon"] .tp-badge.linked { color: #6ee7b7; }
+
+.tp-chat-shell {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 14px;
+  min-height: 400px;
+}
+.tp-thread-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-inline-end: 1px solid var(--t-border);
+  padding-inline-end: 12px;
+}
+.tp-thread-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1.5px solid var(--t-border);
+  background: var(--t-surface-soft);
+  text-align: start;
+  transition: all 0.12s ease;
+}
+.tp-thread-item.active { border-color: var(--t-primary); background: rgba(37, 99, 235, 0.12); }
+.tp-thread-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 900; font-size: 0.88rem; }
+.tp-thread-preview { font-size: 0.76rem; color: var(--t-muted); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tp-chat-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 320px;
+}
+.tp-messages-scroll {
+  flex: 1;
+  max-height: 340px;
+  min-height: 200px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--t-surface-soft);
+  border: 1px solid var(--t-border);
+}
+.tp-bubble {
+  max-width: 82%;
+  padding: 9px 13px;
+  border-radius: 14px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.tp-bubble.mine {
+  align-self: flex-end;
+  background: linear-gradient(135deg, var(--t-primary), var(--t-indigo));
+  color: #fff;
+  border-end-end-radius: 4px;
+}
+.tp-bubble.other {
+  align-self: flex-start;
+  background: var(--t-surface);
+  border: 1.5px solid var(--t-border);
+  color: var(--t-text);
+  border-end-start-radius: 4px;
+}
+.tp-bubble small { font-size: 0.68rem; opacity: 0.78; font-weight: 700; }
+.tp-tpl-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.tp-tpl-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.1);
+  border: 1px solid rgba(37, 99, 235, 0.3);
+  color: var(--t-primary);
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+.tp-tpl-chip:hover { background: rgba(37, 99, 235, 0.18); }
+
+/* ---------- Smart Weekly / Monthly Calendar ---------- */
+.cal-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cal-nav-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cal-title { font-size: 1.05rem; font-weight: 900; min-width: 140px; text-align: center; }
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 900;
+  color: var(--t-muted);
+  text-align: center;
+  padding-bottom: 4px;
+}
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.cal-cell {
+  min-height: 78px;
+  padding: 7px;
+  border-radius: 13px;
+  border: 1.5px solid var(--t-border);
+  background: var(--t-surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: start;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+  overflow: hidden;
+}
+.cal-cell:hover { transform: translateY(-1px); border-color: var(--t-primary); }
+.cal-cell.other-month { opacity: 0.42; }
+.cal-cell.today { border-color: var(--t-primary); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2); }
+.cal-cell.lvl-high { background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.55); }
+.cal-cell.lvl-partial { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.55); }
+.cal-cell.lvl-none { background: var(--t-surface-soft); }
+.cal-day-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+.cal-day-num { font-size: 0.84rem; font-weight: 900; }
+.cal-day-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.cal-day-dot.high { background: #10b981; }
+.cal-day-dot.partial { background: #f59e0b; }
+.cal-day-dot.none { background: #cbd5e1; }
+.cal-day-stat { font-size: 0.68rem; font-weight: 800; color: var(--t-muted); }
+.cal-ev-pill {
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 2px 5px;
+  border-radius: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cal-ev-pill.task { background: rgba(37, 99, 235, 0.16); color: #1d4ed8; }
+.cal-ev-pill.star { background: rgba(245, 158, 11, 0.22); color: #92400e; }
+.cal-ev-pill.reminder { background: rgba(168, 85, 247, 0.16); color: #6b21a8; }
+[data-ui-theme="dark"] .cal-ev-pill.task, [data-ui-theme="neon"] .cal-ev-pill.task { color: #93c5fd; }
+[data-ui-theme="dark"] .cal-ev-pill.star, [data-ui-theme="neon"] .cal-ev-pill.star { color: #fde68a; }
+[data-ui-theme="dark"] .cal-ev-pill.reminder, [data-ui-theme="neon"] .cal-ev-pill.reminder { color: #d8b4fe; }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.76rem; font-weight: 800; color: var(--t-muted); }
+
+/* ---------- Parent Weekly Certificate A4 Print ---------- */
+.p-print-area { display: none; }
+@media print {
+  body * { visibility: hidden !important; }
+  .p-print-area, .p-print-area * { visibility: visible !important; }
+  .p-print-area {
+    display: block !important;
+    position: fixed;
+    inset: 0;
+    background: #fff !important;
+    color: #0f172a !important;
+    padding: 36px;
+    z-index: 99999;
+  }
+  .p-cert-sheet {
+    border: 8px double #2563eb;
+    border-radius: 20px;
+    padding: 40px 32px;
+    text-align: center;
+    max-width: 760px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 960px) {
+  .t-nav-tabs.cols-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tp-chat-shell { grid-template-columns: 1fr; }
+  .tp-thread-list { border-inline-end: none; border-bottom: 1px solid var(--t-border); padding-inline-end: 0; padding-bottom: 10px; }
+}
+@media (max-width: 640px) {
+  .p-big-kpis { grid-template-columns: 1fr; }
+  .p-diag-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .p-praise-grid { grid-template-columns: 1fr; }
+  .p-checklist-row { grid-template-columns: 1fr; }
+  .cal-cell { min-height: 58px; padding: 4px; }
+  .cal-day-stat { display: none; }
+  .t-nav-tabs.cols-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

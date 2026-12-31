@@ -3052,6 +3052,23 @@
         handleAnswerSelection(currentSession.currentProblem.options[idx], idx);
       });
     });
+    // Parent Praise Badge Claim (+10 bonus coins!)
+    if ($('btn-claim-parent-praise')) {
+      $('btn-claim-parent-praise').addEventListener('click', function () {
+        if (!activePendingPraise || !Auth) return;
+        const coinsAdd = Math.max(10, Number(activePendingPraise.coins || 10));
+        activePendingPraise = null;
+        if ($('parent-praise-banner')) $('parent-praise-banner').classList.add('hidden');
+        Shop.addCoins(coinsAdd);
+        Sound.victory();
+        showToast(tr('p_praise_claimed_ok'), 'success');
+        syncHeader();
+        if (currentScreen === 'solo-hub') renderSoloHub();
+        if (typeof Auth.claimPendingPraise === 'function') Auth.claimPendingPraise();
+        triggerCloudSync(true);
+      });
+    }
+
     // Parent Link Request Accept / Reject
     if ($('btn-accept-parent-req')) {
       $('btn-accept-parent-req').addEventListener('click', function () {
@@ -3811,8 +3828,11 @@
           }, function () {});
       } catch (e) {}
     }
-    function cleanupGameListeners() {
+  let parentPraiseUnsub = null;
+  let activePendingPraise = null;
+  function cleanupGameListeners() {
       if (parentReqUnsub) { try { parentReqUnsub(); } catch (e) {} parentReqUnsub = null; }
+      if (parentPraiseUnsub) { try { parentPraiseUnsub(); } catch (e) {} parentPraiseUnsub = null; }
       if (visitorStatsUnsub) { try { visitorStatsUnsub(); } catch (e) {} visitorStatsUnsub = null; }
       if (VoiceAnswer) VoiceAnswer.stop();
     }
@@ -3820,6 +3840,42 @@
     if (Auth && typeof Auth.registerCleanupListener === 'function') {
       Auth.registerCleanupListener(cleanupGameListeners);
     }
+
+    // Live Parent Praise Badge Listener (+10 bonus coins!)
+    if (Auth && activeAppSession && activeAppSession.mode === 'solo-cloud' && activeAppSession.uid && global.firebase && global.firebase.firestore) {
+      try {
+        parentPraiseUnsub = global.firebase.firestore().collection('dhihnius_users').doc(activeAppSession.uid)
+          .onSnapshot(function (snap) {
+            if (!snap || !snap.exists) return;
+            const d = snap.data() || {};
+            const pr = d.pendingPraise;
+            if (pr && pr.message && !pr.claimed) {
+              activePendingPraise = pr;
+              if ($('parent-praise-text')) $('parent-praise-text').textContent = (pr.parentName ? (pr.parentName + ': ') : '') + pr.message;
+              if ($('parent-praise-banner')) $('parent-praise-banner').classList.remove('hidden');
+            } else {
+              activePendingPraise = null;
+              if ($('parent-praise-banner')) $('parent-praise-banner').classList.add('hidden');
+            }
+          }, function () {});
+      } catch (e) {}
+    }
+
+    // Parent 5-Min Challenge Deep-Link (?challenge=5min&op=mul&table=7&dur=300)
+    try {
+      if (global.location.search && global.location.search.indexOf('challenge=5min') !== -1 && currentScreen === 'solo-hub') {
+        const sp = new URLSearchParams(global.location.search);
+        const cOp = ['mul', 'add', 'sub', 'div'].indexOf(sp.get('op')) !== -1 ? sp.get('op') : 'mul';
+        const cTbl = sp.get('table') || 'all';
+        const cDur = Math.max(60, Math.min(600, Number(sp.get('dur')) || 300));
+        if (global.history && global.history.replaceState) {
+          global.history.replaceState(null, '', global.location.pathname);
+        }
+        setTimeout(function () {
+          launchTargetedSoloSession(cOp, cTbl, cDur, false, false, [cOp]);
+        }, 550);
+      }
+    } catch (e) {}
 
     if (Auth && typeof Auth.enforcePageRoleGuard === 'function') {
       Auth.enforcePageRoleGuard('student');

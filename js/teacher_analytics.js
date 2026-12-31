@@ -137,7 +137,11 @@
       growthDelta: growthDelta,
       teacherNote: s.teacherNote || '',
       remedialFocus: s.remedialFocus || '',
-      personalMission: s.personalMission || null
+      personalMission: s.personalMission || null,
+      hasParent: Boolean(s.hasParent),
+      parentCount: Number(s.parentCount || 0),
+      primaryParentUid: s.primaryParentUid || null,
+      primaryParentName: s.primaryParentName || ''
     };
   }
 

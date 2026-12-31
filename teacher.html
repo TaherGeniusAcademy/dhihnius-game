@@ -9,8 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/teacher.css?v=20261230z" />
-  <link rel="stylesheet" href="css/unified_header.css?v=20261230z" />
+  <link rel="stylesheet" href="css/teacher.css?v=20261231g" />
+  <link rel="stylesheet" href="css/unified_header.css?v=20261231g" />
+  <link rel="stylesheet" href="css/parent_teacher_ext.css?v=20261231g" />
   <script>
     (function () {
       try {
@@ -144,6 +145,7 @@
         <button type="button" class="rc-drawer-item" data-t-tab-jump="heatmap" data-i18n="t_tab_heatmap">🗺️ الخريطة</button>
         <button type="button" class="rc-drawer-item" data-t-tab-jump="roster" data-i18n="t_tab_roster">🧑‍🎓 التلاميذ</button>
         <button type="button" class="rc-drawer-item" data-t-tab-jump="missions" data-i18n="t_tab_missions">🎯 المهام</button>
+        <button type="button" class="rc-drawer-item" data-t-tab-jump="calendar" data-i18n="t_tab_calendar">📅 الرزنامة</button>
         <button type="button" class="rc-drawer-item" data-t-tab-jump="data" data-i18n="t_tab_data">📥 التقارير</button>
         <a href="game.html" class="rc-drawer-item" style="display:flex;align-items:center;justify-content:center;" data-i18n="t_play_btn">🎮 ساحة اللعب</a>
       </div>
@@ -165,12 +167,16 @@
         <button type="button" id="btn-t-launch-cls-comp" class="t-pill primary" data-i18n="t_launch_cls_comp">🏆 إطلاق مسابقة لهذا القسم</button>
       </div>
     </div>
-    <!-- 5 Clean Tabs -->
-    <nav class="t-nav-tabs" role="tablist">
+    <!-- 6 Clean Tabs -->
+    <nav class="t-nav-tabs cols-6" role="tablist">
       <button type="button" class="t-tab-btn active" data-t-tab="overview" data-i18n="t_tab_overview">📊 نظرة عامة</button>
       <button type="button" class="t-tab-btn" data-t-tab="heatmap" data-i18n="t_tab_heatmap">🗺️ الخريطة والتفويج</button>
-      <button type="button" class="t-tab-btn" data-t-tab="roster" data-i18n="t_tab_roster">🧑‍🎓 التلاميذ</button>
+      <button type="button" class="t-tab-btn" data-t-tab="roster">
+        <span data-i18n="t_tab_roster">🧑‍🎓 التلاميذ</span>
+        <span id="t-msg-unread-badge" class="t-tab-badge hidden">0</span>
+      </button>
       <button type="button" class="t-tab-btn" data-t-tab="missions" data-i18n="t_tab_missions">🎯 المهام والمسابقات</button>
+      <button type="button" class="t-tab-btn" data-t-tab="calendar" data-i18n="t_tab_calendar">📅 الرزنامة</button>
       <button type="button" class="t-tab-btn" data-t-tab="data" data-i18n="t_tab_data">📥 البيانات والتقارير</button>
     </nav>
 
@@ -459,6 +465,34 @@
         </div>
       </div>
     </section>
+
+    <!-- TAB 6: SMART WEEKLY / MONTHLY CALENDAR -->
+    <section id="t-view-calendar" class="t-view">
+      <div class="t-card">
+        <div class="cal-toolbar">
+          <div class="cal-nav-group">
+            <button type="button" id="btn-t-cal-prev" class="t-btn sm" data-i18n="cal_prev">السابق</button>
+            <strong id="t-cal-title" class="cal-title">—</strong>
+            <button type="button" id="btn-t-cal-next" class="t-btn sm" data-i18n="cal_next">التالي</button>
+            <button type="button" id="btn-t-cal-today" class="t-btn sm" data-i18n="cal_today">اليوم</button>
+          </div>
+          <div class="t-controls-row">
+            <select id="t-cal-student-filter" class="t-select" style="min-width:190px;" aria-label="Filter calendar by student"></select>
+            <div class="t-pill-group">
+              <button type="button" class="t-flt-btn active" data-t-cal-mode="month" data-i18n="cal_view_month">شهري</button>
+              <button type="button" class="t-flt-btn" data-t-cal-mode="week" data-i18n="cal_view_week">أسبوعي</button>
+            </div>
+          </div>
+        </div>
+        <div id="t-cal-weekdays" class="cal-weekdays"></div>
+        <div id="t-cal-grid" class="cal-grid"></div>
+        <div class="cal-legend">
+          <span><i class="p-legend-dot good"></i><span data-i18n="cal_high">مشاركة مرتفعة</span></span>
+          <span><i class="p-legend-dot warn"></i><span data-i18n="cal_partial">مشاركة جزئية</span></span>
+          <span><i class="p-legend-dot none"></i><span data-i18n="cal_none">لا يوجد نشاط</span></span>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- Slide-Over Student Deep-Dive Drawer -->
@@ -473,6 +507,7 @@
     </div>
 
     <div id="drw-diagnosis" class="t-diag-box"></div>
+    <div id="drw-parent-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:12px;background:var(--t-surface-soft);border:1px solid var(--t-border);"></div>
 
     <div class="t-drw-actions">
       <button type="button" id="btn-drw-whatsapp" class="t-btn success sm" data-i18n="t_drw_whatsapp">💬 واتساب للولي</button>
@@ -654,6 +689,54 @@
     </div>
   </div>
 
+  <!-- Teacher <-> Parent Safe Messaging Modal -->
+  <div id="t-modal-chat" class="t-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="t-modal-card" style="width:min(95vw,560px);max-height:90vh;display:flex;flex-direction:column;gap:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <h3 data-i18n="msg_notebook_title" style="margin:0;">💬 دفتر التواصل (الأستاذ ↔ الوليّ)</h3>
+          <small id="t-chat-subtitle" style="color:var(--t-muted);font-weight:700;">—</small>
+        </div>
+        <button type="button" id="btn-t-close-chat" class="t-btn sm">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px;">
+        <small style="font-weight:800;color:var(--t-muted);" data-i18n="msg_tpl_label">قوالب سريعة:</small>
+        <div id="t-chat-templates" class="tp-tpl-row"></div>
+      </div>
+      <div id="t-chat-messages" class="tp-messages-scroll" style="min-height:220px;"></div>
+      <form id="t-chat-form" style="display:flex;gap:8px;">
+        <input type="text" id="t-chat-input" class="t-input" style="flex:1;" maxlength="400" data-i18n-placeholder="msg_input_ph" placeholder="اكتب رسالتك هنا..." />
+        <button type="submit" class="t-btn primary sm" data-i18n="msg_send_btn">إرسال</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Teacher Calendar Day Scheduler Modal -->
+  <div id="t-modal-cal-day" class="t-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="t-modal-card" style="width:min(95vw,520px);max-height:90vh;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 id="t-cal-day-title">—</h3>
+        <button type="button" id="btn-t-close-cal-day" class="t-btn sm">✕</button>
+      </div>
+      <div id="t-cal-day-stats" class="t-diag-box"></div>
+      <div id="t-cal-day-events" style="display:flex;flex-direction:column;gap:6px;"></div>
+      <hr style="border:none;border-top:1px solid var(--t-border);" />
+      <h4 data-i18n="cal_ev_add_title">📅 جدولة نشاط / بطل اليوم</h4>
+      <form id="t-cal-ev-form" style="display:flex;flex-direction:column;gap:9px;">
+        <select id="t-cal-ev-type" class="t-select">
+          <option value="task" data-i18n="cal_ev_type_task">🎯 مهمة / تحدٍّ</option>
+          <option value="star" data-i18n="cal_ev_type_star">🌟 بطل اليوم / متحدٍّ</option>
+        </select>
+        <input type="text" id="t-cal-ev-title" class="t-input" required maxlength="100" data-i18n-placeholder="cal_ev_title_ph" placeholder="عنوان المهمة (مثال: تحدي جدول 7)" />
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <select id="t-cal-ev-student" class="t-select" style="flex:1;"></select>
+          <button type="button" id="btn-t-cal-fair-pick" class="t-btn warning sm" data-i18n="cal_ev_fair_pick">🎲 اختيار عشوائي عادل</button>
+        </div>
+        <button type="submit" class="t-btn primary" data-i18n="cal_ev_save">💾 حفظ في الرزنامة</button>
+      </form>
+    </div>
+  </div>
+
   <!-- Dedicated A4 Print Container -->
   <div id="t-print-area" class="t-print-area"></div>
 
@@ -665,15 +748,16 @@
 
   <!-- Shared & Teacher Modules -->
   <script src="js/i18n.js?v=20261231e" defer></script>
-  <script src="js/i18n_v2.js?v=20261231e" defer></script>
-  <script src="js/teacher_i18n.js?v=20261231e" defer></script>
+  <script src="js/i18n_v2.js?v=20261231g" defer></script>
+  <script src="js/teacher_i18n.js?v=20261231g" defer></script>
   <script src="js/dns_vault.js?v=20261231e" defer></script>
   <script src="js/cloud_ttl_guard.js?v=20261231e" defer></script>
-  <script src="js/auth.js?v=20261231f" defer></script>
+  <script src="js/auth.js?v=20261231g" defer></script>
   <script src="js/state_restore.js?v=20261231f" defer></script>
   <script src="js/audio.js?v=20261231e" defer></script>
   <script src="js/smart_coach.js?v=20261231f" defer></script>
+  <script src="js/smart_calendar.js?v=20261231g" defer></script>
   <script src="js/teacher_analytics.js?v=20261231e" defer></script>
-  <script src="js/teacher_dashboard.js?v=20261231f" defer></script>
+  <script src="js/teacher_dashboard.js?v=20261231g" defer></script>
 </body>
 </html>

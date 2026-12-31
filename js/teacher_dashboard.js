@@ -779,6 +779,47 @@
     }
   }
 
+  var Cal = global.DhihniusCalendar;
+  var calMode = 'month';
+  var calAnchor = new Date();
+  var calStudentFilter = 'all';
+  var selectedCalDay = null;
+  var calEvents = [];
+  var calUnsub = null;
+  var fairCalUsed = {};
+  var threadsByStu = {};
+  var threadsUnsub = null;
+  var chatUnsub = null;
+  var activeChatThread = null;
+
+  function getCalLocalKey(clsId) {
+    return scopedTeacherKey('calendar_' + (clsId || 'default'));
+  }
+  function loadLocalCalEvents(clsId) {
+    try {
+      var raw = localStorage.getItem(getCalLocalKey(clsId));
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) { return []; }
+  }
+  function saveLocalCalEvents(clsId, list) {
+    try { localStorage.setItem(getCalLocalKey(clsId), JSON.stringify(list)); } catch (e) {}
+  }
+  function buildInviteText(stuName) {
+    var base = global.location.href.split('/').slice(0, -1).join('/') + '/index.html';
+    return tr('t_parent_invite_text', { name: stuName, url: base });
+  }
+  function parentBadgeHtml(st) {
+    if (st.hasParent && st.primaryParentUid) {
+      var unread = (threadsByStu[st.uid] && Number(threadsByStu[st.uid].unreadForTeacher || 0)) || 0;
+      var tip = tr('t_parent_name_tip', { name: st.primaryParentName || tr('msg_role_parent') });
+      return '<span class="tp-badge linked" title="' + esc(tip) + '">' + esc(tr('t_parent_linked')) + '</span> ' +
+        '<button type="button" class="t-btn sm primary" data-msg-parent="' + esc(st.uid) + '">' + esc(tr('t_parent_msg_btn')) +
+        (unread ? (' <span class="t-tab-badge">' + unread + '</span>') : '') + '</button>';
+    }
+    return '<span class="tp-badge unlinked">' + esc(tr('t_parent_none')) + '</span> ' +
+      '<button type="button" class="t-btn sm" data-inv-parent="' + esc(st.uid) + '">' + esc(tr('t_parent_invite_btn')) + '</button>';
+  }
+
   function renderRoster(a) {
     var tbody = $('t-roster-tbody');
     if (!tbody) return;
@@ -817,7 +858,7 @@
         '<td data-label="' + esc(tr('t_col_weak')) + '">' + esc(weakTxt) + '</td>' +
         '<td data-label="' + esc(tr('t_col_streak')) + '">🔥 ' + st.streak + '</td>' +
         '<td data-label="' + esc(tr('t_col_trend')) + '">' + trend + '</td>' +
-        '<td data-label="' + esc(tr('t_col_actions')) + '"><button type="button" class="t-btn sm primary" data-open-stu="' + esc(st.uid) + '">' + esc(tr('t_btn_view_profile')) + '</button> <button type="button" class="t-btn sm" data-cert-stu="' + esc(st.uid) + '">🏅</button></td>' +
+        '<td data-label="' + esc(tr('t_col_actions')) + '"><div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><button type="button" class="t-btn sm primary" data-open-stu="' + esc(st.uid) + '">' + esc(tr('t_btn_view_profile')) + '</button> <button type="button" class="t-btn sm" data-cert-stu="' + esc(st.uid) + '">🏅</button> ' + parentBadgeHtml(st) + '</div></td>' +
       '</tr>';
     }).join('');
   }
@@ -949,6 +990,7 @@
     $('drw-meta').textContent = tr('t_quad_' + st.quadrant) + ' • 🪙 ' + st.coins + ' • 🔥 ' + st.streak + ' • ' + st.accuracy + '% • ' + st.avgSpeedSec + 's';
     var weakLabel = st.weakestTable ? ('×' + st.weakestTable.table) : tr('op_name_mul');
     $('drw-diagnosis').textContent = tr('t_diag_' + st.quadrant, { weak: weakLabel });
+    if ($('drw-parent-row')) $('drw-parent-row').innerHTML = parentBadgeHtml(st);
     $('drw-note-input').value = st.teacherNote || '';
     if ($('drw-remedial-focus')) $('drw-remedial-focus').value = st.remedialFocus || '';
     if ($('drw-edit-name')) $('drw-edit-name').value = st.name || '';
@@ -1022,6 +1064,274 @@
     toast(tr('t_mc_sent'), 'success');
   }
 
+  /* ---------------- Teacher <-> Parent Safe Messaging Modal ---------------- */
+  function subscribeTeacherThreads() {
+    if (threadsUnsub) { try { threadsUnsub(); } catch (e) {} threadsUnsub = null; }
+    threadsByStu = {};
+    var db = getDb();
+    if (!db || !isCloudTeacherActive()) return;
+    threadsUnsub = db.collection('teacher_parent_threads')
+      .where('teacherUid', '==', session.uid)
+      .onSnapshot(function (snap) {
+        var map = {};
+        var totalUnread = 0;
+        if (snap && !snap.empty) {
+          snap.forEach(function (d) {
+            var data = d.data() || {};
+            data.id = d.id;
+            totalUnread += Number(data.unreadForTeacher || 0);
+            if (data.studentUid) map[data.studentUid] = data;
+          });
+        }
+        threadsByStu = map;
+        var bdg = $('t-msg-unread-badge');
+        if (bdg) { bdg.textContent = String(totalUnread); bdg.classList.toggle('hidden', totalUnread === 0); }
+        if (cachedAnalytics) renderRoster(cachedAnalytics);
+      }, function () {});
+  }
+
+  function openTeacherChatForStudent(stuUid) {
+    if (!isCloudTeacherActive()) { toast(tr('msg_cloud_only'), 'error'); return; }
+    var a = cachedAnalytics || Analytics.computeClassAnalytics(getActiveRawStudents());
+    var st = a.students.find(function (s) { return s.uid === stuUid; });
+    var cls = getActiveClass();
+    if (!st || !cls || !st.primaryParentUid) return;
+    var db = getDb();
+    if (!db) return;
+
+    var threadId = cls.id + '_' + st.uid + '_' + st.primaryParentUid;
+    activeChatThread = {
+      id: threadId,
+      classId: cls.id,
+      studentUid: st.uid,
+      studentName: st.name,
+      parentUid: st.primaryParentUid,
+      parentName: st.primaryParentName || tr('msg_role_parent'),
+      weakTable: (st.weakestTable && st.weakestTable.table) || 7
+    };
+
+    $('t-chat-subtitle').textContent = '🧑‍🎓 ' + st.name + ' ↔ 👨‍👩‍👧 ' + activeChatThread.parentName;
+    var tpls = [
+      tr('msg_tpl_praise', { name: st.name }),
+      tr('msg_tpl_review', { table: activeChatThread.weakTable }),
+      tr('msg_tpl_acc')
+    ];
+    $('t-chat-templates').innerHTML = tpls.map(function (txt, idx) {
+      return '<button type="button" class="tp-tpl-chip" data-tpl-idx="' + idx + '">' + esc(txt.slice(0, 42)) + (txt.length > 42 ? '…' : '') + '</button>';
+    }).join('');
+    $('t-chat-templates').querySelectorAll('[data-tpl-idx]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        $('t-chat-input').value = tpls[Number(b.getAttribute('data-tpl-idx'))];
+        $('t-chat-input').focus();
+      });
+    });
+
+    // Ensure thread metadata doc exists & reset unreadForTeacher
+    db.collection('teacher_parent_threads').doc(threadId).set({
+      classId: cls.id,
+      studentUid: st.uid,
+      studentName: st.name,
+      teacherUid: session.uid,
+      teacherName: session.displayName || 'Teacher',
+      parentUid: st.primaryParentUid,
+      parentName: activeChatThread.parentName,
+      unreadForTeacher: 0
+    }, { merge: true }).catch(function () {});
+
+    if (chatUnsub) { try { chatUnsub(); } catch (e) {} chatUnsub = null; }
+    chatUnsub = db.collection('teacher_parent_threads').doc(threadId).collection('messages')
+      .orderBy('createdAt', 'asc')
+      .onSnapshot(function (snap) {
+        var box = $('t-chat-messages');
+        if (!box) return;
+        if (!snap || snap.empty) {
+          box.innerHTML = '<small style="color:var(--t-muted);text-align:center;margin:auto;">' + esc(tr('msg_empty')) + '</small>';
+          return;
+        }
+        box.innerHTML = snap.docs.map(function (d) {
+          var m = d.data() || {};
+          var mine = m.senderRole === 'teacher';
+          var dt = m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+          return '<div class="tp-bubble ' + (mine ? 'mine' : 'other') + '">' +
+            '<span>' + esc(m.text || '') + '</span><small>' + esc(mine ? tr('msg_role_teacher') : tr('msg_role_parent')) + (dt ? (' • ' + dt) : '') + '</small></div>';
+        }).join('');
+        box.scrollTop = box.scrollHeight;
+      }, function () {});
+
+    $('t-modal-chat').classList.remove('hidden');
+  }
+
+  function sendTeacherChatMessage(text) {
+    var clean = String(text || '').trim();
+    if (!clean || !activeChatThread || !isCloudTeacherActive()) return;
+    var db = getDb();
+    var FV = global.firebase.firestore.FieldValue;
+    if (!db) return;
+    var thRef = db.collection('teacher_parent_threads').doc(activeChatThread.id);
+    thRef.collection('messages').add({
+      senderRole: 'teacher',
+      text: clean.slice(0, 400),
+      createdAt: Date.now(),
+      read: false
+    }).then(function () {
+      return thRef.set({
+        classId: activeChatThread.classId,
+        studentUid: activeChatThread.studentUid,
+        studentName: activeChatThread.studentName,
+        teacherUid: session.uid,
+        teacherName: session.displayName || 'Teacher',
+        parentUid: activeChatThread.parentUid,
+        parentName: activeChatThread.parentName,
+        lastMessage: clean.slice(0, 120),
+        unreadForParent: FV.increment(1),
+        updatedAt: Date.now()
+      }, { merge: true });
+    }).catch(function (err) { logSyncError('sendTeacherChat', err); });
+  }
+
+  /* ---------------- Smart Weekly / Monthly Calendar ---------------- */
+  function subscribeClassCalendar() {
+    if (calUnsub) { try { calUnsub(); } catch (e) {} calUnsub = null; }
+    var cls = getActiveClass();
+    if (!cls) { calEvents = []; return; }
+    if (!isCloudTeacherActive()) {
+      calEvents = loadLocalCalEvents(cls.id);
+      renderTeacherCalendar();
+      return;
+    }
+    var db = getDb();
+    if (!db) return;
+    calUnsub = db.collection('classes').doc(cls.id).collection('calendar')
+      .onSnapshot(function (snap) {
+        var list = [];
+        if (snap && !snap.empty) {
+          snap.forEach(function (d) { var ev = d.data() || {}; ev.id = d.id; list.push(ev); });
+        }
+        calEvents = list;
+        saveLocalCalEvents(cls.id, list);
+        renderTeacherCalendar();
+      }, function () {});
+  }
+
+  function buildClassDayStats(students) {
+    var map = {}; // iso -> { activeSet, rounds, accSum }
+    (students || []).forEach(function (st) {
+      (st.recentSessions || []).forEach(function (h) {
+        var dt = String((h && h.date) || '').slice(0, 10);
+        if (!dt) return;
+        if (!map[dt]) map[dt] = { active: {}, rounds: 0, accSum: 0 };
+        map[dt].active[st.uid] = true;
+        map[dt].rounds += 1;
+        map[dt].accSum += Number(h.accuracy || 0);
+      });
+    });
+    return map;
+  }
+
+  function renderTeacherCalendar() {
+    if (!Cal || !$('t-cal-grid')) return;
+    var a = cachedAnalytics || Analytics.computeClassAnalytics(getActiveRawStudents());
+    var lang = (I18n && I18n.getLang) ? I18n.getLang() : 'ar';
+
+    var sel = $('t-cal-student-filter');
+    if (sel) {
+      sel.innerHTML = '<option value="all">' + esc(tr('cal_all_students')) + '</option>' +
+        a.students.map(function (st) {
+          return '<option value="' + esc(st.uid) + '"' + (st.uid === calStudentFilter ? ' selected' : '') + '>' + esc(st.name) + '</option>';
+        }).join('');
+    }
+
+    $('t-cal-title').textContent = calMode === 'week' ? Cal.getWeekTitle(calAnchor, lang) : Cal.getMonthTitle(calAnchor, lang);
+    $('t-cal-weekdays').innerHTML = Cal.getWeekdayLabels(lang).map(function (w) { return '<div>' + esc(w) + '</div>'; }).join('');
+
+    var scopedStudents = calStudentFilter === 'all'
+      ? a.students
+      : a.students.filter(function (s) { return s.uid === calStudentFilter; });
+    var totalCount = Math.max(1, scopedStudents.length);
+    var dayStats = buildClassDayStats(scopedStudents);
+    var cells = Cal.buildGridCells(calMode, calAnchor);
+
+    $('t-cal-grid').innerHTML = cells.map(function (c) {
+      var st = dayStats[c.iso];
+      var activeCount = st ? Object.keys(st.active).length : 0;
+      var ratio = activeCount / totalCount;
+      var lvl = activeCount === 0 ? 'none' : (ratio >= 0.6 || (calStudentFilter !== 'all' && st.rounds >= 2) ? 'high' : 'partial');
+      var statTxt = '';
+      if (st) {
+        statTxt = calStudentFilter === 'all'
+          ? (activeCount + '/' + scopedStudents.length)
+          : (st.rounds + ' ' + tr('cal_rounds_short') + ' • ' + Math.round(st.accSum / st.rounds) + '%');
+      } else if (calStudentFilter !== 'all' && !c.isFuture && c.inMonth) {
+        statTxt = tr('cal_missed_day');
+      }
+      var evs = calEvents.filter(function (e) {
+        return e.date === c.iso && (calStudentFilter === 'all' || !e.studentUid || e.studentUid === calStudentFilter);
+      });
+      var pills = evs.slice(0, 2).map(function (e) {
+        return '<div class="cal-ev-pill ' + (e.type === 'star' ? 'star' : 'task') + '">' + (e.type === 'star' ? '🌟 ' : '🎯 ') + esc(e.title) + '</div>';
+      }).join('');
+      return '<button type="button" class="cal-cell lvl-' + lvl + (c.inMonth ? '' : ' other-month') + (c.isToday ? ' today' : '') + '" data-t-day="' + c.iso + '">' +
+        '<div class="cal-day-top"><span class="cal-day-num">' + c.day + '</span><span class="cal-day-dot ' + lvl + '"></span></div>' +
+        (statTxt ? '<div class="cal-day-stat">' + esc(statTxt) + '</div>' : '') +
+        pills + '</button>';
+    }).join('');
+
+    $('t-cal-grid').querySelectorAll('[data-t-day]').forEach(function (btn) {
+      btn.addEventListener('click', function () { openTeacherDayModal(btn.getAttribute('data-t-day')); });
+    });
+  }
+
+  function openTeacherDayModal(iso) {
+    selectedCalDay = iso;
+    var a = cachedAnalytics || Analytics.computeClassAnalytics(getActiveRawStudents());
+    var cls = getActiveClass();
+    $('t-cal-day-title').textContent = '📅 ' + iso;
+    var scopedStudents = calStudentFilter === 'all' ? a.students : a.students.filter(function (s) { return s.uid === calStudentFilter; });
+    var st = buildClassDayStats(scopedStudents)[iso];
+    $('t-cal-day-stats').textContent = tr('cal_day_stats_lbl') + ' ' + (st
+      ? (st.rounds + ' ' + tr('cal_rounds_short') + ' • ' + Math.round(st.accSum / st.rounds) + '%')
+      : tr('cal_none'));
+
+    var evSel = $('t-cal-ev-student');
+    if (evSel) {
+      evSel.innerHTML = '<option value="">' + esc(tr('cal_ev_target_all')) + '</option>' +
+        a.students.map(function (s) { return '<option value="' + esc(s.uid) + '">' + esc(s.name) + '</option>'; }).join('');
+    }
+    var evs = calEvents.filter(function (e) { return e.date === iso; });
+    $('t-cal-day-events').innerHTML = evs.length
+      ? evs.map(function (e) {
+          return '<div class="t-mission-item"><span>' + (e.type === 'star' ? '🌟 ' : '🎯 ') + esc(e.title) + (e.studentName ? (' — ' + esc(e.studentName)) : '') + '</span>' +
+            '<button type="button" class="t-btn sm danger" data-del-cev="' + esc(e.id) + '">🗑️</button></div>';
+        }).join('')
+      : '<small style="color:var(--t-muted);">' + esc(tr('cal_ev_none_day')) + '</small>';
+
+    $('t-cal-day-events').querySelectorAll('[data-del-cev]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var eid = b.getAttribute('data-del-cev');
+        openTConfirm({
+          icon: '📅',
+          title: tr('cfm_del_title'),
+          message: tr('cal_ev_delete'),
+          confirmLabel: tr('cfm_del_confirm'),
+          onConfirm: function () {
+            if (isCloudTeacherActive() && cls) {
+              var db = getDb();
+              if (db) db.collection('classes').doc(cls.id).collection('calendar').doc(eid).delete().catch(function () {});
+            } else if (cls) {
+              calEvents = calEvents.filter(function (x) { return x.id !== eid; });
+              saveLocalCalEvents(cls.id, calEvents);
+              renderTeacherCalendar();
+            }
+            toast(tr('cal_ev_deleted'), 'success');
+            openTeacherDayModal(iso);
+          }
+        });
+      });
+    });
+    $('t-cal-ev-title').value = '';
+    $('t-modal-cal-day').classList.remove('hidden');
+  }
+
   function renderAll() {
     syncClassHeader();
     cachedAnalytics = Analytics.computeClassAnalytics(getActiveRawStudents());
@@ -1029,6 +1339,7 @@
     renderHeatmapAndTiers(cachedAnalytics);
     renderRoster(cachedAnalytics);
     renderMissionsAndClasses();
+    renderTeacherCalendar();
   }
 
   function subscribeActiveClassRoster() {
@@ -1059,6 +1370,7 @@
     document.querySelectorAll('.t-tab-btn').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-t-tab') === tabId); });
     document.querySelectorAll('.t-view').forEach(function (v) { v.classList.toggle('active', v.id === 't-view-' + tabId); });
     if (tabId === 'overview' && cachedAnalytics) renderOverview(cachedAnalytics);
+    if (tabId === 'calendar') renderTeacherCalendar();
   }
 
   function wireEvents() {
@@ -1075,6 +1387,7 @@
       activeClassId = e.target.value;
       if (StateRestore) StateRestore.save('teacher', { tab: activeTab, entity: activeClassId });
       subscribeActiveClassRoster();
+      subscribeClassCalendar();
       renderAll();
     });
     $('btn-t-copy-code').addEventListener('click', function () {
@@ -1237,6 +1550,14 @@
       }
       var openEl = e.target.closest('[data-open-stu]');
       if (openEl) { openStudentDrawer(openEl.getAttribute('data-open-stu')); return; }
+      var msgEl = e.target.closest('[data-msg-parent]');
+      if (msgEl) { openTeacherChatForStudent(msgEl.getAttribute('data-msg-parent')); return; }
+      var invEl = e.target.closest('[data-inv-parent]');
+      if (invEl) {
+        var invSt = (cachedAnalytics && cachedAnalytics.students.find(function (s) { return s.uid === invEl.getAttribute('data-inv-parent'); })) || null;
+        copyText(buildInviteText(invSt ? invSt.name : ''), tr('t_parent_invite_copied'));
+        return;
+      }
       var certEl = e.target.closest('[data-cert-stu]');
       if (certEl) {
         var st = cachedAnalytics.students.find(function (s) { return s.uid === certEl.getAttribute('data-cert-stu'); });
@@ -1704,6 +2025,78 @@
     });
 
     $('btn-t-print-summary').addEventListener('click', printClassSummary);
+
+    // Chat modal bindings
+    if ($('btn-t-close-chat')) $('btn-t-close-chat').addEventListener('click', function () {
+      $('t-modal-chat').classList.add('hidden');
+      if (chatUnsub) { try { chatUnsub(); } catch (e) {} chatUnsub = null; }
+      activeChatThread = null;
+    });
+    if ($('t-chat-form')) {
+      $('t-chat-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var v = $('t-chat-input').value.trim();
+        if (!v) return;
+        $('t-chat-input').value = '';
+        sendTeacherChatMessage(v);
+      });
+    }
+
+    // Calendar toolbar & scheduler bindings
+    document.querySelectorAll('[data-t-cal-mode]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        calMode = b.getAttribute('data-t-cal-mode');
+        document.querySelectorAll('[data-t-cal-mode]').forEach(function (x) { x.classList.toggle('active', x === b); });
+        renderTeacherCalendar();
+      });
+    });
+    if ($('t-cal-student-filter')) $('t-cal-student-filter').addEventListener('change', function (e) { calStudentFilter = e.target.value; renderTeacherCalendar(); });
+    if ($('btn-t-cal-prev')) $('btn-t-cal-prev').addEventListener('click', function () {
+      calAnchor = calMode === 'week' ? Cal.addDays(calAnchor, -7) : new Date(calAnchor.getFullYear(), calAnchor.getMonth() - 1, 1);
+      renderTeacherCalendar();
+    });
+    if ($('btn-t-cal-next')) $('btn-t-cal-next').addEventListener('click', function () {
+      calAnchor = calMode === 'week' ? Cal.addDays(calAnchor, 7) : new Date(calAnchor.getFullYear(), calAnchor.getMonth() + 1, 1);
+      renderTeacherCalendar();
+    });
+    if ($('btn-t-cal-today')) $('btn-t-cal-today').addEventListener('click', function () { calAnchor = new Date(); renderTeacherCalendar(); });
+    if ($('btn-t-close-cal-day')) $('btn-t-close-cal-day').addEventListener('click', function () { $('t-modal-cal-day').classList.add('hidden'); });
+    if ($('btn-t-cal-fair-pick')) $('btn-t-cal-fair-pick').addEventListener('click', function () {
+      var a = cachedAnalytics || Analytics.computeClassAnalytics(getActiveRawStudents());
+      var picked = Cal ? Cal.pickFairRandomStudent(a.students, fairCalUsed) : null;
+      if (!picked) return;
+      $('t-cal-ev-type').value = 'star';
+      $('t-cal-ev-student').value = picked.uid;
+      $('t-cal-ev-title').value = tr('cal_student_star_tag') + ': ' + picked.name;
+    });
+    if ($('t-cal-ev-form')) $('t-cal-ev-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var cls = getActiveClass();
+      if (!cls || !selectedCalDay) return;
+      var stuUid = $('t-cal-ev-student').value || null;
+      var a = cachedAnalytics || Analytics.computeClassAnalytics(getActiveRawStudents());
+      var stuObj = stuUid ? a.students.find(function (s) { return s.uid === stuUid; }) : null;
+      var evObj = {
+        id: 'ev_' + Date.now(),
+        date: selectedCalDay,
+        type: $('t-cal-ev-type').value || 'task',
+        title: $('t-cal-ev-title').value.trim(),
+        studentUid: stuUid,
+        studentName: stuObj ? stuObj.name : '',
+        createdAt: Date.now()
+      };
+      if (!evObj.title) return;
+      if (isCloudTeacherActive()) {
+        var db = getDb();
+        if (db) db.collection('classes').doc(cls.id).collection('calendar').doc(evObj.id).set(evObj, { merge: true }).catch(function (err) { logSyncError('saveCalEvent', err); });
+      } else {
+        calEvents.push(evObj);
+        saveLocalCalEvents(cls.id, calEvents);
+        renderTeacherCalendar();
+      }
+      toast(tr('cal_ev_saved'), 'success');
+      openTeacherDayModal(selectedCalDay);
+    });
   }
 
   function boot() {
@@ -1712,10 +2105,15 @@
     activeClassId = classes[0] ? classes[0].id : null;
     // Default for real accounts is ALWAYS hidden (false) — NEVER auto-re-enable sample demo data!
     try { demoMode = localStorage.getItem(getDemoKey()) === '1'; } catch (e) { demoMode = false; }
+    function cleanupTeacherListeners() {
+      if (rosterUnsub) { try { rosterUnsub(); } catch (e) {} rosterUnsub = null; }
+      if (calUnsub) { try { calUnsub(); } catch (e) {} calUnsub = null; }
+      if (threadsUnsub) { try { threadsUnsub(); } catch (e) {} threadsUnsub = null; }
+      if (chatUnsub) { try { chatUnsub(); } catch (e) {} chatUnsub = null; }
+    }
+    global.addEventListener('beforeunload', cleanupTeacherListeners);
     if (Auth && typeof Auth.registerCleanupListener === 'function') {
-      Auth.registerCleanupListener(function () {
-        if (rosterUnsub) { try { rosterUnsub(); } catch (e) {} rosterUnsub = null; }
-      });
+      Auth.registerCleanupListener(cleanupTeacherListeners);
     }
 
     if (I18n) {
@@ -1754,12 +2152,14 @@
                 activeClassId = st.entity;
                 renderAll();
               }
-              if (st.tab && ['overview', 'heatmap', 'roster', 'missions', 'data'].indexOf(st.tab) !== -1) {
+              if (st.tab && ['overview', 'heatmap', 'roster', 'missions', 'calendar', 'data'].indexOf(st.tab) !== -1) {
                 switchTab(st.tab);
               }
               StateRestore.restoreScroll(st.scrollY);
             }
             subscribeActiveClassRoster();
+            subscribeClassCalendar();
+            subscribeTeacherThreads();
           });
         }).catch(function (err) {
           logSyncError('loadCloudProfile', err);
@@ -1770,12 +2170,14 @@
                 activeClassId = st.entity;
                 renderAll();
               }
-              if (st.tab && ['overview', 'heatmap', 'roster', 'missions', 'data'].indexOf(st.tab) !== -1) {
+              if (st.tab && ['overview', 'heatmap', 'roster', 'missions', 'calendar', 'data'].indexOf(st.tab) !== -1) {
                 switchTab(st.tab);
               }
               StateRestore.restoreScroll(st.scrollY);
             }
             subscribeActiveClassRoster();
+            subscribeClassCalendar();
+            subscribeTeacherThreads();
           });
         });
       } else {
