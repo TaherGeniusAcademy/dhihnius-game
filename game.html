@@ -601,6 +601,10 @@
                       <button type="button" class="seg-btn" data-camera-size="lg" data-i18n="size_lg">كبير</button>
                     </div>
                   </div>
+                  <div class="stage-vis-toggles">
+                    <button type="button" id="btn-toggle-show-avatar" class="rev-toggle-pill active" aria-pressed="true" data-i18n="toggle_avatar_show">🎭 الأفاتار: ظاهر</button>
+                    <button type="button" id="btn-toggle-show-camera" class="rev-toggle-pill active" aria-pressed="true" data-i18n="toggle_camera_show">📷 الكاميرا: ظاهرة</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -967,6 +971,9 @@
           </div>
 
           <div id="shop-items-grid" class="shop-items-grid"></div>
+          <div id="shop-resize-grip" class="shop-resize-grip" role="separator" aria-orientation="horizontal" data-i18n-title="shop_resize_tip" title="اسحب بالماوس لتعديل المساحة">
+            <span class="shop-resize-bar" aria-hidden="true"></span>
+          </div>
         </div>
       </div>
     </section>
@@ -1582,7 +1589,7 @@
 
   <!-- Shared i18n, Teacher i18n, Vault, TTL Guard, Catalog Translations & Session Auth -->
   <script src="js/i18n.js?v=20261231j" defer></script>
-  <script src="js/i18n_v2.js?v=20261231k" defer></script>
+  <script src="js/i18n_v2.js?v=20261231l" defer></script>
   <script src="js/teacher_i18n.js?v=20261231g" defer></script>
   <script src="js/dns_vault.js?v=20261231e" defer></script>
   <script src="js/cloud_ttl_guard.js?v=20261231e" defer></script>

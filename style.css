@@ -6688,8 +6688,8 @@ html[data-camera-size="lg"] { --camera-stage-w: 330px; }
   max-width: 100%;
   display: flex;
   flex-direction: column;
-  max-height: calc(100dvh - 110px);
-  overflow: hidden;
+  max-height: none !important;
+  overflow: visible !important;
 }
 .shop-sticky-coins-bar,
 .shop-featured-card,
@@ -6697,24 +6697,43 @@ html[data-camera-size="lg"] { --camera-stage-w: 330px; }
 .shop-toolbar {
   flex-shrink: 0;
 }
+.shop-sticky-coins-bar { padding: 7px 14px !important; margin-bottom: 8px !important; }
 .shop-tabs-scroll {
   display: flex !important;
   flex-wrap: nowrap !important;
   width: 100%;
   max-width: 100%;
-  overflow-x: auto;
+  overflow-x: auto !important;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
-  gap: 6px;
+  gap: 6px !important;
   padding-bottom: 6px;
+  margin-bottom: 8px !important;
 }
-@media (min-width: 1180px) {
-  .shop-tabs-scroll { flex-wrap: wrap !important; overflow-x: visible; }
+.shop-tabs-scroll .shop-tab { flex: 0 0 auto; white-space: nowrap; padding: 7px 12px !important; font-size: 0.84rem !important; }
+.shop-toolbar { margin-bottom: 10px !important; gap: 6px !important; }
+.shop-toolbar .filter-chip { padding: 4px 10px !important; font-size: 0.78rem !important; }
+
+/* Compact single-row Daily Deal banner on Desktop (mobile unchanged!) */
+@media (min-width: 641px) {
+  .shop-featured-card {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 8px 14px !important;
+    gap: 10px !important;
+    margin-bottom: 8px !important;
+  }
+  .shop-featured-card .sfc-main { flex: 1; min-width: 0; gap: 10px; }
+  .shop-featured-card .sfc-icon { font-size: 1.6rem !important; }
+  .shop-featured-card .sfc-text small { display: none !important; }
+  .shop-featured-card .sfc-actions { flex-wrap: nowrap; flex-shrink: 0; }
 }
-.shop-tabs-scroll .shop-tab { flex: 0 0 auto; white-space: nowrap; }
+
 .shop-items-grid {
   flex: 1 1 auto;
-  min-height: 0;
+  min-height: 440px;
+  height: var(--shop-grid-h, auto);
   max-height: none !important;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
@@ -6725,10 +6744,51 @@ html[data-camera-size="lg"] { --camera-stage-w: 330px; }
 }
 @media (max-width: 980px) {
   .shop-catalog-panel { max-height: none; overflow: visible; }
-  .shop-items-grid { overflow-y: visible; }
+  .shop-items-grid { overflow-y: visible; height: auto !important; min-height: 0; }
+  .shop-resize-grip { display: none !important; }
 }
 @media (max-width: 900px) {
   .shop-items-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+
+/* ---------- Mouse Drag-to-Resize Grip Handle (Desktop) ---------- */
+.shop-resize-grip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  margin-top: 6px;
+  border-radius: 10px;
+  cursor: ns-resize;
+  user-select: none;
+  touch-action: none;
+  background: rgba(100, 116, 139, 0.08);
+  transition: background 0.14s ease;
+}
+.shop-resize-grip:hover,
+.shop-resize-grip.dragging { background: rgba(37, 99, 235, 0.18); }
+.shop-resize-bar {
+  width: 56px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.5);
+}
+
+/* ---------- Avatar & Camera Show/Hide Toggle States ---------- */
+.stage-vis-toggles {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-self: flex-end;
+}
+html.hide-avatar .center-stage-wrap { display: none !important; }
+html.hide-avatar #arena-mouse {
+  grid-template-columns: 1fr 1fr !important;
+}
+html.hide-camera .camera-pip-card { display: none !important; }
+html.hide-camera #arena-camera .cam-center-col {
+  min-width: 0 !important;
 }
 .sfc-discount-pill {
   display: inline-block;

@@ -1909,4 +1909,57 @@
       res_mastery_bonus: '🌟 Ekstra Başarı! Aynı zamanda {tables} tablosunda da ustalaştın!'
     }
   });
+
+  // Extension 6: Drag-to-Resize Shop Handle & Avatar/Camera Show/Hide Toggles (7 langs)
+  I18n.registerTranslations({
+    ar: {
+      shop_resize_tip: 'اسحب بالماوس لتعديل المساحة (نقر مزدوج للإرجاع)',
+      toggle_avatar_show: '🎭 الأفاتار: ظاهر',
+      toggle_avatar_hide: '🎭 الأفاتار: مخفي',
+      toggle_camera_show: '📷 الكاميرا: ظاهرة',
+      toggle_camera_hide: '📷 الكاميرا: مخفية'
+    },
+    en: {
+      shop_resize_tip: 'Drag with mouse to resize space (double-click to reset)',
+      toggle_avatar_show: '🎭 Avatar: Shown',
+      toggle_avatar_hide: '🎭 Avatar: Hidden',
+      toggle_camera_show: '📷 Camera: Shown',
+      toggle_camera_hide: '📷 Camera: Hidden'
+    },
+    fr: {
+      shop_resize_tip: 'Glisser pour redimensionner (double-clic pour réinitialiser)',
+      toggle_avatar_show: '🎭 Avatar : Visible',
+      toggle_avatar_hide: '🎭 Avatar : Masqué',
+      toggle_camera_show: '📷 Caméra : Visible',
+      toggle_camera_hide: '📷 Caméra : Masquée'
+    },
+    de: {
+      shop_resize_tip: 'Ziehen zum Ändern der Größe (Doppelklick zum Zurücksetzen)',
+      toggle_avatar_show: '🎭 Avatar: Sichtbar',
+      toggle_avatar_hide: '🎭 Avatar: Versteckt',
+      toggle_camera_show: '📷 Kamera: Sichtbar',
+      toggle_camera_hide: '📷 Kamera: Versteckt'
+    },
+    ja: {
+      shop_resize_tip: 'ドラッグして高さを調整（ダブルクリックでリセット）',
+      toggle_avatar_show: '🎭 アバター: 表示',
+      toggle_avatar_hide: '🎭 アバター: 非表示',
+      toggle_camera_show: '📷 カメラ: 表示',
+      toggle_camera_hide: '📷 カメラ: 非表示'
+    },
+    zh: {
+      shop_resize_tip: '拖动鼠标调整空间大小（双击重置）',
+      toggle_avatar_show: '🎭 角色：显示',
+      toggle_avatar_hide: '🎭 角色：隐藏',
+      toggle_camera_show: '📷 摄像头：显示',
+      toggle_camera_hide: '📷 摄像头：隐藏'
+    },
+    tr: {
+      shop_resize_tip: 'Alanı boyutlandırmak için sürükleyin (sıfırlamak için çift tıklayın)',
+      toggle_avatar_show: '🎭 Avatar: Açık',
+      toggle_avatar_hide: '🎭 Avatar: Gizli',
+      toggle_camera_show: '📷 Kamera: Açık',
+      toggle_camera_hide: '📷 Kamera: Gizli'
+    }
+  });
 })(window);

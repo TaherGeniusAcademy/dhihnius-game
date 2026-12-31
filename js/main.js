@@ -4048,11 +4048,86 @@
     // Strict Server-First Role Guard + Live Parent Request Listener + Global Visitor Stats + State Restore
     // Stage size preference controls (Avatar & Camera, persisted in localStorage)
     let savedAvSz = 'md', savedCamSz = 'md';
+    let showAvatarPref = true, showCameraPref = true;
     try {
       savedAvSz = localStorage.getItem('dhihnius_avatar_size') || 'md';
       savedCamSz = localStorage.getItem('dhihnius_camera_size') || 'md';
+      showAvatarPref = localStorage.getItem('dhihnius_show_avatar') !== '0';
+      showCameraPref = localStorage.getItem('dhihnius_show_camera') !== '0';
     } catch (e) {}
     applyStageSizePrefs(savedAvSz, savedCamSz);
+
+    function applyStageVisibility() {
+      document.documentElement.classList.toggle('hide-avatar', !showAvatarPref);
+      document.documentElement.classList.toggle('hide-camera', !showCameraPref);
+      const ab = $('btn-toggle-show-avatar');
+      const cb = $('btn-toggle-show-camera');
+      if (ab) {
+        ab.classList.toggle('active', showAvatarPref);
+        ab.setAttribute('aria-pressed', String(showAvatarPref));
+        ab.textContent = tr(showAvatarPref ? 'toggle_avatar_show' : 'toggle_avatar_hide');
+      }
+      if (cb) {
+        cb.classList.toggle('active', showCameraPref);
+        cb.setAttribute('aria-pressed', String(showCameraPref));
+        cb.textContent = tr(showCameraPref ? 'toggle_camera_show' : 'toggle_camera_hide');
+      }
+    }
+    applyStageVisibility();
+    if ($('btn-toggle-show-avatar')) $('btn-toggle-show-avatar').addEventListener('click', function () {
+      showAvatarPref = !showAvatarPref;
+      try { localStorage.setItem('dhihnius_show_avatar', showAvatarPref ? '1' : '0'); } catch (e) {}
+      applyStageVisibility();
+      if (Sound && Sound.click) Sound.click();
+    });
+    if ($('btn-toggle-show-camera')) $('btn-toggle-show-camera').addEventListener('click', function () {
+      showCameraPref = !showCameraPref;
+      try { localStorage.setItem('dhihnius_show_camera', showCameraPref ? '1' : '0'); } catch (e) {}
+      applyStageVisibility();
+      if (Sound && Sound.click) Sound.click();
+    });
+
+    // Mouse Drag-to-Resize grip handle for desktop Shop grid (persisted in dhihnius_shop_grid_h!)
+    (function wireShopResizeGrip() {
+      const grip = $('shop-resize-grip');
+      const grid = $('shop-items-grid');
+      if (!grip || !grid) return;
+      try {
+        const savedH = Number(localStorage.getItem('dhihnius_shop_grid_h') || 0);
+        if (savedH >= 360 && savedH <= 900) {
+          document.documentElement.style.setProperty('--shop-grid-h', savedH + 'px');
+        }
+      } catch (e) {}
+
+      let dragging = false, startY = 0, startH = 0;
+      grip.addEventListener('pointerdown', function (e) {
+        dragging = true;
+        startY = e.clientY;
+        startH = grid.getBoundingClientRect().height || 520;
+        grip.classList.add('dragging');
+        if (grip.setPointerCapture) { try { grip.setPointerCapture(e.pointerId); } catch (err) {} }
+      });
+      grip.addEventListener('pointermove', function (e) {
+        if (!dragging) return;
+        const nextH = Math.max(360, Math.min(900, Math.round(startH + (e.clientY - startY))));
+        document.documentElement.style.setProperty('--shop-grid-h', nextH + 'px');
+      });
+      function finishDrag() {
+        if (!dragging) return;
+        dragging = false;
+        grip.classList.remove('dragging');
+        const val = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--shop-grid-h'), 10);
+        if (val >= 360 && val <= 900) {
+          try { localStorage.setItem('dhihnius_shop_grid_h', String(val)); } catch (err) {}
+        }
+      }
+      grip.addEventListener('pointerup', finishDrag);
+      grip.addEventListener('pointercancel', finishDrag);
+      grip.addEventListener('dblclick', function () {
+        document.documentElement.style.removeProperty('--shop-grid-h');
+        try { localStorage.removeItem('dhihnius_shop_grid_h'); } catch (err) {}
+      });
+    })();
     document.querySelectorAll('#avatar-size-pills [data-avatar-size]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         const val = btn.getAttribute('data-avatar-size');
