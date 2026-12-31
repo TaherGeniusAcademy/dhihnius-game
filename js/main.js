@@ -178,9 +178,27 @@
     return (I18n && typeof I18n.missionTitle === 'function') ? I18n.missionTitle(m) : m.title;
   }
 
+  function scopedKey(baseKey) {
+    if (Auth && typeof Auth.getScopedKey === 'function') {
+      return Auth.getScopedKey(baseKey);
+    }
+    return 'dhihnius_local_' + baseKey;
+  }
+
+  function isCloudSessionActive() {
+    return Boolean(
+      activeAppSession &&
+      activeAppSession.mode === 'solo-cloud' &&
+      activeAppSession.uid &&
+      Auth &&
+      typeof Auth.hasActiveFirebaseUser === 'function' &&
+      Auth.hasActiveFirebaseUser()
+    );
+  }
+
   function getSmartCoachRaw(profileId) {
     try {
-      const raw = localStorage.getItem('dhihnius_smart_coach_v1_' + (profileId || 'guest'));
+      const raw = localStorage.getItem(scopedKey('smart_coach_' + (profileId || 'guest')));
       return raw ? JSON.parse(raw) : null;
     } catch (e) {
       return null;
@@ -188,7 +206,7 @@
   }
 
   function triggerCloudSync(immediate) {
-    if (!Auth || !activeAppSession || activeAppSession.mode !== 'solo-cloud') return;
+    if (!Auth || !isCloudSessionActive()) return;
     if (typeof Auth.syncCloudProfile !== 'function') return;
     const prof = Shop.getActiveProfile();
     if (!prof || prof.isVirtual) return;
@@ -219,7 +237,7 @@
 
   function getJoinedClassInfo() {
     try {
-      var raw = localStorage.getItem('dhihnius_joined_class');
+      var raw = localStorage.getItem(scopedKey('joined_class'));
       return raw ? JSON.parse(raw) : null;
     } catch (e) { return null; }
   }
@@ -254,7 +272,7 @@
     if (!banner) return;
     var mission = null;
     try {
-      var raw = localStorage.getItem('dhihnius_teacher_mission_latest');
+      var raw = localStorage.getItem(scopedKey('teacher_mission_latest'));
       mission = raw ? JSON.parse(raw) : null;
       if (mission && sessionStorage.getItem('dhihnius_dismissed_mission') === String(mission.id || mission.title)) {
         mission = null;
@@ -279,7 +297,7 @@
   function syncRosterSummaryToClass(prof) {
     try {
       var jc = getJoinedClassInfo();
-      if (!jc || !jc.classId || !activeAppSession || activeAppSession.mode !== 'solo-cloud' || !activeAppSession.uid) return;
+      if (!jc || !jc.classId || !isCloudSessionActive()) return;
       if (!global.firebase || !global.firebase.firestore || !prof) return;
       var kpi = Coach ? Coach.getOverallKPIs(prof) : { attempts: 0, accuracy: 0, avgSpeedSec: 0, streak: 0 };
       var opsOut = {};
@@ -2494,14 +2512,17 @@
       rounds: Math.max(1, Classroom.maxRoundPlayed || Classroom.config.rounds),
       rankings: sorted.map(function (s, i) { return { name: s.name, score: s.totalScore, rank: i + 1 }; })
     };
+    const compKey = (linkedClassComp && linkedClassComp.originUid)
+      ? (Auth && Auth.getScopedKey ? Auth.getScopedKey('class_competitions', 'cloud', linkedClassComp.originUid) : ('dhihnius_cloud_' + linkedClassComp.originUid + '_class_competitions'))
+      : scopedKey('class_competitions');
     try {
-      const raw = localStorage.getItem('dhihnius_class_competitions');
+      const raw = localStorage.getItem(compKey);
       const arr = raw ? JSON.parse(raw) : [];
       arr.unshift(rec);
-      localStorage.setItem('dhihnius_class_competitions', JSON.stringify(arr.slice(0, 50)));
+      localStorage.setItem(compKey, JSON.stringify(arr.slice(0, 50)));
     } catch (e) {}
 
-    if (linkedClassComp && linkedClassComp.classId && linkedClassComp.classId !== 'local' && global.firebase && global.firebase.firestore && activeAppSession && activeAppSession.mode === 'solo-cloud') {
+    if (linkedClassComp && linkedClassComp.classId && linkedClassComp.classId !== 'local' && global.firebase && global.firebase.firestore && linkedClassComp.originUid && Auth && Auth.hasActiveFirebaseUser && Auth.hasActiveFirebaseUser()) {
       try {
         global.firebase.firestore().collection('classes').doc(linkedClassComp.classId).collection('competitions').doc(rec.id).set(rec, { merge: true }).catch(function () {});
       } catch (e) {}
@@ -2696,6 +2717,7 @@
         const res = Auth.updateDisplayName(prof && !prof.isVirtual ? prof.id : null, newName);
         if (res.ok) {
           Sound.equip();
+          if (prof && !prof.isVirtual) prof.name = res.name;
           if (activeAppSession) activeAppSession.displayName = res.name;
           if ($('ps-player-name')) $('ps-player-name').textContent = res.name;
           syncHeader();
@@ -2785,7 +2807,7 @@
     if ($('btn-dismiss-teacher-mission')) {
       $('btn-dismiss-teacher-mission').addEventListener('click', function () {
         try {
-          var raw = localStorage.getItem('dhihnius_teacher_mission_latest');
+          var raw = localStorage.getItem(scopedKey('teacher_mission_latest'));
           var m = raw ? JSON.parse(raw) : null;
           if (m) sessionStorage.setItem('dhihnius_dismissed_mission', String(m.id || m.title));
         } catch (e) {}
@@ -2805,7 +2827,7 @@
           .then(function (snap) {
             if (!snap || !snap.exists) { showToast(tr('t_join_not_found'), 'error'); return; }
             var data = snap.data() || {};
-            localStorage.setItem('dhihnius_joined_class', JSON.stringify({ classId: data.classId, className: data.className || code, joinCode: code }));
+            localStorage.setItem(scopedKey('joined_class'), JSON.stringify({ classId: data.classId, className: data.className || code, joinCode: code }));
             // Persist joined class metadata in dhihnius_users/{uid} respecting hard load gate!
             if (Auth && Auth.isCloudGateOpen && Auth.isCloudGateOpen(activeAppSession.uid)) {
               global.firebase.firestore().collection('dhihnius_users').doc(activeAppSession.uid).set({
@@ -2832,7 +2854,7 @@
           itemName: (jc && (jc.className || jc.joinCode)) || '',
           confirmLabel: tr('t_join_leave'),
           onConfirm: function () {
-            localStorage.removeItem('dhihnius_joined_class');
+            localStorage.removeItem(scopedKey('joined_class'));
             if (activeAppSession && activeAppSession.mode === 'solo-cloud' && Auth && Auth.isCloudGateOpen && Auth.isCloudGateOpen(activeAppSession.uid) && global.firebase && global.firebase.firestore) {
               global.firebase.firestore().collection('dhihnius_users').doc(activeAppSession.uid).set({ classId: null, className: null, joinCode: null, updatedAt: Date.now() }, { merge: true }).catch(function () {});
             }
@@ -2845,7 +2867,7 @@
     if ($('btn-start-teacher-mission')) {
       $('btn-start-teacher-mission').addEventListener('click', function () {
         try {
-          var raw = localStorage.getItem('dhihnius_teacher_mission_latest');
+          var raw = localStorage.getItem(scopedKey('teacher_mission_latest'));
           var m = raw ? JSON.parse(raw) : null;
           if (!m) return;
           Sound.start();
@@ -3742,7 +3764,7 @@
           var tblPick = sb.suggestedTables || sb.subOption;
           if (tblPick) Classroom.setConfig('subOption', tblPick);
           if (sb.launchedFromTeacher || sb.className) {
-            linkedClassComp = { classId: sb.classId || 'local', className: sb.className || 'Class', launchedFromTeacher: Boolean(sb.launchedFromTeacher) };
+            linkedClassComp = { classId: sb.classId || 'local', className: sb.className || 'Class', launchedFromTeacher: Boolean(sb.launchedFromTeacher), originUid: sb.originUid || null };
             lbSavedOnce = false;
           }
         }
@@ -3789,19 +3811,24 @@
           }, function () {});
       } catch (e) {}
     }
-    global.addEventListener('beforeunload', function () {
-      if (parentReqUnsub) { try { parentReqUnsub(); } catch (e) {} }
-      if (visitorStatsUnsub) { try { visitorStatsUnsub(); } catch (e) {} }
+    function cleanupGameListeners() {
+      if (parentReqUnsub) { try { parentReqUnsub(); } catch (e) {} parentReqUnsub = null; }
+      if (visitorStatsUnsub) { try { visitorStatsUnsub(); } catch (e) {} visitorStatsUnsub = null; }
       if (VoiceAnswer) VoiceAnswer.stop();
-    });
+    }
+    global.addEventListener('beforeunload', cleanupGameListeners);
+    if (Auth && typeof Auth.registerCleanupListener === 'function') {
+      Auth.registerCleanupListener(cleanupGameListeners);
+    }
 
     if (Auth && typeof Auth.enforcePageRoleGuard === 'function') {
       Auth.enforcePageRoleGuard('student');
     }
 
-    // Golden Rule 5: Zero-Flash Cloud Hydration + Hard Load Gate + Metadata-Only Heartbeat
+    // Strict Cloud Hydration (ZERO Local<->Cloud bleed, Hard Load Gate, Metadata-Only Heartbeat)
     if (Auth && activeAppSession && activeAppSession.mode === 'solo-cloud' && activeAppSession.uid && typeof Auth.loadCloudProfile === 'function') {
       const uid = activeAppSession.uid;
+      const cloudStateKey = Auth.getScopedKey('state_v2', 'cloud', uid);
       Auth.loadCloudProfile(uid).then(function (res) {
         if (!res || !res.ok) {
           // Offline or Firestore error: keep load gate CLOSED so nothing can overwrite remote data!
@@ -3813,38 +3840,46 @@
           const remoteData = res.data;
           let hasAnyProgress = Boolean(res.hasProgress);
           try {
+            const st = { version: 2, renderMode: Shop.getRenderMode(), uiTheme: Auth.getSavedTheme(), activeProfileId: null, profiles: [] };
             if (remoteData.profile) {
-              const stRaw = localStorage.getItem('mulAcademy_state_v2');
-              const st = stRaw ? JSON.parse(stRaw) : { version: 2, renderMode: Shop.getRenderMode(), uiTheme: Auth.getSavedTheme(), activeProfileId: null, profiles: [] };
-              if (!Array.isArray(st.profiles)) st.profiles = [];
-              const rp = remoteData.profile;
-              const idx = st.profiles.findIndex(function (p) { return p.id === rp.id; });
-              if (idx === -1) {
-                st.profiles.push(rp);
-              } else {
-                // Safe reconciliation: NEVER let an empty local cache overwrite a richer remote doc!
-                const localProf = st.profiles[idx];
-                const remoteHasProg = guard ? guard.hasDhihniusProgress({ profile: rp }) : false;
-                const localHasProg = guard ? guard.hasDhihniusProgress({ profile: localProf }) : false;
-                if (remoteHasProg && !localHasProg) st.profiles[idx] = rp;
-                else if (remoteHasProg || localHasProg) st.profiles[idx] = Auth.smartMergeProfiles ? Auth.smartMergeProfiles(rp, localProf) : rp;
-                else st.profiles[idx] = rp;
+              // Firestore is the SINGLE source of truth for Cloud accounts — NEVER merge with Local storage!
+              const rp = JSON.parse(JSON.stringify(remoteData.profile));
+              rp.accountType = 'cloud';
+              if (remoteData.name || remoteData.displayName) {
+                rp.name = remoteData.name || remoteData.displayName;
               }
+              st.profiles.push(rp);
               st.activeProfileId = rp.id;
-              localStorage.setItem('mulAcademy_state_v2', JSON.stringify(st));
+              localStorage.setItem(cloudStateKey, JSON.stringify(st));
               if (remoteData.smartCoach && rp.id) {
-                const localScRaw = localStorage.getItem('dhihnius_smart_coach_v1_' + rp.id);
-                const mergedSc = (localScRaw && Auth.mergeSmartCoach)
-                  ? Auth.mergeSmartCoach(remoteData.smartCoach, JSON.parse(localScRaw))
-                  : remoteData.smartCoach;
-                localStorage.setItem('dhihnius_smart_coach_v1_' + rp.id, JSON.stringify(mergedSc));
+                localStorage.setItem(Auth.getScopedKey('smart_coach_' + rp.id, 'cloud', uid), JSON.stringify(remoteData.smartCoach));
               }
+              if (remoteData.classId) {
+                localStorage.setItem(Auth.getScopedKey('joined_class', 'cloud', uid), JSON.stringify({
+                  classId: remoteData.classId,
+                  className: remoteData.className || remoteData.joinCode || remoteData.classId,
+                  joinCode: remoteData.joinCode || ''
+                }));
+              } else {
+                localStorage.removeItem(Auth.getScopedKey('joined_class', 'cloud', uid));
+              }
+              if (Shop.reloadForSession) Shop.reloadForSession();
               Shop.setActiveProfile(rp.id);
-              hasAnyProgress = hasAnyProgress || (guard ? guard.hasDhihniusProgress({ profile: st.profiles[st.profiles.findIndex(function (p) { return p.id === rp.id; })] }) : false);
+              hasAnyProgress = hasAnyProgress || (guard ? guard.hasDhihniusProgress({ profile: rp }) : false);
+            } else {
+              // Existing cloud doc with no profile object yet: create a CLEAN cloud profile isolated from Local!
+              localStorage.setItem(cloudStateKey, JSON.stringify(st));
+              if (Shop.reloadForSession) Shop.reloadForSession();
+              const cleanName = remoteData.name || remoteData.displayName || activeAppSession.displayName || 'Student';
+              const created = Shop.createProfile(cleanName, 'student');
+              if (created && created.profile) {
+                created.profile.accountType = 'cloud';
+                Shop.saveState();
+              }
             }
           } catch (e) {}
 
-          // Open Hard Load Gate ONLY after getDoc resolved and local state reconciled!
+          // Open Hard Load Gate ONLY after getDoc resolved and isolated Cloud state hydrated!
           Auth.markCloudProfileLoaded(uid, hasAnyProgress);
           // Throttled metadata-only updateDoc() heartbeat (cannot touch profile/stats!)
           if (typeof Auth.touchCloudAccountHeartbeat === 'function') {
@@ -3856,13 +3891,24 @@
           if (currentScreen === 'solo-hub') renderSoloHub();
           if ($('player-settings-modal') && !$('player-settings-modal').classList.contains('hidden')) renderCloudTtlBadge();
         } else {
-          // Brand-new cloud user explicitly confirmed (!snap.exists): open gate & init once with 30d empty TTL
+          // Brand-new cloud user explicitly confirmed (!snap.exists): initialize CLEAN cloud state isolated from Local!
+          const freshState = { version: 2, renderMode: Shop.getRenderMode(), uiTheme: Auth.getSavedTheme(), activeProfileId: null, profiles: [] };
+          localStorage.setItem(cloudStateKey, JSON.stringify(freshState));
+          if (Shop.reloadForSession) Shop.reloadForSession();
+          const cleanName = activeAppSession.displayName || (activeAppSession.email ? activeAppSession.email.split('@')[0] : 'Student');
+          const created = Shop.createProfile(cleanName, 'student');
+          if (created && created.profile) {
+            created.profile.accountType = 'cloud';
+            Shop.saveState();
+          }
           Auth.markCloudProfileLoaded(uid, false, { accountStatus: 'empty', ttlDays: 30 });
           if (typeof Auth.touchCloudAccountHeartbeat === 'function') {
             Auth.touchCloudAccountHeartbeat(uid, null, { isNewDoc: true }).then(function () {
               if ($('player-settings-modal') && !$('player-settings-modal').classList.contains('hidden')) renderCloudTtlBadge();
             });
           }
+          syncHeader();
+          if (currentScreen === 'solo-hub') renderSoloHub();
         }
       });
     }

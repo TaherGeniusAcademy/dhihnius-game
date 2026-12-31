@@ -5,8 +5,22 @@
 (function (global) {
   'use strict';
 
+  function getSessionNs() {
+    try {
+      if (global.DhihniusAuth && typeof global.DhihniusAuth.getNamespacePrefix === 'function') {
+        return global.DhihniusAuth.getNamespacePrefix();
+      }
+      var raw = localStorage.getItem('dhihnius_session');
+      if (raw) {
+        var s = JSON.parse(raw);
+        if (s && s.mode === 'solo-cloud' && s.uid) return 'dhihnius_cloud_' + s.uid + '_';
+      }
+    } catch (e) {}
+    return 'dhihnius_local_';
+  }
+
   function keyFor(pageId) {
-    return 'dhihnius_view_state_v1_' + (pageId || (global.location && global.location.pathname) || 'page');
+    return 'dhihnius_view_state_v1_' + getSessionNs() + (pageId || (global.location && global.location.pathname) || 'page');
   }
 
   function readHashParams() {
@@ -99,6 +113,17 @@
 
     clear: function (pageId) {
       try { sessionStorage.removeItem(keyFor(pageId)); } catch (e) {}
+    },
+
+    clearAll: function () {
+      try {
+        var toDel = [];
+        for (var i = 0; i < sessionStorage.length; i++) {
+          var k = sessionStorage.key(i);
+          if (k && k.indexOf('dhihnius_view_state_v1_') === 0) toDel.push(k);
+        }
+        toDel.forEach(function (k) { sessionStorage.removeItem(k); });
+      } catch (e) {}
     }
   };
 

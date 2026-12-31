@@ -10,7 +10,6 @@
 (function (global) {
   'use strict';
 
-  const STORAGE_KEY_PREFIX = 'dhihnius_smart_coach_v1_';
   const OP_SYMBOLS = { mul: '×', add: '+', sub: '−', div: '÷' };
   const INVERSE_MAP = { div: 'mul', sub: 'add', mul: 'div', add: 'sub' };
 
@@ -203,7 +202,11 @@
   }
 
   function getUserKey(userId) {
-    return STORAGE_KEY_PREFIX + (userId || 'guest');
+    const base = 'smart_coach_' + (userId || 'guest');
+    if (global.DhihniusAuth && typeof global.DhihniusAuth.getScopedKey === 'function') {
+      return global.DhihniusAuth.getScopedKey(base);
+    }
+    return 'dhihnius_local_' + base;
   }
 
   function loadData(userId) {

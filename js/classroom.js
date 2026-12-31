@@ -10,12 +10,17 @@
 (function (global) {
   'use strict';
 
-  const ROSTERS_KEY = 'mulAcademy_rosters_v1';
+  function getRostersKey() {
+    if (global.DhihniusAuth && typeof global.DhihniusAuth.getScopedKey === 'function') {
+      return global.DhihniusAuth.getScopedKey('rosters_v1');
+    }
+    return 'dhihnius_local_rosters_v1';
+  }
   const SAMPLE_NAMES = ['أحمد', 'سارة', 'عمر', 'ليلى', 'يوسف'];
 
   function loadRosters() {
     try {
-      const raw = localStorage.getItem(ROSTERS_KEY);
+      const raw = localStorage.getItem(getRostersKey());
       if (!raw) return [];
       const arr = JSON.parse(raw);
       return Array.isArray(arr) ? arr : [];
@@ -24,7 +29,7 @@
 
   function persistRosters(list) {
     try {
-      localStorage.setItem(ROSTERS_KEY, JSON.stringify(list));
+      localStorage.setItem(getRostersKey(), JSON.stringify(list));
     } catch (e) {}
   }
 
@@ -78,7 +83,7 @@
     },
 
     /* ---------------- Saved Class Rosters ---------------- */
-    getSavedRosters: function () { return savedRosters; },
+    getSavedRosters: function () { savedRosters = loadRosters(); return savedRosters; },
 
     saveCurrentRoster: function (rosterName) {
       const clean = (rosterName || '').trim();

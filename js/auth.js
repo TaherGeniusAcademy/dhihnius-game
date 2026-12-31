@@ -11,9 +11,88 @@
   const ACTIVE_ROLE_KEY = 'dhihnius_active_role';
   const THEME_KEY = 'dhihnius_theme';
   const LANG_KEY = 'dhihnius_lang';
-  const STATE_KEY = 'mulAcademy_state_v2';
+  const LEGACY_STATE_KEY = 'mulAcademy_state_v2';
+  const LOCAL_STATE_KEY = 'dhihnius_local_state_v2';
   const VALID_THEMES = ['light', 'dark', 'ocean', 'forest', 'sunset', 'neon'];
   const PROFILE_COLORS = ['#2d8cff', '#16c47f', '#ff9b26', '#845ef7', '#ff5470', '#0ca678'];
+  const cleanupListeners = [];
+
+  /* ---------------- Strict Namespace Isolation Helpers ---------------- */
+  function registerCleanupListener(fn) {
+    if (typeof fn === 'function' && cleanupListeners.indexOf(fn) === -1) {
+      cleanupListeners.push(fn);
+    }
+  }
+
+  function runAllCleanupListeners() {
+    cleanupListeners.slice().forEach(function (fn) {
+      try { fn(); } catch (e) {}
+    });
+  }
+
+  function getSessionMode() {
+    const sess = getSession();
+    if (!sess) return null;
+    return sess.mode === 'solo-cloud' ? 'cloud' : 'local';
+  }
+
+  function getActiveUid() {
+    const sess = getSession();
+    if (!sess || sess.mode !== 'solo-cloud' || !sess.uid) return null;
+    return String(sess.uid);
+  }
+
+  function getNamespacePrefix(explicitMode, explicitUid) {
+    const mode = explicitMode || getSessionMode();
+    const uid = explicitUid || getActiveUid();
+    if (mode === 'cloud' && uid) {
+      return 'dhihnius_cloud_' + uid + '_';
+    }
+    return 'dhihnius_local_';
+  }
+
+  function getScopedKey(baseKey, explicitMode, explicitUid) {
+    const clean = String(baseKey || '').replace(/^dhihnius_(local|cloud_[^_]+)_/, '');
+    return getNamespacePrefix(explicitMode, explicitUid) + clean;
+  }
+
+  function clearCloudCacheForUid(uid) {
+    if (!uid) return;
+    const prefix = 'dhihnius_cloud_' + uid + '_';
+    try {
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf(prefix) === 0) toRemove.push(k);
+      }
+      toRemove.forEach(function (k) { localStorage.removeItem(k); });
+    } catch (e) {}
+    try { sessionStorage.removeItem('dhihnius_hb_' + uid); } catch (e) {}
+  }
+
+  function clearAllSessionRestoreKeys() {
+    try {
+      if (global.DhihniusStateRestore && typeof global.DhihniusStateRestore.clearAll === 'function') {
+        global.DhihniusStateRestore.clearAll();
+      }
+      const sRemove = [];
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const k = sessionStorage.key(i);
+        if (k && (k.indexOf('dhihnius_view_state_v1_') === 0 || k === 'dhihnius_dismissed_mission')) {
+          sRemove.push(k);
+        }
+      }
+      sRemove.forEach(function (k) { sessionStorage.removeItem(k); });
+    } catch (e) {}
+  }
+
+  function hasActiveFirebaseUser() {
+    try {
+      return Boolean(ensureFirebaseApp() && global.firebase.auth && global.firebase.auth().currentUser);
+    } catch (e) {
+      return false;
+    }
+  }
 
   /* Firebase Project Configuration — Dhihnius (Genius Academy) */
   const FIREBASE_CONFIG = {
@@ -126,11 +205,6 @@
     try {
       const direct = localStorage.getItem(THEME_KEY);
       if (direct && VALID_THEMES.indexOf(direct) !== -1) return direct;
-      const rawState = localStorage.getItem(STATE_KEY);
-      if (rawState) {
-        const parsed = JSON.parse(rawState);
-        if (parsed && VALID_THEMES.indexOf(parsed.uiTheme) !== -1) return parsed.uiTheme;
-      }
     } catch (e) {}
     return 'light';
   }
@@ -139,14 +213,6 @@
     const clean = VALID_THEMES.indexOf(themeId) !== -1 ? themeId : 'light';
     try {
       localStorage.setItem(THEME_KEY, clean);
-      const rawState = localStorage.getItem(STATE_KEY);
-      if (rawState) {
-        const parsed = JSON.parse(rawState);
-        if (parsed && typeof parsed === 'object') {
-          parsed.uiTheme = clean;
-          localStorage.setItem(STATE_KEY, JSON.stringify(parsed));
-        }
-      }
     } catch (e) {}
     document.documentElement.setAttribute('data-ui-theme', clean);
     return clean;
@@ -163,10 +229,15 @@
     }
   }
 
-  /* ---------------- Local Profiles (EMPTY by default!) ---------------- */
+  /* ---------------- Local Profiles (Strictly scoped to dhihnius_local_state_v2!) ---------------- */
   function readAppState() {
     try {
-      const raw = localStorage.getItem(STATE_KEY);
+      let raw = localStorage.getItem(LOCAL_STATE_KEY);
+      if (!raw) {
+        // One-time read-only legacy fallback strictly for Local mode (NEVER used in Cloud mode!)
+        const legacyRaw = localStorage.getItem(LEGACY_STATE_KEY);
+        if (legacyRaw) raw = legacyRaw;
+      }
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       return (parsed && typeof parsed === 'object') ? parsed : null;
@@ -176,8 +247,31 @@
   }
 
   function writeAppState(stateObj) {
+    // Strict Local Write Guard: never mutate local profiles registry while inside a Cloud session!
+    if (getSessionMode() === 'cloud') return;
     try {
-      localStorage.setItem(STATE_KEY, JSON.stringify(stateObj));
+      localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(stateObj));
+    } catch (e) {}
+  }
+
+  function readActiveScopedState() {
+    try {
+      const key = getScopedKey('state_v2');
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object') ? parsed : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeActiveScopedState(stateObj) {
+    try {
+      const mode = getSessionMode();
+      if (mode === 'cloud' && !getActiveUid()) return;
+      const key = getScopedKey('state_v2');
+      localStorage.setItem(key, JSON.stringify(stateObj));
     } catch (e) {}
   }
 
@@ -308,19 +402,21 @@
   }
 
   /* ---------------- Encrypted .dns Vault Payload & Smart Merge Helpers ---------------- */
-  function readSmartCoachFor(profileId) {
+  function readSmartCoachFor(profileId, explicitMode, explicitUid) {
     try {
-      const raw = localStorage.getItem('dhihnius_smart_coach_v1_' + profileId);
+      const key = getScopedKey('smart_coach_' + profileId, explicitMode || 'local', explicitUid);
+      const raw = localStorage.getItem(key);
       return raw ? JSON.parse(raw) : null;
     } catch (e) {
       return null;
     }
   }
 
-  function writeSmartCoachFor(profileId, scObj) {
+  function writeSmartCoachFor(profileId, scObj, explicitMode, explicitUid) {
     if (!profileId || !scObj || typeof scObj !== 'object') return;
     try {
-      localStorage.setItem('dhihnius_smart_coach_v1_' + profileId, JSON.stringify(scObj));
+      const key = getScopedKey('smart_coach_' + profileId, explicitMode || 'local', explicitUid);
+      localStorage.setItem(key, JSON.stringify(scObj));
     } catch (e) {}
   }
 
@@ -609,15 +705,31 @@
     return { count: importedNames.length, importedNames: importedNames, activeProfileId: lastId };
   }
 
-  /* ---------------- Session Persistence ---------------- */
+  /* ---------------- Session Persistence & Complete Wipe on Switch ---------------- */
   function saveSession(payload) {
+    const prev = getSession();
+    const nextMode = payload.mode || 'solo-local';
+    const nextUid = payload.uid || null;
+    const isSwitch = Boolean(
+      prev && (
+        prev.mode !== nextMode ||
+        (prev.uid || null) !== nextUid ||
+        (prev.profileId || null) !== (payload.profileId || null)
+      )
+    );
+    if (isSwitch) {
+      runAllCleanupListeners();
+      clearAllSessionRestoreKeys();
+      resetCloudGate('account-switch');
+    }
+
     const session = {
-      mode: payload.mode || 'solo-local',
-      role: payload.role ? normalizeRole(payload.role) : (payload.mode === 'classroom' ? 'teacher' : 'student'),
+      mode: nextMode,
+      role: payload.role ? normalizeRole(payload.role) : (nextMode === 'classroom' ? 'teacher' : 'student'),
       profileId: payload.profileId || null,
       displayName: payload.displayName || '',
       email: payload.email || null,
-      uid: payload.uid || null,
+      uid: nextUid,
       lang: getSavedLang(),
       theme: getSavedTheme(),
       createdAt: Date.now()
@@ -641,8 +753,15 @@
     }
   }
 
-  function clearSession() {
+  function clearSession(opts) {
+    const prev = getSession();
+    const prevUid = (prev && prev.mode === 'solo-cloud' && prev.uid) ? prev.uid : null;
+    runAllCleanupListeners();
+    clearAllSessionRestoreKeys();
     resetCloudGate('clear-session');
+    if (prevUid && opts && opts.clearCloudCache) {
+      clearCloudCacheForUid(prevUid);
+    }
     try {
       localStorage.removeItem(SESSION_KEY);
       localStorage.removeItem(ACTIVE_ROLE_KEY);
@@ -672,8 +791,8 @@
   }
 
   function logoutToEntry() {
-    // Clear active session + active role + sign out Firebase Auth so switching portals is always clean!
-    clearSession();
+    // Complete isolation wipe: unsubscribe listeners, clear sessionStorage, wipe previous Cloud UID cache, sign out Auth!
+    clearSession({ clearCloudCache: true });
     signOutFirebaseSilent().then(function () {
       global.location.href = 'index.html';
     });
@@ -688,10 +807,11 @@
     return sess;
   }
 
-  /* ---------------- Cloud Auth Actions (Graceful when unconfigured) ---------------- */
-  function readJoinedClassLocal() {
+  /* ---------------- Cloud Auth Actions (Strict Isolation — ZERO auto-merge!) ---------------- */
+  function readJoinedClassLocal(explicitMode, explicitUid) {
     try {
-      const raw = localStorage.getItem('dhihnius_joined_class');
+      const key = getScopedKey('joined_class', explicitMode, explicitUid);
+      const raw = localStorage.getItem(key);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       return (parsed && parsed.classId) ? parsed : null;
@@ -730,7 +850,7 @@
     const db = ensureFirestore();
     const guard = getTTLGuard();
     const chosenRole = normalizeRole(roleOverride || (profileSnapshot && profileSnapshot.role) || 'student');
-    const localClass = readJoinedClassLocal();
+    const localClass = readJoinedClassLocal('local', null);
     const fallbackName = (profileSnapshot && profileSnapshot.name) || (user && (user.displayName || (user.email ? user.email.split('@')[0] : ''))) || 'Cloud Player';
 
     if (!db || !uid) {
@@ -806,7 +926,7 @@
           markLocalProfileAsCloud(profileSnapshot.id, uid, user ? user.email : null);
         }
         if (classId && !localClass) {
-          try { localStorage.setItem('dhihnius_joined_class', JSON.stringify({ classId: classId, className: className || classId, joinCode: joinCode || '' })); } catch (e) {}
+          try { localStorage.setItem(getScopedKey('joined_class', 'cloud', uid), JSON.stringify({ classId: classId, className: className || classId, joinCode: joinCode || '' })); } catch (e) {}
         }
         return {
           name: finalName,
@@ -993,16 +1113,17 @@
     });
   }
 
-  function finalizeCloudSessionFromCred(cred, chosenRole, localProfileToMigrate) {
+  function finalizeCloudSessionFromCred(cred, chosenRole) {
     const user = cred.user;
     const uid = user ? user.uid : null;
     const fallbackName = (user && (user.displayName || (user.email ? user.email.split('@')[0] : ''))) || 'Cloud Player';
 
     // Strict Blocking Server-First Role Check BEFORE creating any session or redirecting!
+    // ZERO implicit Local -> Cloud auto-merge: Cloud accounts ALWAYS isolate from Local storage!
     return resolveUserRole(uid, fallbackName, 'index.html', chosenRole).then(function (ident) {
       if (!ident.ok) {
         return signOutFirebaseSilent().then(function () {
-          clearSession();
+          clearSession({ clearCloudCache: true });
           return { verifyError: true, message: tr('role_verify_error') };
         });
       }
@@ -1011,7 +1132,7 @@
         console.log('[ROLE GUARD]', { page: 'index.html', uid: uid, selectedRole: chosenRole, firestoreRole: ident.role, ownsClasses: ident.ownsClasses, action: 'SIGN_OUT_ROLE_MISMATCH' });
         // Immediately sign out & clear active role so mismatched user CANNOT navigate manually!
         return signOutFirebaseSilent().then(function () {
-          clearSession();
+          clearSession({ clearCloudCache: true });
           return {
             roleMismatch: true,
             actualRole: ident.role,
@@ -1021,22 +1142,6 @@
             email: user ? user.email : null,
             uid: uid
           };
-        });
-      }
-
-      if (localProfileToMigrate && chosenRole === 'student') {
-        const scData = localProfileToMigrate.id ? readSmartCoachFor(localProfileToMigrate.id) : null;
-        return migrateLocalToRemoteDoc(user, localProfileToMigrate, scData, 'student').then(function (info) {
-          saveSession({
-            mode: 'solo-cloud',
-            role: info.role,
-            profileId: info.profileId,
-            displayName: info.name,
-            email: user ? user.email : null,
-            uid: uid
-          });
-          if (uid) markCloudProfileLoaded(uid, info.metaObj && info.metaObj.accountStatus === 'active', info.metaObj);
-          return { user: user, upgraded: true, name: info.name, role: info.role };
         });
       }
 
@@ -1075,7 +1180,7 @@
     return Promise.resolve();
   }
 
-  function cloudGoogleSignIn(role, localProfileToMigrate) {
+  function cloudGoogleSignIn(role) {
     const chosenRole = normalizeRole(role);
     if (!ensureFirebaseApp()) {
       return Promise.resolve({ ok: false, reason: 'not-configured', message: tr('cloud_not_configured') });
@@ -1083,7 +1188,7 @@
     const provider = new global.firebase.auth.GoogleAuthProvider();
     return global.firebase.auth().signInWithPopup(provider)
       .then(function (cred) {
-        return finalizeCloudSessionFromCred(cred, chosenRole, localProfileToMigrate).then(function (res) {
+        return finalizeCloudSessionFromCred(cred, chosenRole).then(function (res) {
           if (res.verifyError) {
             return { ok: false, reason: 'verify-error', message: res.message };
           }
@@ -1099,7 +1204,7 @@
               message: tr(res.actualRole === 'teacher' ? 'role_mismatch_is_teacher' : 'role_mismatch_is_student')
             };
           }
-          return { ok: true, user: res.user, role: res.role, upgraded: res.upgraded, message: tr(res.upgraded ? 'upgrade_success' : 'cloud_login_ok') };
+          return { ok: true, user: res.user, role: res.role, upgraded: false, message: tr('cloud_login_ok') };
         });
       })
       .catch(function (err) {
@@ -1107,7 +1212,7 @@
       });
   }
 
-  function cloudEmailAuth(action, email, password, role, localProfileToMigrate) {
+  function cloudEmailAuth(action, email, password, role) {
     const chosenRole = normalizeRole(role);
     const cleanEmail = String(email || '').trim();
     const cleanPass = String(password || '');
@@ -1124,7 +1229,7 @@
 
     return op
       .then(function (cred) {
-        return finalizeCloudSessionFromCred(cred, chosenRole, localProfileToMigrate).then(function (res) {
+        return finalizeCloudSessionFromCred(cred, chosenRole).then(function (res) {
           if (res.verifyError) {
             return { ok: false, reason: 'verify-error', message: res.message };
           }
@@ -1140,8 +1245,8 @@
               message: tr(res.actualRole === 'teacher' ? 'role_mismatch_is_teacher' : 'role_mismatch_is_student')
             };
           }
-          const msgKey = res.upgraded ? 'upgrade_success' : (action === 'register' ? 'cloud_signup_ok' : 'cloud_login_ok');
-          return { ok: true, user: res.user, role: res.role, upgraded: res.upgraded, message: tr(msgKey) };
+          const msgKey = action === 'register' ? 'cloud_signup_ok' : 'cloud_login_ok';
+          return { ok: true, user: res.user, role: res.role, upgraded: false, message: tr(msgKey) };
         });
       })
       .catch(function (err) {
@@ -1259,7 +1364,9 @@
   let syncDebounceTimer = null;
   function syncCloudProfile(profileSnapshot, smartCoachData, immediate) {
     const sess = getSession();
-    if (!sess || sess.mode !== 'solo-cloud' || !sess.uid) return Promise.resolve({ blocked: true, reason: 'NO_CLOUD_SESSION' });
+    if (!sess || sess.mode !== 'solo-cloud' || !sess.uid || !hasActiveFirebaseUser()) {
+      return Promise.resolve({ blocked: true, reason: 'NO_CLOUD_SESSION' });
+    }
     const uid = sess.uid;
 
     // Golden Rule 1: Hard Load Gate
@@ -1406,27 +1513,43 @@
     const clean = String(newName || '').trim();
     if (!clean) return { ok: false, reason: 'empty' };
     try {
+      const sess = getSession();
+      if (sess && sess.mode === 'solo-cloud') {
+        const stCloud = readActiveScopedState();
+        if (stCloud && Array.isArray(stCloud.profiles)) {
+          const targetC = profileId
+            ? stCloud.profiles.find(function (p) { return p.id === profileId; })
+            : stCloud.profiles.find(function (p) { return p.id === stCloud.activeProfileId; });
+          if (targetC) {
+            targetC.name = clean;
+            writeActiveScopedState(stCloud);
+          }
+        }
+        sess.displayName = clean;
+        localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+        if (hasActiveFirebaseUser()) {
+          const user = global.firebase.auth().currentUser;
+          if (user && typeof user.updateProfile === 'function') {
+            user.updateProfile({ displayName: clean }).catch(function () {});
+          }
+          const db = ensureFirestore();
+          if (db && sess.uid && cloudProfileLoadedUid === sess.uid) {
+            db.collection('dhihnius_users').doc(sess.uid).set({ name: clean, displayName: clean, updatedAt: Date.now() }, { merge: true }).catch(function () {});
+          }
+        }
+        return { ok: true, name: clean };
+      }
+
+      // Strictly Local session: update ONLY dhihnius_local_state_v2
       const st = ensureStateContainer();
       const target = profileId ? st.profiles.find(function (p) { return p.id === profileId; }) : st.profiles.find(function (p) { return p.id === st.activeProfileId; });
       if (target) {
         target.name = clean;
         writeAppState(st);
       }
-      const sess = getSession();
       if (sess) {
         sess.displayName = clean;
         localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
-      }
-      // Persist teacher/player custom name to Firebase Auth + Firestore (respecting hard load gate!)
-      if (sess && sess.mode === 'solo-cloud' && ensureFirebaseApp()) {
-        const user = global.firebase.auth().currentUser;
-        if (user && typeof user.updateProfile === 'function') {
-          user.updateProfile({ displayName: clean }).catch(function () {});
-        }
-        const db = ensureFirestore();
-        if (db && sess.uid && cloudProfileLoadedUid === sess.uid) {
-          db.collection('dhihnius_users').doc(sess.uid).set({ name: clean, displayName: clean, updatedAt: Date.now() }, { merge: true }).catch(function () {});
-        }
       }
       return { ok: true, name: clean };
     } catch (e) {
@@ -1438,21 +1561,21 @@
     try {
       const sess = getSession();
       const uid = sess && sess.mode === 'solo-cloud' ? sess.uid : null;
-      const db = uid ? ensureFirestore() : null;
-      if (db && uid) {
-        db.collection('dhihnius_users').doc(uid).delete().catch(function () {});
-        if (global.firebase && global.firebase.auth && global.firebase.auth().currentUser) {
-          global.firebase.auth().currentUser.delete().catch(function () {});
+      if (uid && hasActiveFirebaseUser()) {
+        const db = ensureFirestore();
+        if (db) db.collection('dhihnius_users').doc(uid).delete().catch(function () {});
+        global.firebase.auth().currentUser.delete().catch(function () {});
+      }
+      if (!uid) {
+        const st = ensureStateContainer();
+        st.profiles = st.profiles.filter(function (p) { return p.id !== profileId; });
+        st.activeProfileId = st.profiles[0] ? st.profiles[0].id : null;
+        writeAppState(st);
+        if (profileId) {
+          localStorage.removeItem(getScopedKey('smart_coach_' + profileId, 'local', null));
         }
       }
-      const st = ensureStateContainer();
-      st.profiles = st.profiles.filter(function (p) { return p.id !== profileId; });
-      st.activeProfileId = st.profiles[0] ? st.profiles[0].id : null;
-      writeAppState(st);
-      if (profileId) {
-        localStorage.removeItem('dhihnius_smart_coach_v1_' + profileId);
-      }
-      clearSession();
+      clearSession({ clearCloudCache: true });
       return { ok: true };
     } catch (e) {
       return { ok: false };
@@ -1636,16 +1759,10 @@
       // Finally delete Firebase Auth user while request.auth is valid
       await user.delete();
 
-      // Clear local user state
-      const st = ensureStateContainer();
-      if (localProfileId) {
-        st.profiles = st.profiles.filter(function (p) { return p.id !== localProfileId; });
-        st.activeProfileId = st.profiles[0] ? st.profiles[0].id : null;
-        writeAppState(st);
-        localStorage.removeItem('dhihnius_smart_coach_v1_' + localProfileId);
-      }
-      localStorage.removeItem('dhihnius_joined_class');
-      clearSession();
+      // Clear ONLY this Cloud UID's cache & session state (do NOT touch unrelated Local profiles!)
+      clearCloudCacheForUid(uid);
+      localStorage.removeItem(getScopedKey('joined_class', 'cloud', uid));
+      clearSession({ clearCloudCache: true });
       try { sessionStorage.clear(); } catch (e) {}
       return { ok: true, redirectUrl: 'index.html?deleted=1' };
     } catch (err) {
@@ -1766,6 +1883,19 @@
     markCloudProfileLoaded: markCloudProfileLoaded,
     touchCloudAccountHeartbeat: touchCloudAccountHeartbeat,
     getCloudAccountMeta: getCloudAccountMeta,
+    getSessionMode: getSessionMode,
+    getActiveUid: getActiveUid,
+    getNamespacePrefix: getNamespacePrefix,
+    getScopedKey: getScopedKey,
+    clearCloudCacheForUid: clearCloudCacheForUid,
+    clearAllSessionRestoreKeys: clearAllSessionRestoreKeys,
+    registerCleanupListener: registerCleanupListener,
+    runAllCleanupListeners: runAllCleanupListeners,
+    hasActiveFirebaseUser: hasActiveFirebaseUser,
+    readActiveScopedState: readActiveScopedState,
+    writeActiveScopedState: writeActiveScopedState,
+    readSmartCoachFor: readSmartCoachFor,
+    writeSmartCoachFor: writeSmartCoachFor,
     saveSession: saveSession,
     getSession: getSession,
     clearSession: clearSession,

@@ -245,6 +245,9 @@
     }
 
     global.addEventListener('beforeunload', clearAllListeners);
+    if (Auth && typeof Auth.registerCleanupListener === 'function') {
+      Auth.registerCleanupListener(clearAllListeners);
+    }
   }
 
   function boot() {

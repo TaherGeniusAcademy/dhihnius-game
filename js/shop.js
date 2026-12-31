@@ -6,8 +6,25 @@
 (function (global) {
   'use strict';
 
-  const STORAGE_KEY = 'mulAcademy_state_v2';
+  const LEGACY_STORAGE_KEY = 'mulAcademy_state_v2';
   const LEGACY_KEY = 'mulAcademy_state_v1';
+
+  function getAuthRef() {
+    return global.DhihniusAuth || null;
+  }
+
+  function getStorageKey() {
+    const auth = getAuthRef();
+    if (auth && typeof auth.getScopedKey === 'function') {
+      return auth.getScopedKey('state_v2');
+    }
+    return 'dhihnius_local_state_v2';
+  }
+
+  function isCloudSessionActive() {
+    const auth = getAuthRef();
+    return Boolean(auth && typeof auth.getSessionMode === 'function' && auth.getSessionMode() === 'cloud');
+  }
 
   const RARITY_LABELS = {
     common: 'عادي',
@@ -295,7 +312,12 @@
 
   function loadState() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
+      const activeKey = getStorageKey();
+      let raw = localStorage.getItem(activeKey);
+      // One-time legacy read fallback ONLY for Local mode — NEVER leak Local data into Cloud mode!
+      if (!raw && !isCloudSessionActive()) {
+        raw = localStorage.getItem(LEGACY_STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
+      }
       if (!raw) return createDefaultState();
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') {
@@ -318,8 +340,16 @@
 
   function saveState() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const auth = getAuthRef();
+      if (isCloudSessionActive() && (!auth || !auth.getActiveUid())) return;
+      localStorage.setItem(getStorageKey(), JSON.stringify(state));
     } catch (e) {}
+  }
+
+  function reloadForSession() {
+    state = createDefaultState();
+    state = loadState();
+    return state;
   }
 
   function getActiveProfile() {
@@ -415,6 +445,8 @@
     getProfiles: function () { return state.profiles; },
     getActiveProfile: getActiveProfile,
     saveState: saveState,
+    reloadForSession: reloadForSession,
+    getStorageKey: getStorageKey,
 
     setActiveProfile: function (id) {
       if (state.profiles.some(function (p) { return p.id === id; })) {

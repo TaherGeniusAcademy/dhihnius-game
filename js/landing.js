@@ -405,13 +405,10 @@
     $('tab-cloud').addEventListener('click', function () { switchAuthMode('cloud'); });
     $('tab-local').addEventListener('click', function () { switchAuthMode('local'); });
 
-    // Cloud Google Sign-In (auto-upgrades existing local student profile + blocking server-first role guard!)
+    // Cloud Google Sign-In (STRICT isolation — ZERO implicit local-to-cloud auto-merge!)
     $('btn-cloud-google').addEventListener('click', function () {
-      const localStu = selectedRole === 'student' && Auth.findAutoUpgradeLocalStudent
-        ? Auth.findAutoUpgradeLocalStudent(selectedProfileId)
-        : null;
       setStatusBanner(I18n.t('role_checking_msg'), '');
-      Auth.cloudGoogleSignIn(selectedRole, localStu).then(function (res) {
+      Auth.cloudGoogleSignIn(selectedRole).then(function (res) {
         if (res.ok && res.role === selectedRole) {
           setStatusBanner(res.message, '');
           showToast(res.message, 'success');
@@ -426,14 +423,11 @@
       });
     });
 
-    // Cloud Email Login (auto-upgrades existing local student profile + blocking server-first role guard!)
+    // Cloud Email Login (STRICT isolation — ZERO implicit local-to-cloud auto-merge!)
     $('cloud-auth-form').addEventListener('submit', function (e) {
       e.preventDefault();
-      const localStu = selectedRole === 'student' && Auth.findAutoUpgradeLocalStudent
-        ? Auth.findAutoUpgradeLocalStudent(selectedProfileId)
-        : null;
       setStatusBanner(I18n.t('role_checking_msg'), '');
-      Auth.cloudEmailAuth('login', $('cloud-email').value, $('cloud-password').value, selectedRole, localStu).then(function (res) {
+      Auth.cloudEmailAuth('login', $('cloud-email').value, $('cloud-password').value, selectedRole).then(function (res) {
         if (res.ok && res.role === selectedRole) {
           setStatusBanner(res.message, '');
           showToast(res.message, 'success');
@@ -448,13 +442,10 @@
       });
     });
 
-    // Cloud Email Sign Up (auto-upgrades existing local student profile + blocking server-first role guard!)
+    // Cloud Email Sign Up (STRICT isolation — ZERO implicit local-to-cloud auto-merge!)
     $('btn-cloud-signup').addEventListener('click', function () {
-      const localStu = selectedRole === 'student' && Auth.findAutoUpgradeLocalStudent
-        ? Auth.findAutoUpgradeLocalStudent(selectedProfileId)
-        : null;
       setStatusBanner(I18n.t('role_checking_msg'), '');
-      Auth.cloudEmailAuth('register', $('cloud-email').value, $('cloud-password').value, selectedRole, localStu).then(function (res) {
+      Auth.cloudEmailAuth('register', $('cloud-email').value, $('cloud-password').value, selectedRole).then(function (res) {
         if (res.ok && res.role === selectedRole) {
           setStatusBanner(res.message, '');
           showToast(res.message, 'success');
