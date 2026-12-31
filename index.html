@@ -15,7 +15,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
   <!-- Ultra-lightweight standalone styles (ZERO Three.js or MediaPipe Pose!) -->
-  <link rel="stylesheet" href="landing.css?v=20261231j" />
+  <link rel="stylesheet" href="landing.css?v=20261231n" />
 </head>
 <body data-page-title-key="doc_title_landing">
   <!-- Global Toast Container -->
@@ -29,6 +29,12 @@
       </div>
 
       <div class="topbar-actions">
+        <!-- About Seraidi Button -->
+        <button type="button" id="btn-about-seraidi" class="topbar-pill-btn seraidi-pill-btn" aria-haspopup="dialog" aria-controls="modal-about-seraidi">
+          <span aria-hidden="true">🏔️</span>
+          <span data-i18n="seraidi_btn">نبذة عن سرايدي</span>
+        </button>
+
         <!-- 6-Theme Selector -->
         <div class="theme-switcher-wrap">
           <button type="button" id="landing-theme-btn" class="topbar-pill-btn theme-pill-btn" data-i18n-title="theme_title" aria-label="Theme">
@@ -419,6 +425,82 @@
     </div>
   </div>
 
+  <!-- About Seraidi Info Modal (7 Languages + RTL/LTR) -->
+  <div id="modal-about-seraidi" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="seraidi-modal-title">
+    <div id="seraidi-modal-card" class="seraidi-modal-card">
+      <div class="seraidi-modal-head">
+        <h3 id="seraidi-modal-title" data-i18n="seraidi_title">بلدية سرايدي — جبل الإيدوغ (ولاية عنابة، الجزائر)</h3>
+        <button type="button" id="btn-close-seraidi" class="sec-close-btn" aria-label="Close">×</button>
+      </div>
+
+      <div class="seraidi-hero-frame">
+        <img
+          src="seraidi.jpeg"
+          alt="Seraidi — Edough Mountain, Annaba, Algeria"
+          class="seraidi-hero-img"
+          onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+        />
+        <div class="seraidi-img-fallback hidden">🏔️ <span data-i18n="seraidi_title">بلدية سرايدي — جبل الإيدوغ (ولاية عنابة، الجزائر)</span></div>
+      </div>
+
+      <p class="seraidi-desc" data-i18n="seraidi_desc">
+        تقع بلدية سرايدي في أعالي جبال الإيدوغ بولاية عنابة، على ارتفاع شاهق يطلّ مباشرةً على البحر الأبيض المتوسط وخليج عنابة، مما يمنحها طابعاً جبلياً ساحلياً فريداً. تشتهر بغاباتها الكثيفة من أشجار الفلين والبلوط، وهوائها النقي، ومناخها المعتدل صيفاً والبارد شتاءً.
+      </p>
+
+      <div class="seraidi-stats-grid">
+        <div class="seraidi-stat-card">
+          <span class="seraidi-stat-icon" aria-hidden="true">📍</span>
+          <div class="seraidi-stat-body">
+            <small data-i18n="seraidi_stat_wilaya_lbl">الولاية</small>
+            <strong data-i18n="seraidi_stat_wilaya_val">عنابة (23)، الجزائر</strong>
+          </div>
+        </div>
+        <div class="seraidi-stat-card">
+          <span class="seraidi-stat-icon" aria-hidden="true">⛰️</span>
+          <div class="seraidi-stat-body">
+            <small data-i18n="seraidi_stat_alt_lbl">الارتفاع عن سطح البحر</small>
+            <strong data-i18n="seraidi_stat_alt_val">حوالي 850 م (قمة الإيدوغ &gt; 1000 م)</strong>
+          </div>
+        </div>
+        <div class="seraidi-stat-card">
+          <span class="seraidi-stat-icon" aria-hidden="true">🚗</span>
+          <div class="seraidi-stat-body">
+            <small data-i18n="seraidi_stat_dist_lbl">البعد عن عنابة</small>
+            <strong data-i18n="seraidi_stat_dist_val">حوالي 13 كم</strong>
+          </div>
+        </div>
+        <div class="seraidi-stat-card">
+          <span class="seraidi-stat-icon" aria-hidden="true">📐</span>
+          <div class="seraidi-stat-body">
+            <small data-i18n="seraidi_stat_area_lbl">المساحة</small>
+            <strong data-i18n="seraidi_stat_area_val">حوالي 139 كم²</strong>
+          </div>
+        </div>
+        <div class="seraidi-stat-card">
+          <span class="seraidi-stat-icon" aria-hidden="true">👥</span>
+          <div class="seraidi-stat-body">
+            <small data-i18n="seraidi_stat_pop_lbl">عدد السكان</small>
+            <strong data-i18n="seraidi_stat_pop_val">نحو 8,000 نسمة تقريباً</strong>
+          </div>
+        </div>
+        <div class="seraidi-stat-card">
+          <span class="seraidi-stat-icon" aria-hidden="true">🌤️</span>
+          <div class="seraidi-stat-body">
+            <small data-i18n="seraidi_stat_climate_lbl">الطابع المناخي</small>
+            <strong data-i18n="seraidi_stat_climate_val">متوسطي جبلي (معتدل صيفاً، بارد وممطر شتاءً)</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="seraidi-tags-row">
+        <span class="seraidi-tag-chip">🏔️ <span data-i18n="seraidi_tag_1">جبال الإيدوغ</span></span>
+        <span class="seraidi-tag-chip">🌊 <span data-i18n="seraidi_tag_2">إطلالة على البحر</span></span>
+        <span class="seraidi-tag-chip">🌳 <span data-i18n="seraidi_tag_3">غابات الفلين</span></span>
+        <span class="seraidi-tag-chip">🏘️ <span data-i18n="seraidi_tag_4">حي إيدوغ</span></span>
+      </div>
+    </div>
+  </div>
+
   <!-- Firebase Compat SDK (Auth + Firestore) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js" defer></script>
@@ -426,10 +508,10 @@
 
   <!-- Only lightweight i18n, vault, TTL guard, auth, and landing scripts (NO Three.js / MediaPipe!) -->
   <script src="js/i18n.js?v=20261231j" defer></script>
-  <script src="js/i18n_v2.js?v=20261231l" defer></script>
+  <script src="js/i18n_v2.js?v=20261231n" defer></script>
   <script src="js/dns_vault.js?v=20261231e" defer></script>
   <script src="js/cloud_ttl_guard.js?v=20261231e" defer></script>
   <script src="js/auth.js?v=20261231h" defer></script>
-  <script src="js/landing.js?v=20261231j" defer></script>
+  <script src="js/landing.js?v=20261231n" defer></script>
 </body>
 </html>

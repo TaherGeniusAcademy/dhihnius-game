@@ -716,6 +716,33 @@
       Auth.redirectToGame();
     });
 
+    // About Seraidi Info Modal (open, close X, outside click, Escape)
+    const seraidiModal = $('modal-about-seraidi');
+    const seraidiOpenBtn = $('btn-about-seraidi');
+    const seraidiCloseBtn = $('btn-close-seraidi');
+    function openSeraidiModal() {
+      if (!seraidiModal) return;
+      seraidiModal.classList.remove('hidden');
+      if (seraidiCloseBtn) seraidiCloseBtn.focus();
+    }
+    function closeSeraidiModal() {
+      if (!seraidiModal || seraidiModal.classList.contains('hidden')) return;
+      seraidiModal.classList.add('hidden');
+      if (seraidiOpenBtn) seraidiOpenBtn.focus();
+    }
+    if (seraidiOpenBtn) seraidiOpenBtn.addEventListener('click', openSeraidiModal);
+    if (seraidiCloseBtn) seraidiCloseBtn.addEventListener('click', closeSeraidiModal);
+    if (seraidiModal) {
+      seraidiModal.addEventListener('click', function (e) {
+        if (e.target === seraidiModal) closeSeraidiModal();
+      });
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && seraidiModal && !seraidiModal.classList.contains('hidden')) {
+        closeSeraidiModal();
+      }
+    });
+
     // Re-render dynamic elements whenever language changes
     I18n.onChange(function () {
       renderThemeMenu();
