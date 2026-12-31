@@ -1698,4 +1698,43 @@
       msg_err_send: '⚠️ Mesaj gönderilemedi — bağlantınızı kontrol edin.'
     }
   });
+
+  // Extension 4: Reverse Operations Mode (7 langs)
+  I18n.registerTranslations({
+    ar: {
+      rev_mode_pill: '🔄 عكسي',
+      rev_mode_hint: 'تحدّي العمليات العكسية (النتيجة ← العملية)',
+      rev_prompt_label: 'اختر العملية التي تساوي:'
+    },
+    en: {
+      rev_mode_pill: '🔄 Reverse',
+      rev_mode_hint: 'Reverse Operations (Result → Expression)',
+      rev_prompt_label: 'Choose the expression equal to:'
+    },
+    fr: {
+      rev_mode_pill: '🔄 Inversé',
+      rev_mode_hint: 'Opérations inversées (Résultat → Calcul)',
+      rev_prompt_label: 'Choisis le calcul égal à :'
+    },
+    de: {
+      rev_mode_pill: '🔄 Umgekehrt',
+      rev_mode_hint: 'Umkehrmodus (Ergebnis → Aufgabe)',
+      rev_prompt_label: 'Wähle die Aufgabe gleich:'
+    },
+    ja: {
+      rev_mode_pill: '🔄 逆向き',
+      rev_mode_hint: '逆モード（答え → 式）',
+      rev_prompt_label: '答えが次の数になる式を選んで:'
+    },
+    zh: {
+      rev_mode_pill: '🔄 反向模式',
+      rev_mode_hint: '反向运算（结果 → 算式）',
+      rev_prompt_label: '选择结果等于以下的算式：'
+    },
+    tr: {
+      rev_mode_pill: '🔄 Ters',
+      rev_mode_hint: 'Ters İşlem Modu (Sonuç → İşlem)',
+      rev_prompt_label: 'Sonucu şuna eşit işlemi seç:'
+    }
+  });
 })(window);

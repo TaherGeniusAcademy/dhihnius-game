@@ -34,6 +34,7 @@
   }
   let pendingDnsRaw = null;
   let pendingDnsDecrypted = null;
+  let latestGlobalVisitors = [];
 
   function escHtml(s) {
     return String(s == null ? '' : s)
@@ -186,8 +187,9 @@
 
   function renderVisitedCountries(list) {
     const wrap = $('visited-countries-list');
-    if (!wrap || !I18n.getVisitedCountries) return;
-    const items = (Array.isArray(list) && list.length > 0) ? list : I18n.getVisitedCountries();
+    if (!wrap || !I18n) return;
+    if (Array.isArray(list)) latestGlobalVisitors = list;
+    const items = latestGlobalVisitors;
     wrap.innerHTML = items.map(function (entry) {
       const code = String(entry.code || '').toUpperCase();
       const lower = code.toLowerCase();
@@ -751,10 +753,9 @@
       });
     }
 
-    // Non-blocking single geo-IP lookup: updates Visited Countries (shared Firestore atomic increment) + auto-language
+    // Non-blocking single geo-IP lookup: increments shared Firestore stats/visitors (single source of truth!)
     if (I18n.detectGeoAndLanguage) {
       I18n.detectGeoAndLanguage(function (updatedCountries, detectedCode) {
-        renderVisitedCountries(updatedCountries);
         if (detectedCode && Auth && typeof Auth.incrementGlobalVisitorCountry === 'function') {
           Auth.incrementGlobalVisitorCountry(detectedCode);
         }

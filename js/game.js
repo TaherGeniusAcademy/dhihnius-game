@@ -78,6 +78,114 @@
     return pool.slice(0, count);
   }
 
+  function formatExprLabel(op, a, b) {
+    const sym = op === 'mul' ? '×' : (op === 'add' ? '+' : (op === 'sub' ? '−' : '÷'));
+    return a + ' ' + sym + ' ' + b;
+  }
+
+  function buildReverseOptions(prob, isCamera) {
+    const target = prob.answer;
+    const optionCount = isCamera ? 2 : 4;
+    const op = prob.op;
+    const exprs = [];
+    const seenLabels = new Set();
+
+    function addExpr(a, b, val, isCorrect) {
+      const lbl = formatExprLabel(op, a, b);
+      if (seenLabels.has(lbl)) return false;
+      seenLabels.add(lbl);
+      exprs.push({ a: a, b: b, value: val, label: lbl, isCorrect: Boolean(isCorrect) });
+      return true;
+    }
+
+    function makeValidPair() {
+      if (op === 'mul') {
+        const pairs = [];
+        for (let x = 1; x <= 10; x++) {
+          if (target % x === 0) {
+            const y = target / x;
+            if (y >= 1 && y <= 10) pairs.push([x, y]);
+          }
+        }
+        return pairs;
+      }
+      if (op === 'add') {
+        const pairs = [];
+        for (let x = 1; x <= 10; x++) {
+          const y = target - x;
+          if (y >= 1 && y <= 10) pairs.push([x, y]);
+        }
+        return pairs;
+      }
+      if (op === 'sub') {
+        const pairs = [];
+        for (let y = 1; y <= 10; y++) {
+          const x = target + y;
+          if (x <= 20) pairs.push([x, y]);
+        }
+        return pairs;
+      }
+      // div
+      const pairs = [];
+      for (let y = 1; y <= 10; y++) {
+        const x = target * y;
+        if (x <= 100) pairs.push([x, y]);
+      }
+      return pairs;
+    }
+
+    // Add primary correct expression
+    addExpr(prob.a, prob.b, target, true);
+
+    // Camera mode strictly allows 1 or AT MOST 2 correct expressions (never > 2, never 0)
+    if (isCamera && Math.random() < 0.45) {
+      const altPairs = shuffle(makeValidPair());
+      for (let i = 0; i < altPairs.length; i++) {
+        if (addExpr(altPairs[i][0], altPairs[i][1], target, true)) break;
+      }
+    }
+
+    // Fill remaining slots with distractors evaluating to DIFFERENT numbers close to target!
+    const distVals = generateDistractors(prob, 12);
+    let di = 0, guard = 0;
+    while (exprs.length < optionCount && guard < 80) {
+      guard++;
+      const wantVal = distVals[di % distVals.length];
+      di++;
+      if (!wantVal || wantVal === target) continue;
+      let a = 1, b = 1, ok = false;
+      if (op === 'mul') {
+        for (let x = 2; x <= 10; x++) {
+          if (wantVal % x === 0 && (wantVal / x) >= 1 && (wantVal / x) <= 10) {
+            a = x; b = wantVal / x; ok = true; break;
+          }
+        }
+        if (!ok) {
+          a = randInt(2, 10); b = randInt(1, 10);
+          if (a * b === target) continue;
+          addExpr(a, b, a * b, false); continue;
+        }
+      } else if (op === 'add') {
+        a = Math.max(1, Math.min(10, Math.floor(wantVal / 2)));
+        b = wantVal - a;
+        if (b < 1 || b > 10 || a + b === target) continue;
+        ok = true;
+      } else if (op === 'sub') {
+        b = randInt(1, 10);
+        a = wantVal + b;
+        if (a > 20 || a - b === target) continue;
+        ok = true;
+      } else {
+        b = randInt(1, 10);
+        a = wantVal * b;
+        if (a > 100 || Math.round(a / b) === target) continue;
+        ok = true;
+      }
+      if (ok) addExpr(a, b, wantVal, false);
+    }
+    return shuffle(exprs.slice(0, optionCount));
+  }
+
   function pickWeightedMistake(tableFilter) {
     const list = global.MulAcademy.Shop.getMistakesList(tableFilter);
     if (!list || list.length === 0) return null;
@@ -194,6 +302,7 @@
         duration: duration,
         untimed: !!opts.untimed,
         controlMode: opts.controlMode || 'mouse',
+        reverseMode: Boolean(opts.reverseMode),
         isDailyChallenge: Boolean(opts.isDailyChallenge),
         totalResponseMs: 0,
         remaining: duration,
@@ -229,7 +338,18 @@
       } while (key === session.lastFactKey && guard < 12);
 
       session.lastFactKey = key;
-      prob.options = shuffle([prob.answer].concat(generateDistractors(prob, optionCount - 1)));
+      const isCam = session.controlMode === 'camera';
+      prob.reverseMode = Boolean(session.reverseMode);
+      if (prob.reverseMode) {
+        const revList = buildReverseOptions(prob, isCam);
+        prob.reverseOptions = revList;
+        prob.options = revList.map(function (r) { return r.value; });
+        prob.optionLabels = revList.map(function (r) { return r.label; });
+      } else {
+        prob.options = shuffle([prob.answer].concat(generateDistractors(prob, optionCount - 1)));
+        prob.optionLabels = null;
+        prob.reverseOptions = null;
+      }
       session.currentProblem = prob;
       return prob;
     },

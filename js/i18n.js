@@ -4477,13 +4477,7 @@
   const LANG_MANUAL_KEY = 'dhihnius_lang_manual';
   const VISITED_KEY = 'dhihnius_visited_countries_v1';
   const SESSION_GEO_KEY = 'dhihnius_geo_counted_session';
-  const DEFAULT_COUNTRIES = [
-    { code: 'DZ', count: 1 },
-    { code: 'FR', count: 1 },
-    { code: 'DE', count: 1 },
-    { code: 'US', count: 1 },
-    { code: 'TN', count: 1 }
-  ];
+  const DEFAULT_COUNTRIES = [];
 
   const COUNTRY_AR_SET = ['DZ','TN','MA','EG','SA','AE','QA','KW','OM','BH','JO','LB','IQ','SY','PS','YE','SD','LY','MR','SO','DJ','KM'];
   const COUNTRY_FR_SET = ['FR','BE','CH','CA','SN','CI','ML','BF','NE','TG','BJ','GN','GA','CG','CD','CM','MG','LU','MC'];

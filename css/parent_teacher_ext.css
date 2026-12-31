@@ -449,6 +449,32 @@
   .t-nav-tabs.cols-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* ---------- Parent Settings Modal Scroll Structure ---------- */
+.p-settings-card {
+  padding: 0 !important;
+  overflow: hidden !important;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+}
+.p-settings-card .t-modal-head {
+  position: sticky;
+  top: 0;
+  margin: 0 !important;
+  padding: 15px 20px !important;
+  background: var(--t-surface);
+  flex-shrink: 0;
+  z-index: 3;
+}
+.t-modal-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 /* ---------- RTL/LTR-Safe Password Eye Toggle & Child Management ---------- */
 .pwd-wrap {
   position: relative;
@@ -460,8 +486,8 @@
 .pwd-wrap input[type="text"],
 .pwd-wrap input {
   width: 100%;
-  padding-inline-end: 48px !important;
-  padding-inline-start: 14px !important;
+  padding-left: 52px !important;
+  padding-right: 52px !important;
 }
 .pwd-wrap .pwd-eye,
 .pwd-eye {
@@ -482,6 +508,8 @@
   font-size: 1rem;
   line-height: 1;
 }
+html[dir="rtl"] .pwd-wrap .pwd-eye { left: 10px !important; right: auto !important; }
+html[dir="ltr"] .pwd-wrap .pwd-eye { right: 10px !important; left: auto !important; }
 .pwd-wrap .pwd-eye:hover,
 .pwd-eye:hover { background: rgba(100, 116, 139, 0.14); }
 

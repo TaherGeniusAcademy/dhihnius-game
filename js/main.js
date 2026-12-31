@@ -33,6 +33,9 @@
   let classAssignments = [];
   let activeAssignmentId = null;
   let visitorStatsUnsub = null;
+  let latestGlobalVisitors = [];
+  let soloReverseMode = false;
+  try { soloReverseMode = localStorage.getItem('dhihnius_reverse_mode') === '1'; } catch (e) {}
   let fitReps = { hands: 0, legs: 0 };
   const Coach = global.DhihniusCoach || null;
   const SmartCoach = global.SmartCoach || null;
@@ -594,10 +597,11 @@
       .replace(/'/g, '&#39;');
   }
 
-  function renderGameVisitedCountries() {
+  function renderGameVisitedCountries(globalList) {
     const wrap = $('game-visited-countries-list');
-    if (!wrap || !I18n || !I18n.getVisitedCountries) return;
-    const items = I18n.getVisitedCountries();
+    if (!wrap || !I18n) return;
+    if (Array.isArray(globalList)) latestGlobalVisitors = globalList;
+    const items = latestGlobalVisitors;
     wrap.innerHTML = items.map(function (entry) {
       const code = String(entry.code || '').toUpperCase();
       const lower = code.toLowerCase();
@@ -2042,6 +2046,15 @@
           onNumbers: function (nums) {
             if (!currentSession || !currentSession.running || currentSession.locked || !currentSession.currentProblem) return false;
             const opts = currentSession.currentProblem.options || [];
+            if (currentSession.currentProblem.reverseMode) {
+              for (let i = 0; i < nums.length; i++) {
+                const n = Number(nums[i]);
+                if (n >= 1 && n <= opts.length) {
+                  handleAnswerSelection(opts[n - 1], n - 1);
+                  return currentSession.lastFactKey || String(n);
+                }
+              }
+            }
             for (let i = 0; i < nums.length; i++) {
               const matchIdx = opts.indexOf(Number(nums[i]));
               if (matchIdx !== -1) {
@@ -2224,8 +2237,8 @@
     if (!currentSession || !currentSession.running) return;
     let prob = GameEngine.nextProblem(currentSession);
 
-    // Prioritize due Spaced Repetition facts from SmartCoach in Solo mode (~35% chance)
-    if (SmartCoach && currentSession.mode === 'solo' && Math.random() < 0.35) {
+    // Skip SmartCoach spaced-repetition override when in Reverse Mode so options stay valid reverse expressions
+    if (!currentSession.reverseMode && SmartCoach && currentSession.mode === 'solo' && Math.random() < 0.35) {
       const profile = Shop.getActiveProfile();
       if (profile && !profile.isVirtual) {
         const due = SmartCoach.getNextSpacedQuestion(profile.id, currentSession.operation);
@@ -2265,34 +2278,61 @@
     currentSession.locked = false;
     currentProblemShownAt = performance.now();
 
-    $('prob-a').textContent = String(prob.a);
-    $('prob-op').textContent = prob.symbol;
-    $('prob-b').textContent = String(prob.b);
+    const isRev = Boolean(prob.reverseMode && Array.isArray(prob.optionLabels));
+    const revLbl = $('prob-reverse-label');
+    const eqEl = document.querySelector('#problem-card .eq');
+    const qmEl = document.querySelector('#problem-card .qmark');
+    if (revLbl) revLbl.classList.toggle('hidden', !isRev);
+    if (isRev) {
+      $('prob-a').textContent = String(prob.answer);
+      $('prob-op').textContent = '';
+      $('prob-b').textContent = '';
+      if (eqEl) eqEl.classList.add('hidden');
+      if (qmEl) qmEl.classList.add('hidden');
+    } else {
+      $('prob-a').textContent = String(prob.a);
+      $('prob-op').textContent = prob.symbol;
+      $('prob-b').textContent = String(prob.b);
+      if (eqEl) eqEl.classList.remove('hidden');
+      if (qmEl) qmEl.classList.remove('hidden');
+    }
     $('smart-recall-badge').classList.toggle('hidden', !prob.isRecall);
 
     const pCard = $('problem-card');
     pCard.classList.remove('pop'); void pCard.offsetWidth; pCard.classList.add('pop');
     hideHugeEquation();
 
-    // Speak each new equation immediately in Arabic (Google TTS with Web Speech fallback)
-    Sound.speakEquation(prob.a, prob.symbol, prob.b);
+    // Speak each new equation (or target number in reverse mode)
+    if (!isRev) Sound.speakEquation(prob.a, prob.symbol, prob.b);
 
     if (currentSession.controlMode === 'mouse' || currentSession.controlMode === 'voice') {
       document.querySelectorAll('#arena-mouse .answer-card').forEach(function (card, idx) {
         card.classList.remove('correct-state', 'wrong-state', 'dimmed');
+        card.classList.toggle('rev-expr', isRev);
         card.disabled = false;
-        card.querySelector('.ans-val').textContent = String(prob.options[idx]);
+        const valEl = card.querySelector('.ans-val');
+        if (valEl) {
+          valEl.textContent = isRev ? String(prob.optionLabels[idx] || '') : String(prob.options[idx]);
+          if (isRev) valEl.setAttribute('dir', 'ltr');
+          else valEl.removeAttribute('dir');
+        }
       });
       if (VoiceAnswer) VoiceAnswer.resetForProblem('');
     } else if (currentSession.controlMode === 'fitness') {
       ['top-left', 'top-right', 'bottom-left', 'bottom-right'].forEach(function (z, idx) {
-        if ($('fit-val-' + z)) $('fit-val-' + z).textContent = String(prob.options[idx]);
+        const fel = $('fit-val-' + z);
+        if (fel) {
+          fel.textContent = isRev ? String(prob.optionLabels[idx] || '') : String(prob.options[idx]);
+          fel.classList.toggle('rev-expr', isRev);
+        }
         if ($('fit-card-' + z)) $('fit-card-' + z).classList.remove('correct-state', 'wrong-state', 'targeting');
         if ($('fit-prog-' + z)) $('fit-prog-' + z).style.width = '0%';
       });
     } else {
-      $('cam-val-left').textContent = String(prob.options[0]);
-      $('cam-val-right').textContent = String(prob.options[1]);
+      $('cam-val-left').textContent = isRev ? String(prob.optionLabels[0] || '') : String(prob.options[0]);
+      $('cam-val-right').textContent = isRev ? String(prob.optionLabels[1] || '') : String(prob.options[1]);
+      $('cam-val-left').classList.toggle('rev-expr', isRev);
+      $('cam-val-right').classList.toggle('rev-expr', isRev);
       $('cam-card-left').classList.remove('correct-state', 'wrong-state', 'targeting');
       $('cam-card-right').classList.remove('correct-state', 'wrong-state', 'targeting');
       updateCamRing('left', 0); updateCamRing('right', 0);
@@ -2581,6 +2621,7 @@
       duration: Math.max(10, Math.min(300, Number(duration) || 45)),
       untimed: Boolean(untimed),
       controlMode: soloConfig.control,
+      reverseMode: Boolean(soloReverseMode),
       isDailyChallenge: Boolean(isDailyChallenge)
     });
   }
@@ -3944,8 +3985,22 @@
     }
 
     // Strict Server-First Role Guard + Live Parent Request Listener + Global Visitor Stats + State Restore
+    // Reverse Operations Mode toggle pill (persisted device-globally)
+    const revBtn = $('btn-solo-reverse-mode');
+    if (revBtn) {
+      revBtn.classList.toggle('active', soloReverseMode);
+      revBtn.setAttribute('aria-pressed', String(soloReverseMode));
+      revBtn.addEventListener('click', function () {
+        soloReverseMode = !soloReverseMode;
+        try { localStorage.setItem('dhihnius_reverse_mode', soloReverseMode ? '1' : '0'); } catch (e) {}
+        revBtn.classList.toggle('active', soloReverseMode);
+        revBtn.setAttribute('aria-pressed', String(soloReverseMode));
+        if (Sound && Sound.click) Sound.click();
+      });
+    }
+
     if (Auth && typeof Auth.subscribeVisitorStats === 'function') {
-      visitorStatsUnsub = Auth.subscribeVisitorStats(function () { renderGameVisitedCountries(); });
+      visitorStatsUnsub = Auth.subscribeVisitorStats(function (globalList) { renderGameVisitedCountries(globalList); });
     }
     if (StateRestore) {
       StateRestore.bindScrollTracking('game');

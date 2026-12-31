@@ -1274,8 +1274,8 @@ html[dir="rtl"] .pwd-checkbox:checked + .pwd-toggle-slider::after {
 
 .pwd-input-wrap input {
   width: 100%;
-  padding-inline-end: 48px !important;
-  padding-inline-start: 14px !important;
+  padding-left: 52px !important;
+  padding-right: 52px !important;
 }
 
 .pwd-eye-btn {

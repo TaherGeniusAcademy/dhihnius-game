@@ -840,6 +840,9 @@
     if ($('btn-p-logout')) {
       $('btn-p-logout').addEventListener('click', function () { clearAllListeners(); if (Auth) Auth.logoutToEntry(); });
     }
+    if ($('btn-p-modal-logout')) {
+      $('btn-p-modal-logout').addEventListener('click', function () { clearAllListeners(); if (Auth) Auth.logoutToEntry(); });
+    }
     if ($('p-link-form')) {
       $('p-link-form').addEventListener('submit', function (e) {
         e.preventDefault();

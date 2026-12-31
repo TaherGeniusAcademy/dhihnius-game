@@ -6203,8 +6203,8 @@ html, body {
 
 .pwd-input-wrap input {
   width: 100%;
-  padding-inline-end: 48px !important;
-  padding-inline-start: 14px !important;
+  padding-left: 52px !important;
+  padding-right: 52px !important;
 }
 
 .pwd-eye-btn {
@@ -6588,4 +6588,41 @@ a.teacher-action-card *,
   pointer-events: none;
   z-index: 10090;
   animation: dhConfettiFall 900ms cubic-bezier(.22, .61, .36, 1) forwards;
+}
+
+/* ---------- Reverse Operations Mode UI ---------- */
+.prob-reverse-label {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--primary);
+  margin-bottom: 4px;
+}
+.answer-card.rev-expr .ans-val,
+.cam-choice-val.rev-expr,
+.fit-choice-val.rev-expr {
+  font-size: clamp(1.15rem, 2.3vw, 1.55rem);
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}
+.rev-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 900;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.rev-toggle-pill.active {
+  background: linear-gradient(135deg, #4f46e5, #0ea5e9);
+  border-color: #4f46e5;
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.25);
 }
