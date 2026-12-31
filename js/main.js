@@ -1848,16 +1848,28 @@
     else if (category === 'dances') override.dance = item.id;
     else if (category === 'stages') override.stage = item.id;
     else if (category === 'accessories') override.accessory = item.id;
+    else if (category === 'effects') override.effect = item.id;
+    else if (category === 'frames') override.frame = item.id;
 
     previewState = { category: category, item: item, override: override };
     if (category === 'dances') Shop.trackDanceTried(item.id);
 
-    if (activeStage) {
-      activeStage.updateConfig(Shop.getEquippedConfig(override));
-      if (category === 'dances' && activeStage.setLoopDance) activeStage.setLoopDance(item.id);
-      else { if (activeStage.setLoopDance) activeStage.setLoopDance(null); activeStage.playBurst(); }
+    if (activeStage && activeStageMountId === 'shop-stage-mount') {
+      try {
+        activeStage.updateConfig(Shop.getEquippedConfig(override));
+        if (category === 'dances') {
+          if (activeStage.setLoopDance) activeStage.setLoopDance(item.id);
+          if (activeStage.playDance) activeStage.playDance(item.id);
+        } else {
+          if (activeStage.setLoopDance) activeStage.setLoopDance(null);
+          if (activeStage.playBurst) activeStage.playBurst();
+        }
+      } catch (err) {
+        console.warn('[SHOP PREVIEW] err:', err);
+      }
     }
-    Sound.click();
+    if (category === 'effects' && item.id === 'fx-chime-pro' && Sound && Sound.streak) Sound.streak();
+    else if (Sound && Sound.click) Sound.click();
     renderShop();
   }
 

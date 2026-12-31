@@ -564,6 +564,32 @@
           pose.rot = Math.sin(p * 0.6) * 0.22;
           pose.lArm = -1.6; pose.rArm = 1.6;
           break;
+        case 'victory-flip':
+          pose.ty = -Math.abs(Math.sin(p * 0.7)) * 78;
+          pose.rot = (p * 1.45) % (Math.PI * 2);
+          pose.lArm = -2.6; pose.rArm = 2.6;
+          break;
+        case 'breakdance-spin':
+          pose.ty = -Math.abs(Math.sin(p * 1.25)) * 22;
+          pose.flip = Math.cos(p * 1.8);
+          if (Math.abs(pose.flip) < 0.22) pose.flip = pose.flip >= 0 ? 0.22 : -0.22;
+          pose.rot = Math.sin(p * 1.2) * 0.35;
+          pose.lArm = -2.7 + Math.sin(p * 2.5) * 0.6;
+          pose.rArm = 2.7 - Math.sin(p * 2.5) * 0.6;
+          break;
+        case 'crown-shuffle':
+          pose.tx = Math.sin(p * 1.1) * 44;
+          pose.ty = -Math.abs(Math.sin(p * 2.2)) * 24;
+          pose.lArm = -1.9 + Math.sin(p * 2.2) * 0.35;
+          pose.rArm = 2.5;
+          break;
+        case 'confetti-aura':
+          pose.ty = -Math.abs(Math.sin(p * 1.15)) * 52;
+          pose.flip = Math.cos(p * 1.0);
+          if (Math.abs(pose.flip) < 0.25) pose.flip = pose.flip >= 0 ? 0.25 : -0.25;
+          pose.lArm = -2.55; pose.rArm = 2.55;
+          pose.sy = 1 + Math.abs(Math.sin(p * 2.3)) * 0.08;
+          break;
         default:
           pose.ty = -Math.abs(Math.sin(p)) * 42;
           pose.lArm = -2.2; pose.rArm = 2.2;

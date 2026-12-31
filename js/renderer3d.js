@@ -896,6 +896,29 @@
           } else if (d === 'champion-bow') {
             bg.rotation.x = Math.abs(Math.sin(p * 0.6)) * 0.45;
             refs.leftArm.rotation.z = -1.6; refs.rightArm.rotation.z = 1.6;
+          } else if (d === 'victory-flip') {
+            bg.position.y = 0.28 + Math.abs(Math.sin(p * 0.7)) * 1.45;
+            bg.rotation.x = p * 1.45;
+            refs.leftArm.rotation.z = -2.6; refs.rightArm.rotation.z = 2.6;
+          } else if (d === 'breakdance-spin') {
+            bg.position.y = 0.14 + Math.abs(Math.sin(p * 1.4)) * 0.55;
+            bg.rotation.y = p * 2.6;
+            bg.rotation.z = Math.sin(p * 1.6) * 0.35;
+            refs.leftArm.rotation.z = -2.7; refs.rightArm.rotation.z = 2.7;
+          } else if (d === 'crown-shuffle') {
+            bg.position.x = Math.sin(p * 1.1) * 0.8;
+            bg.position.y = 0.12 + Math.abs(Math.sin(p * 2.2)) * 0.42;
+            bg.rotation.z = Math.sin(p * 1.1) * -0.14;
+            refs.leftArm.rotation.z = -1.9 + Math.sin(p * 2.2) * 0.35;
+            refs.rightArm.rotation.z = 2.5;
+          } else if (d === 'confetti-aura') {
+            bg.position.y = 0.2 + Math.abs(Math.sin(p * 1.2)) * 1.05;
+            bg.rotation.y = p * 1.6;
+            refs.leftArm.rotation.z = -2.55; refs.rightArm.rotation.z = 2.55;
+          } else {
+            bg.position.y = 0.14 + Math.abs(Math.sin(p * 1.15)) * 0.78;
+            bg.rotation.y = Math.sin(p * 0.9) * 0.5;
+            refs.leftArm.rotation.z = -2.25; refs.rightArm.rotation.z = 2.25;
           }
         } else if (state === 'angry') {
           bg.position.x = Math.sin(clock * 46) * 0.2;
