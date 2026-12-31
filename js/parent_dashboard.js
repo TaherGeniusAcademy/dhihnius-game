@@ -55,6 +55,8 @@
   var calUnsubs = [];
   var msgUnsub = null;
   var childrenData = {};
+  var childGoals = {};
+  var pendingUnlinkUid = null;
   var activeChildUid = null;
   var activeTab = 'overview';
   var calMode = 'month';
@@ -215,7 +217,7 @@
     var sw = $('p-child-switcher');
     var pills = $('p-child-pills');
     if (sw && pills) {
-      sw.classList.toggle('hidden', uids.length <= 1);
+      sw.classList.toggle('hidden', !hasKids);
       pills.innerHTML = uids.map(function (uid) {
         var d = childrenData[uid] || {};
         var nm = d.name || d.displayName || (d.profile && d.profile.name) || 'Child';
@@ -574,6 +576,70 @@
     }).catch(function () {});
   }
 
+  function renderManageChildrenList() {
+    var list = $('p-manage-children-list');
+    if (!list) return;
+    var uids = Object.keys(childrenData);
+    if (!uids.length) {
+      list.innerHTML = '<small style="color:var(--t-muted);font-weight:700;">' + esc(tr('p_children_empty')) + '</small>';
+      return;
+    }
+    list.innerHTML = uids.map(function (uid) {
+      var d = childrenData[uid] || {};
+      var nm = d.name || d.displayName || (d.profile && d.profile.name) || 'Child';
+      var col = (d.profile && d.profile.avatarColor) || '#2563eb';
+      var curGoal = Number(childGoals[uid] || 10);
+      var goalPills = [5, 10, 15].map(function (m) {
+        return '<button type="button" class="p-goal-pill' + (curGoal === m ? ' active' : '') + '" data-goal-uid="' + esc(uid) + '" data-goal-min="' + m + '">' + esc(tr('p_goal_min', { n: m })) + '</button>';
+      }).join('');
+      return '<div class="p-manage-row">' +
+        '<div class="p-manage-top">' +
+          '<span style="display:inline-flex;align-items:center;gap:8px;font-weight:900;"><span class="p-child-dot" style="background:' + esc(col) + '">' + esc(nm.slice(0, 1)) + '</span>' + esc(nm) + '</span>' +
+          '<button type="button" class="t-btn danger sm" data-unlink-uid="' + esc(uid) + '">' + esc(tr('p_unlink_btn')) + '</button>' +
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+          '<small style="color:var(--t-muted);font-weight:800;">' + esc(tr('p_goal_lbl')) + '</small>' +
+          '<div class="p-goal-pills">' + goalPills + '</div>' +
+        '</div></div>';
+    }).join('');
+
+    list.querySelectorAll('[data-goal-uid]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var uid = btn.getAttribute('data-goal-uid');
+        var min = Number(btn.getAttribute('data-goal-min'));
+        if (!Auth || !Auth.saveParentChildGoal) return;
+        childGoals[uid] = min;
+        renderManageChildrenList();
+        Auth.saveParentChildGoal(uid, min).then(function (res) {
+          toast(res.message, res.ok ? 'success' : 'error');
+        });
+      });
+    });
+    list.querySelectorAll('[data-unlink-uid]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var uid = btn.getAttribute('data-unlink-uid');
+        var d = childrenData[uid] || {};
+        pendingUnlinkUid = uid;
+        if ($('p-unlink-child-name')) $('p-unlink-child-name').textContent = d.name || d.displayName || 'Child';
+        if ($('p-modal-unlink')) $('p-modal-unlink').classList.remove('hidden');
+      });
+    });
+  }
+
+  function openParentSettingsModal(scrollToManage) {
+    if ($('p-name-input')) $('p-name-input').value = (session && session.displayName) || '';
+    var gOnly = Auth && Auth.isGoogleOnlyUser && Auth.isGoogleOnlyUser();
+    if ($('p-pwd-google-note')) $('p-pwd-google-note').classList.toggle('hidden', !gOnly);
+    if ($('p-pwd-form')) $('p-pwd-form').classList.toggle('hidden', gOnly);
+    if ($('p-reauth-box')) $('p-reauth-box').classList.add('hidden');
+    if ($('p-reauth-pwd-wrap')) $('p-reauth-pwd-wrap').classList.toggle('hidden', gOnly);
+    renderManageChildrenList();
+    $('p-modal-settings').classList.remove('hidden');
+    if (scrollToManage && $('p-manage-section')) {
+      setTimeout(function () { $('p-manage-section').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+    }
+  }
+
   /* ---------------- Live Listeners ---------------- */
   function startLiveListeners(uid) {
     clearAllListeners();
@@ -587,6 +653,7 @@
         session.displayName = data.displayName || data.name;
         if ($('p-parent-name')) $('p-parent-name').textContent = session.displayName;
       }
+      childGoals = (data.childGoals && typeof data.childGoals === 'object') ? data.childGoals : {};
       childUnsubs.forEach(function (cu) { try { cu(); } catch (e) {} });
       childUnsubs = [];
       childrenData = {};
@@ -762,18 +829,38 @@
         });
       });
     }
-    if ($('btn-p-settings')) {
-      $('btn-p-settings').addEventListener('click', function () {
-        if ($('p-name-input')) $('p-name-input').value = (session && session.displayName) || '';
-        var gOnly = Auth && Auth.isGoogleOnlyUser && Auth.isGoogleOnlyUser();
-        if ($('p-pwd-google-note')) $('p-pwd-google-note').classList.toggle('hidden', !gOnly);
-        if ($('p-pwd-form')) $('p-pwd-form').classList.toggle('hidden', gOnly);
-        if ($('p-reauth-box')) $('p-reauth-box').classList.add('hidden');
-        if ($('p-reauth-pwd-wrap')) $('p-reauth-pwd-wrap').classList.toggle('hidden', gOnly);
-        $('p-modal-settings').classList.remove('hidden');
+    if ($('btn-p-settings')) $('btn-p-settings').addEventListener('click', function () { openParentSettingsModal(false); });
+    if ($('btn-p-manage-children')) $('btn-p-manage-children').addEventListener('click', function () { openParentSettingsModal(true); });
+    if ($('btn-p-close-settings')) $('btn-p-close-settings').addEventListener('click', function () { $('p-modal-settings').classList.add('hidden'); });
+    if ($('p-modal-settings')) $('p-modal-settings').addEventListener('click', function (e) { if (e.target === $('p-modal-settings')) $('p-modal-settings').classList.add('hidden'); });
+    if ($('btn-p-unlink-cancel')) $('btn-p-unlink-cancel').addEventListener('click', function () { pendingUnlinkUid = null; $('p-modal-unlink').classList.add('hidden'); });
+    if ($('p-modal-unlink')) $('p-modal-unlink').addEventListener('click', function (e) { if (e.target === $('p-modal-unlink')) { pendingUnlinkUid = null; $('p-modal-unlink').classList.add('hidden'); } });
+    if ($('btn-p-unlink-confirm')) {
+      $('btn-p-unlink-confirm').addEventListener('click', function () {
+        if (!pendingUnlinkUid || !Auth || !Auth.unlinkChildFromParent) return;
+        var uidToUnlink = pendingUnlinkUid;
+        pendingUnlinkUid = null;
+        $('p-modal-unlink').classList.add('hidden');
+        Auth.unlinkChildFromParent(uidToUnlink).then(function (res) {
+          toast(res.message, res.ok ? 'success' : 'error');
+          if (res.ok) {
+            delete childrenData[uidToUnlink];
+            if (activeChildUid === uidToUnlink) activeChildUid = Object.keys(childrenData)[0] || null;
+            renderManageChildrenList();
+            renderOverview();
+            renderCalendar();
+          }
+        });
       });
     }
-    if ($('btn-p-close-settings')) $('btn-p-close-settings').addEventListener('click', function () { $('p-modal-settings').classList.add('hidden'); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        ['p-modal-settings', 'p-modal-unlink', 'p-modal-trick', 'p-modal-cal-day'].forEach(function (mid) {
+          if ($(mid) && !$(mid).classList.contains('hidden')) $(mid).classList.add('hidden');
+        });
+        pendingUnlinkUid = null;
+      }
+    });
     if ($('p-name-form')) {
       $('p-name-form').addEventListener('submit', function (e) {
         e.preventDefault();

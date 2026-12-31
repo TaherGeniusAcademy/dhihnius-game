@@ -1901,18 +1901,105 @@
       .catch(function (err) { return { ok: false, message: mapAuthError(err) }; });
   }
 
-  function claimPendingPraise() {
+  function claimPendingPraise(coinsAmount) {
     const db = ensureFirestore();
     const sess = getSession();
     if (!db || !sess || sess.mode !== 'solo-cloud' || !sess.uid || !hasActiveFirebaseUser()) {
-      return Promise.resolve({ ok: false });
+      return Promise.resolve({ ok: false, message: tr('p_praise_claim_err') });
     }
-    return db.collection('dhihnius_users').doc(sess.uid).set({
+    const uid = sess.uid;
+    const addCoins = Math.max(0, Number(coinsAmount || 10));
+    const FV = global.firebase.firestore.FieldValue;
+    const userPatch = {
       pendingPraise: null,
       updatedAt: Date.now()
-    }, { merge: true })
-      .then(function () { return { ok: true }; })
-      .catch(function () { return { ok: false }; });
+    };
+    if (addCoins > 0 && FV && typeof FV.increment === 'function') {
+      userPatch.coins = FV.increment(addCoins);
+    }
+    return db.collection('dhihnius_users').doc(uid).set(userPatch, { merge: true })
+      .then(function () {
+        // Also clear legacy users/{uid}.pendingPraise if present (ignore errors)
+        db.collection('users').doc(uid).update({ pendingPraise: null }).catch(function () {});
+        return { ok: true };
+      })
+      .catch(function (err) {
+        console.error('[PRAISE CLAIM] Firestore write failed:', err);
+        return { ok: false, message: mapAuthError(err) || tr('p_praise_claim_err') };
+      });
+  }
+
+  function saveParentChildGoal(childUid, minutes) {
+    const db = ensureFirestore();
+    const sess = getSession();
+    if (!db || !sess || sess.mode !== 'solo-cloud' || !sess.uid || !hasActiveFirebaseUser() || !childUid) {
+      return Promise.resolve({ ok: false, message: tr('msg_cloud_only') });
+    }
+    const cleanMin = [5, 10, 15].indexOf(Number(minutes)) !== -1 ? Number(minutes) : 10;
+    const patch = { childGoals: {}, updatedAt: Date.now() };
+    patch.childGoals[childUid] = cleanMin;
+    return db.collection('dhihnius_users').doc(sess.uid).set(patch, { merge: true })
+      .then(function () { return { ok: true, message: tr('p_goal_saved'), minutes: cleanMin }; })
+      .catch(function (err) { return { ok: false, message: mapAuthError(err) }; });
+  }
+
+  async function unlinkChildFromParent(childUid) {
+    const db = ensureFirestore();
+    const sess = getSession();
+    if (!db || !sess || sess.mode !== 'solo-cloud' || !sess.uid || !hasActiveFirebaseUser() || !childUid) {
+      return { ok: false, message: tr('p_unlink_err') };
+    }
+    const parentUid = sess.uid;
+    const FV = global.firebase.firestore.FieldValue;
+    try {
+      // 1. Remove childUid from parent's children array
+      await db.collection('dhihnius_users').doc(parentUid).set({
+        children: FV.arrayRemove(childUid),
+        updatedAt: Date.now()
+      }, { merge: true });
+
+      // 2. Remove parentUid from child's parents array (NEVER deletes child account or progress!)
+      const childRef = db.collection('dhihnius_users').doc(childUid);
+      const childSnap = await childRef.get().catch(function () { return null; });
+      const childData = (childSnap && childSnap.exists) ? (childSnap.data() || {}) : {};
+      await childRef.set({
+        parents: FV.arrayRemove(parentUid),
+        updatedAt: Date.now()
+      }, { merge: true });
+
+      // 3. Delete matching parent_requests docs between them
+      const reqSnap = await db.collection('parent_requests')
+        .where('parentUid', '==', parentUid)
+        .get()
+        .catch(function () { return null; });
+      if (reqSnap && !reqSnap.empty) {
+        const childEmailLower = String(childData.email || '').trim().toLowerCase();
+        for (const d of reqSnap.docs) {
+          const rd = d.data() || {};
+          if (rd.childUid === childUid || (childEmailLower && String(rd.childEmail || '').toLowerCase() === childEmailLower)) {
+            await d.ref.delete().catch(function () {});
+          }
+        }
+      }
+
+      // 4. Sync lightweight parent-link metadata inside child's joined class roster doc
+      const remainingParents = (Array.isArray(childData.parents) ? childData.parents : []).filter(function (p) { return p !== parentUid; });
+      const classId = childData.classId || null;
+      if (classId) {
+        await db.collection('classes').doc(classId).collection('roster').doc(childUid).set({
+          hasParent: remainingParents.length > 0,
+          parentCount: remainingParents.length,
+          primaryParentUid: remainingParents.length > 0 ? remainingParents[0] : null,
+          primaryParentName: remainingParents.length > 0 ? (childData.primaryParentName || '') : '',
+          updatedAt: Date.now()
+        }, { merge: true }).catch(function () {});
+      }
+
+      return { ok: true, message: tr('p_unlink_done') };
+    } catch (err) {
+      console.error('[PARENT UNLINK] error:', err);
+      return { ok: false, message: mapAuthError(err) || tr('p_unlink_err') };
+    }
   }
 
   const DhihniusAuth = {
@@ -1985,7 +2072,9 @@
     sendParentLinkRequest: sendParentLinkRequest,
     respondParentRequest: respondParentRequest,
     sendPraiseBadgeToChild: sendPraiseBadgeToChild,
-    claimPendingPraise: claimPendingPraise
+    claimPendingPraise: claimPendingPraise,
+    saveParentChildGoal: saveParentChildGoal,
+    unlinkChildFromParent: unlinkChildFromParent
   };
 
   global.DhihniusAuth = DhihniusAuth;

@@ -1051,15 +1051,43 @@
     drawerStudentUid = null;
   }
 
+  function writeAssignmentDocToCloud(cls, missionObj) {
+    var db = getDb();
+    if (!db || !isCloudTeacherActive() || !cls || !missionObj) return;
+    var taskId = String(missionObj.id || ('task_' + Date.now()));
+    var opsList = (Array.isArray(missionObj.ops) && missionObj.ops.length) ? missionObj.ops : [missionObj.operation || 'mul'];
+    var targetUid = missionObj.targetStudentUid || (missionObj.target && missionObj.target.indexOf('tier') !== 0 && missionObj.target !== 'all' ? missionObj.target : 'all');
+    var docData = {
+      title: String(missionObj.title || ''),
+      type: (targetUid && targetUid !== 'all') ? 'student' : 'class',
+      targetStudentUid: targetUid || 'all',
+      operation: opsList.length === 1 ? opsList[0] : 'mixed',
+      ops: opsList,
+      table: missionObj.table || 'all',
+      durationMin: missionObj.durationMin || Math.max(1, Math.round((Number(missionObj.duration) || 120) / 60)),
+      dueDate: missionObj.due || missionObj.dueDate || '',
+      teacherUid: session.uid,
+      teacherName: session.displayName || 'Teacher',
+      createdAt: Number(missionObj.createdAt || Date.now()),
+      completedBy: Array.isArray(missionObj.completedBy) ? missionObj.completedBy : []
+    };
+    db.collection('classes').doc(cls.id).collection('assignments').doc(taskId).set(docData, { merge: true })
+      .catch(function (err) { logSyncError('writeAssignment:' + taskId, err); });
+  }
+
   function assignMissionObj(mission) {
     var cls = getActiveClass();
     if (!cls) return;
+    if (!mission.id) mission.id = 'task_' + Date.now();
+    if (!mission.createdAt) mission.createdAt = Date.now();
     cls.missions = cls.missions || [];
     cls.missions.unshift(mission);
     saveLocalClasses();
     // Save active teacher mission strictly inside this account's namespace
     try { localStorage.setItem(getMissionLatestKey(), JSON.stringify(mission)); } catch (e) {}
     syncClassToCloud(cls);
+    // Write canonical Firestore assignment so students receive it IMMEDIATELY via onSnapshot!
+    writeAssignmentDocToCloud(cls, mission);
     renderMissionsAndClasses();
     toast(tr('t_mc_sent'), 'success');
   }
@@ -2088,7 +2116,22 @@
       if (!evObj.title) return;
       if (isCloudTeacherActive()) {
         var db = getDb();
-        if (db) db.collection('classes').doc(cls.id).collection('calendar').doc(evObj.id).set(evObj, { merge: true }).catch(function (err) { logSyncError('saveCalEvent', err); });
+        if (db) {
+          db.collection('classes').doc(cls.id).collection('calendar').doc(evObj.id).set(evObj, { merge: true }).catch(function (err) { logSyncError('saveCalEvent', err); });
+          if (evObj.type === 'task') {
+            writeAssignmentDocToCloud(cls, {
+              id: evObj.id,
+              title: evObj.title,
+              targetStudentUid: evObj.studentUid || 'all',
+              operation: 'mul',
+              ops: ['mul'],
+              table: 'all',
+              durationMin: 5,
+              dueDate: evObj.date,
+              createdAt: evObj.createdAt
+            });
+          }
+        }
       } else {
         calEvents.push(evObj);
         saveLocalCalEvents(cls.id, calEvents);

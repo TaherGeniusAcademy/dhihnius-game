@@ -26,6 +26,12 @@
   const StateRestore = global.DhihniusStateRestore || null;
   let parentReqUnsub = null;
   let activeParentReq = null;
+  let parentPraiseUnsub = null;
+  let activePendingPraise = null;
+  let isClaimingPraise = false;
+  let classAssignUnsub = null;
+  let classAssignments = [];
+  let activeAssignmentId = null;
   let visitorStatsUnsub = null;
   let fitReps = { hands: 0, legs: 0 };
   const Coach = global.DhihniusCoach || null;
@@ -265,6 +271,96 @@
       infoBox.classList.add('hidden');
       if (form) form.classList.remove('hidden');
     }
+  }
+
+  function renderClassAssignments() {
+    var card = $('teacher-assignments-card');
+    var listEl = $('teacher-assignments-list');
+    var badgeEl = $('teacher-assignments-badge');
+    if (!card || !listEl) return;
+    var uid = activeAppSession && activeAppSession.uid;
+    var visible = (classAssignments || []).filter(function (a) {
+      return !a.targetStudentUid || a.targetStudentUid === 'all' || a.targetStudentUid === uid;
+    });
+    if (!visible.length) {
+      card.classList.add('hidden');
+      return;
+    }
+    var pendingCount = visible.filter(function (a) {
+      return !(Array.isArray(a.completedBy) && uid && a.completedBy.indexOf(uid) !== -1);
+    }).length;
+    if (badgeEl) badgeEl.textContent = String(pendingCount);
+    listEl.innerHTML = visible.map(function (a) {
+      var done = Boolean(Array.isArray(a.completedBy) && uid && a.completedBy.indexOf(uid) !== -1);
+      var opTxt = Array.isArray(a.ops) && a.ops.length ? a.ops.join('+') : (a.operation || 'mul');
+      var tblTxt = (a.table && a.table !== 'all') ? (' • ×' + a.table) : '';
+      var dueTxt = a.dueDate ? (' • 📅 ' + a.dueDate) : '';
+      var actionHtml = done
+        ? '<span class="t-badge good">' + escHtml(tr('t_assign_done_badge')) + '</span>'
+        : '<button type="button" class="btn btn-cta btn-sm" data-start-assign="' + escHtml(a.id) + '">' + escHtml(tr('t_assign_start_btn')) + '</button>';
+      return '<div class="t-assign-item' + (done ? ' done' : '') + '">' +
+        '<div style="display:flex;flex-direction:column;gap:2px;min-width:0;">' +
+          '<strong>' + escHtml(a.title || '') + '</strong>' +
+          '<span class="t-assign-meta">' + escHtml(opTxt + tblTxt + dueTxt + (a.teacherName ? (' • ' + a.teacherName) : '')) + '</span>' +
+        '</div>' + actionHtml + '</div>';
+    }).join('');
+    listEl.querySelectorAll('[data-start-assign]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var aid = btn.getAttribute('data-start-assign');
+        var task = classAssignments.find(function (x) { return x.id === aid; });
+        if (!task) return;
+        activeAssignmentId = aid;
+        var opsList = (Array.isArray(task.ops) && task.ops.length) ? task.ops : [task.operation || 'mul'];
+        var durSec = Math.max(60, Math.min(600, Number(task.durationMin ? task.durationMin * 60 : task.duration) || 120));
+        if (Sound && Sound.start) Sound.start();
+        launchTargetedSoloSession(opsList.length === 1 ? opsList[0] : 'mixed', task.table || 'all', durSec, false, false, opsList);
+      });
+    });
+    card.classList.remove('hidden');
+  }
+
+  function subscribeClassAssignments() {
+    if (classAssignUnsub) { try { classAssignUnsub(); } catch (e) {} classAssignUnsub = null; }
+    classAssignments = [];
+    renderClassAssignments();
+    var jc = getJoinedClassInfo();
+    if (!jc || !jc.classId || !isCloudSessionActive() || !global.firebase || !global.firebase.firestore) return;
+    try {
+      classAssignUnsub = global.firebase.firestore()
+        .collection('classes').doc(jc.classId).collection('assignments')
+        .orderBy('createdAt', 'desc')
+        .limit(20)
+        .onSnapshot(function (snap) {
+          var arr = [];
+          if (snap && !snap.empty) {
+            snap.forEach(function (d) {
+              var item = d.data() || {};
+              item.id = d.id;
+              arr.push(item);
+            });
+          }
+          classAssignments = arr;
+          renderClassAssignments();
+        }, function (err) {
+          console.warn('[ASSIGNMENTS] snapshot error:', err);
+        });
+    } catch (e) {}
+  }
+
+  function markAssignmentCompleted(taskId) {
+    var jc = getJoinedClassInfo();
+    if (!taskId || !jc || !jc.classId || !isCloudSessionActive() || !global.firebase || !global.firebase.firestore) return;
+    var FV = global.firebase.firestore.FieldValue;
+    var uid = activeAppSession.uid;
+    global.firebase.firestore()
+      .collection('classes').doc(jc.classId).collection('assignments').doc(taskId)
+      .update({ completedBy: FV.arrayUnion(uid) })
+      .then(function () {
+        showToast(tr('t_assign_done_toast'), 'success');
+      })
+      .catch(function (err) {
+        console.warn('[ASSIGNMENTS] mark completed error:', err);
+      });
   }
 
   function renderTeacherMissionBanner() {
@@ -2420,6 +2516,11 @@
       if (Coach) {
         Coach.recordSessionSummary(Shop.getActiveProfile(), finishedSession);
       }
+      // Mark active teacher assignment complete in Firestore if launched from one!
+      if (activeAssignmentId) {
+        markAssignmentCompleted(activeAssignmentId);
+        activeAssignmentId = null;
+      }
       triggerCloudSync(true);
       syncRosterSummaryToClass(Shop.getActiveProfile());
 
@@ -2838,6 +2939,7 @@
               }, { merge: true }).catch(function () {});
             }
             renderJoinedClassUI();
+            subscribeClassAssignments();
             syncRosterSummaryToClass(Shop.getActiveProfile());
             showToast(tr('t_join_ok', { name: data.className || code }), 'success');
           })
@@ -2859,6 +2961,7 @@
               global.firebase.firestore().collection('dhihnius_users').doc(activeAppSession.uid).set({ classId: null, className: null, joinCode: null, updatedAt: Date.now() }, { merge: true }).catch(function () {});
             }
             renderJoinedClassUI();
+            subscribeClassAssignments();
             showToast(tr('cfm_leave_class_done'), 'success');
           }
         });
@@ -3052,22 +3155,65 @@
         handleAnswerSelection(currentSession.currentProblem.options[idx], idx);
       });
     });
-    // Parent Praise Badge Claim (+10 bonus coins!)
-    if ($('btn-claim-parent-praise')) {
-      $('btn-claim-parent-praise').addEventListener('click', function () {
-        if (!activePendingPraise || !Auth) return;
-        const coinsAdd = Math.max(10, Number(activePendingPraise.coins || 10));
+    // Parent Praise Badge Claim (+10 bonus coins!) — delegated + double-click locked + confetti!
+    function spawnPraiseConfetti(anchorEl) {
+      const rect = anchorEl ? anchorEl.getBoundingClientRect() : { left: global.innerWidth / 2, top: global.innerHeight / 3, width: 0, height: 0 };
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const colors = ['#f59e0b', '#10b981', '#3b82f6', '#ec4899', '#a855f7', '#facc15'];
+      for (let i = 0; i < 20; i++) {
+        const piece = document.createElement('span');
+        piece.className = 'dh-confetti-piece';
+        const angle = (Math.PI * 2 * i) / 20 + Math.random() * 0.3;
+        const dist = 60 + Math.random() * 110;
+        piece.style.left = cx + 'px';
+        piece.style.top = cy + 'px';
+        piece.style.background = colors[i % colors.length];
+        piece.style.setProperty('--dx', Math.round(Math.cos(angle) * dist) + 'px');
+        piece.style.setProperty('--dy', Math.round(Math.sin(angle) * dist - 40) + 'px');
+        document.body.appendChild(piece);
+        setTimeout(function () { piece.remove(); }, 950);
+      }
+    }
+
+    document.addEventListener('click', function (e) {
+      const claimBtn = e.target && e.target.closest ? e.target.closest('#btn-claim-parent-praise') : null;
+      if (!claimBtn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (isClaimingPraise || !activePendingPraise || !Auth) return;
+      isClaimingPraise = true;
+      claimBtn.disabled = true;
+      const coinsAdd = Math.max(10, Number(activePendingPraise.coins || 10));
+      const praiseSnapshot = activePendingPraise;
+      const claimFn = (typeof Auth.claimPendingPraise === 'function')
+        ? Auth.claimPendingPraise(coinsAdd)
+        : Promise.resolve({ ok: true });
+
+      claimFn.then(function (res) {
+        if (res && res.ok === false) {
+          console.error('[PRAISE CLAIM] Failed:', res.message);
+          showToast(res.message || tr('p_praise_claim_err'), 'error');
+          return;
+        }
         activePendingPraise = null;
+        spawnPraiseConfetti(claimBtn);
         if ($('parent-praise-banner')) $('parent-praise-banner').classList.add('hidden');
         Shop.addCoins(coinsAdd);
-        Sound.victory();
-        showToast(tr('p_praise_claimed_ok'), 'success');
+        if (Sound && Sound.victory) Sound.victory();
+        showToast(tr('p_praise_coins_toast'), 'success');
         syncHeader();
         if (currentScreen === 'solo-hub') renderSoloHub();
-        if (typeof Auth.claimPendingPraise === 'function') Auth.claimPendingPraise();
         triggerCloudSync(true);
+      }).catch(function (err) {
+        console.error('[PRAISE CLAIM] Unexpected error:', err);
+        activePendingPraise = praiseSnapshot;
+        showToast(tr('p_praise_claim_err'), 'error');
+      }).finally(function () {
+        isClaimingPraise = false;
+        claimBtn.disabled = false;
       });
-    }
+    });
 
     // Parent Link Request Accept / Reject
     if ($('btn-accept-parent-req')) {
@@ -3828,18 +3974,23 @@
           }, function () {});
       } catch (e) {}
     }
-  let parentPraiseUnsub = null;
-  let activePendingPraise = null;
   function cleanupGameListeners() {
       if (parentReqUnsub) { try { parentReqUnsub(); } catch (e) {} parentReqUnsub = null; }
       if (parentPraiseUnsub) { try { parentPraiseUnsub(); } catch (e) {} parentPraiseUnsub = null; }
+      if (classAssignUnsub) { try { classAssignUnsub(); } catch (e) {} classAssignUnsub = null; }
       if (visitorStatsUnsub) { try { visitorStatsUnsub(); } catch (e) {} visitorStatsUnsub = null; }
+      activePendingPraise = null;
+      activeAssignmentId = null;
+      classAssignments = [];
       if (VoiceAnswer) VoiceAnswer.stop();
     }
     global.addEventListener('beforeunload', cleanupGameListeners);
     if (Auth && typeof Auth.registerCleanupListener === 'function') {
       Auth.registerCleanupListener(cleanupGameListeners);
     }
+
+    // Live Teacher Assignments listener (classes/{classId}/assignments)
+    subscribeClassAssignments();
 
     // Live Parent Praise Badge Listener (+10 bonus coins!)
     if (Auth && activeAppSession && activeAppSession.mode === 'solo-cloud' && activeAppSession.uid && global.firebase && global.firebase.firestore) {
@@ -3919,6 +4070,7 @@
               } else {
                 localStorage.removeItem(Auth.getScopedKey('joined_class', 'cloud', uid));
               }
+              subscribeClassAssignments();
               if (Shop.reloadForSession) Shop.reloadForSession();
               Shop.setActiveProfile(rp.id);
               hasAnyProgress = hasAnyProgress || (guard ? guard.hasDhihniusProgress({ profile: rp }) : false);

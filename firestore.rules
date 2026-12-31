@@ -65,6 +65,14 @@ service cloud.firestore {
         allow read: if isSignedIn();
         allow create, update, delete: if isClassTeacher(get(/databases/$(database)/documents/classes/$(classId)).data);
       }
+
+      // Live Class Assignments (teacher full CRUD; students read & mark completedBy with own UID)
+      match /assignments/{taskId} {
+        allow read: if isSignedIn();
+        allow create, delete: if isClassTeacher(get(/databases/$(database)/documents/classes/$(classId)).data);
+        allow update: if isClassTeacher(get(/databases/$(database)/documents/classes/$(classId)).data)
+          || (isSignedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completedBy']));
+      }
     }
 
     // ---- Safe Teacher <-> Parent Messaging Notebook ----

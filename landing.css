@@ -1274,12 +1274,16 @@ html[dir="rtl"] .pwd-checkbox:checked + .pwd-toggle-slider::after {
 
 .pwd-input-wrap input {
   width: 100%;
-  padding-inline-end: 42px;
+  padding-inline-end: 48px !important;
+  padding-inline-start: 14px !important;
 }
 
 .pwd-eye-btn {
   position: absolute;
-  inset-inline-end: 6px;
+  inset-inline-end: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
   width: 32px;
   height: 32px;
   border-radius: 9px;
