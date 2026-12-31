@@ -15,9 +15,11 @@
 (function (global) {
   'use strict';
 
-  const HOLD_DURATION_MS = 250; // 0.25s confirmation ring
+  const HOLD_DURATION_MS = 250; // 0.25s confirmation ring (classic 2-hand)
+  const FITNESS_HOLD_MS = 380;  // 0.38s intentional dwell (4-limb anti-accidental trigger)
   const RAISE_THRESHOLD = 0.045;
   const MIN_VISIBILITY = 0.4;
+  const LOWER_BODY_MIN_VIS = 0.45;
 
   function tr(key) {
     return (global.DhihniusI18n && global.DhihniusI18n.t) ? global.DhihniusI18n.t(key) : key;
@@ -50,6 +52,10 @@
 
     detectionPaused: true,
     calibrationMode: false,
+    fitnessMode: false,
+    fitnessCalibSamples: [],
+    fitnessBaseline: null,
+    lastPostureHint: null,
     lastBodyDetected: false,
     loopRunning: false,
     processing: false,
@@ -66,7 +72,9 @@
       onStatus: null,
       onError: null,
       onCameraState: null,
-      onBodyDetected: null
+      onBodyDetected: null,
+      onPostureHint: null,
+      onLimbPose: null
     },
 
     hasLiveStream: function () {
@@ -97,6 +105,10 @@
       if (this.callbacks.onProgress) {
         this.callbacks.onProgress('left', 0);
         this.callbacks.onProgress('right', 0);
+        this.callbacks.onProgress('top-left', 0);
+        this.callbacks.onProgress('top-right', 0);
+        this.callbacks.onProgress('bottom-left', 0);
+        this.callbacks.onProgress('bottom-right', 0);
       }
     },
 
@@ -239,9 +251,15 @@
         onStatus: opts.onStatus || null,
         onError: opts.onError || null,
         onCameraState: opts.onCameraState || this.callbacks.onCameraState,
-        onBodyDetected: opts.onBodyDetected || null
+        onBodyDetected: opts.onBodyDetected || null,
+        onPostureHint: opts.onPostureHint || null,
+        onLimbPose: opts.onLimbPose || null
       };
       this.calibrationMode = Boolean(opts.calibrationMode);
+      this.fitnessMode = Boolean(opts.fitnessMode);
+      this.fitnessCalibSamples = [];
+      this.fitnessBaseline = null;
+      this.lastPostureHint = null;
 
       this.overlayCanvas = opts.canvasEl || null;
       this.overlayCtx = this.overlayCanvas ? this.overlayCanvas.getContext('2d') : null;
@@ -366,11 +384,11 @@
 
       drawBone(lShoulder, rShoulder, 'rgba(255,255,255,0.65)', 3);
 
-      const rightCol = activeSide === 'right' ? '#ffe066' : '#ff6b81';
+      const rightCol = (activeSide === 'right' || activeSide === 'top-right') ? '#ffe066' : '#ff6b81';
       drawBone(rShoulder, rElbow, rightCol, 5);
       drawBone(rElbow, rWrist, rightCol, 5);
 
-      const leftCol = activeSide === 'left' ? '#ffe066' : '#74c0fc';
+      const leftCol = (activeSide === 'left' || activeSide === 'top-left') ? '#ffe066' : '#74c0fc';
       drawBone(lShoulder, lElbow, leftCol, 5);
       drawBone(lElbow, lWrist, leftCol, 5);
 
@@ -386,8 +404,23 @@
         }
       }
 
-      drawWrist(rWrist, activeSide === 'right', '#ff6b81');
-      drawWrist(lWrist, activeSide === 'left', '#74c0fc');
+      drawWrist(rWrist, activeSide === 'right' || activeSide === 'top-right', '#ff6b81');
+      drawWrist(lWrist, activeSide === 'left' || activeSide === 'top-left', '#74c0fc');
+
+      if (this.fitnessMode) {
+        const lHip = pt(23), rHip = pt(24), lKnee = pt(25), rKnee = pt(26), lAnk = pt(27), rAnk = pt(28);
+        drawBone(lShoulder, lHip, 'rgba(255,255,255,0.45)', 3);
+        drawBone(rShoulder, rHip, 'rgba(255,255,255,0.45)', 3);
+        drawBone(lHip, rHip, 'rgba(255,255,255,0.55)', 3);
+        const rLegCol = activeSide === 'bottom-right' ? '#ffe066' : '#34d399';
+        const lLegCol = activeSide === 'bottom-left' ? '#ffe066' : '#38bdf8';
+        drawBone(rHip, rKnee, rLegCol, 5); drawBone(rKnee, rAnk, rLegCol, 5);
+        drawBone(lHip, lKnee, lLegCol, 5); drawBone(lKnee, lAnk, lLegCol, 5);
+        drawWrist(rKnee, activeSide === 'bottom-right', '#34d399');
+        drawWrist(lKnee, activeSide === 'bottom-left', '#38bdf8');
+        drawWrist(rAnk, activeSide === 'bottom-right', '#34d399');
+        drawWrist(lAnk, activeSide === 'bottom-left', '#38bdf8');
+      }
     },
 
     _handleResults: function (results) {
@@ -412,9 +445,107 @@
       this.lastBodyDetected = bodyVisible;
       if (this.callbacks.onBodyDetected) this.callbacks.onBodyDetected(bodyVisible);
 
-      // During 5-second calibration countdown, show live skeleton & body status WITHOUT triggering answers!
+      // Drive live avatar full-body mirroring (arms + legs)
+      if (this.callbacks.onLimbPose) {
+        const lHip = lms[23], rHip = lms[24], lKnee = lms[25], rKnee = lms[26], lAnk = lms[27], rAnk = lms[28];
+        const lArmUp = lWrist && lShoulder ? Math.max(0, Math.min(1, (lShoulder.y - lWrist.y + 0.05) / 0.25)) : 0;
+        const rArmUp = rWrist && rShoulder ? Math.max(0, Math.min(1, (rShoulder.y - rWrist.y + 0.05) / 0.25)) : 0;
+        const lLegUp = (lKnee && lHip && lAnk && rAnk) ? Math.max(0, Math.min(1, ((rAnk.y - lAnk.y) - 0.02) / 0.14)) : 0;
+        const rLegUp = (rKnee && rHip && lAnk && rAnk) ? Math.max(0, Math.min(1, ((lAnk.y - rAnk.y) - 0.02) / 0.14)) : 0;
+        this.callbacks.onLimbPose({ leftArm: lArmUp, rightArm: rArmUp, leftLeg: lLegUp, rightLeg: rLegUp });
+      }
+
+      // During 5-second calibration countdown, capture standing neutral baseline for Fitness Coach Mode!
       if (this.calibrationMode) {
+        if (this.fitnessMode && lms[23] && lms[24] && lms[25] && lms[26] && lms[27] && lms[28]) {
+          this.fitnessCalibSamples.push({
+            shY: ((lShoulder ? lShoulder.y : 0) + (rShoulder ? rShoulder.y : 0)) / 2,
+            hipY: (lms[23].y + lms[24].y) / 2,
+            kneeY: (lms[25].y + lms[26].y) / 2,
+            ankleY: (lms[27].y + lms[28].y) / 2
+          });
+          if (this.fitnessCalibSamples.length > 35) this.fitnessCalibSamples.shift();
+          const n = this.fitnessCalibSamples.length;
+          const sum = this.fitnessCalibSamples.reduce(function (a, b) {
+            return { shY: a.shY + b.shY, hipY: a.hipY + b.hipY, kneeY: a.kneeY + b.kneeY, ankleY: a.ankleY + b.ankleY };
+          }, { shY: 0, hipY: 0, kneeY: 0, ankleY: 0 });
+          this.fitnessBaseline = { shY: sum.shY / n, hipY: sum.hipY / n, kneeY: sum.kneeY / n, ankleY: sum.ankleY / n };
+        }
         this._drawOverlay(lms, null, 0);
+        return;
+      }
+
+      // ========== 4-LIMB FITNESS COACH MODE ==========
+      if (this.fitnessMode) {
+        const lHip = lms[23], rHip = lms[24], lKnee = lms[25], rKnee = lms[26], lAnk = lms[27], rAnk = lms[28];
+        const lowerVis = Math.max(
+          Math.min(lKnee ? (lKnee.visibility || 0) : 0, lAnk ? (lAnk.visibility || 0) : 0),
+          Math.min(rKnee ? (rKnee.visibility || 0) : 0, rAnk ? (rAnk.visibility || 0) : 0)
+        );
+        const hint = lowerVis < LOWER_BODY_MIN_VIS ? 'step_back' : null;
+        if (hint !== this.lastPostureHint) {
+          this.lastPostureHint = hint;
+          if (this.callbacks.onPostureHint) this.callbacks.onPostureHint(hint);
+        }
+
+        const base = this.fitnessBaseline;
+        const bodyH = base ? Math.max(0.2, base.ankleY - base.shY) : 0.55;
+        const armThresh = Math.max(0.04, bodyH * 0.1);
+        const legThresh = Math.max(0.055, bodyH * 0.11);
+
+        const rightArmUp = rWrist && rShoulder && (rWrist.visibility || 0) >= MIN_VISIBILITY && (rWrist.y < rShoulder.y - armThresh);
+        const leftArmUp = lWrist && lShoulder && (lWrist.visibility || 0) >= MIN_VISIBILITY && (lWrist.y < lShoulder.y - armThresh);
+
+        const rightAnkLift = (rAnk && lAnk && (rAnk.visibility || 0) >= LOWER_BODY_MIN_VIS && (lAnk.y - rAnk.y > legThresh));
+        const leftAnkLift = (rAnk && lAnk && (lAnk.visibility || 0) >= LOWER_BODY_MIN_VIS && (rAnk.y - lAnk.y > legThresh));
+        const rightKneeLift = (base && rKnee && (rKnee.visibility || 0) >= LOWER_BODY_MIN_VIS && (base.kneeY - rKnee.y > legThresh * 0.85));
+        const leftKneeLift = (base && lKnee && (lKnee.visibility || 0) >= LOWER_BODY_MIN_VIS && (base.kneeY - lKnee.y > legThresh * 0.85));
+
+        const rLegUp = rightAnkLift || rightKneeLift;
+        const lLegUp = leftAnkLift || leftKneeLift;
+
+        let zone = null;
+        if (rightArmUp && !leftArmUp) zone = 'top-right';
+        else if (leftArmUp && !rightArmUp) zone = 'top-left';
+        else if (rLegUp && !lLegUp) zone = 'bottom-right';
+        else if (lLegUp && !rLegUp) zone = 'bottom-left';
+        else if (rightArmUp && leftArmUp) zone = rWrist.y < lWrist.y ? 'top-right' : 'top-left';
+        else if (rLegUp && lLegUp) zone = (rKnee.y < lKnee.y) ? 'bottom-right' : 'bottom-left';
+
+        if (this.requireNeutral) {
+          if (!zone) {
+            this.requireNeutral = false;
+            this._setStatus(tr('cam_status_ready'));
+          } else {
+            this._setStatus(tr('cam_status_lower'));
+          }
+          this._drawOverlay(lms, null, 0);
+          return;
+        }
+
+        const nowF = performance.now();
+        let progF = 0;
+        if (zone) {
+          if (this.holdSide !== zone) { this.holdSide = zone; this.holdStartMs = nowF; }
+          progF = Math.min(1, (nowF - this.holdStartMs) / FITNESS_HOLD_MS);
+          if (this.callbacks.onProgress) {
+            ['top-left','top-right','bottom-left','bottom-right'].forEach(function (z) {
+              this.callbacks.onProgress(z, z === zone ? progF : 0);
+            }, this);
+          }
+          if (progF >= 1) {
+            const pickedZone = zone;
+            this.requireNeutral = true;
+            this._resetHold();
+            this._drawOverlay(lms, pickedZone, 1);
+            if (this.callbacks.onSelect) this.callbacks.onSelect(pickedZone);
+            return;
+          }
+        } else {
+          this._resetHold();
+          this._setStatus(tr('cam_status_ready'));
+        }
+        this._drawOverlay(lms, zone, progF);
         return;
       }
 

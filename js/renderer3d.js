@@ -87,6 +87,7 @@
     let dragStartX = 0;
     let dragStartRotY = 0;
     let onAngleChange = null;
+    let liveLimbPose = null;
 
     function getAngleLabel() {
       const tr = function (k) { return (global.DhihniusI18n && global.DhihniusI18n.t) ? global.DhihniusI18n.t(k) : k; };
@@ -918,6 +919,14 @@
         cf.vy -= 6.5 * dt; cf.mesh.rotation.x += dt * 7; cf.mesh.rotation.y += dt * 5;
       }
 
+      // Live Fitness Coach full-body mirroring override (only when active)
+      if (liveLimbPose && state === 'idle' && refs.leftArm && refs.rightArm && refs.leftLeg && refs.rightLeg) {
+        refs.leftArm.rotation.z = -0.15 - (liveLimbPose.leftArm || 0) * 2.1;
+        refs.rightArm.rotation.z = 0.15 + (liveLimbPose.rightArm || 0) * 2.1;
+        refs.leftLeg.rotation.x = -(liveLimbPose.leftLeg || 0) * 1.1;
+        refs.rightLeg.rotation.x = -(liveLimbPose.rightLeg || 0) * 1.1;
+      }
+
       if (autoSpin) {
         targetRotY += dt * 1.15;
         notifyAngle();
@@ -954,6 +963,9 @@
         notifyAngle();
       },
       getAngleLabel: getAngleLabel,
+      setLimbPose: function (pose) {
+        liveLimbPose = pose || null;
+      },
       playDance: function (overrideDanceId) {
         activeDanceId = overrideDanceId || (config.dance && config.dance.id) || 'happy-hop';
         state = 'dance'; stateTimer = 1.65;

@@ -79,6 +79,8 @@
   var activeClassId = null;
   var demoMode = false;
   var activeTab = 'overview';
+  var rosterUnsub = null;
+  var StateRestore = global.DhihniusStateRestore || null;
   var hmMode = 'tables';
   var hmMetric = 'acc';
   var rosterFilter = 'all';
@@ -1032,8 +1034,31 @@
     renderMissionsAndClasses();
   }
 
+  function subscribeActiveClassRoster() {
+    if (rosterUnsub) { try { rosterUnsub(); } catch (e) {} rosterUnsub = null; }
+    var db = getDb();
+    var cls = getActiveClass();
+    if (!db || !cls || !session || session.mode !== 'solo-cloud' || !session.uid) return;
+    rosterUnsub = db.collection('classes').doc(cls.id).collection('roster')
+      .onSnapshot(function (snap) {
+        if (!snap || demoMode) return;
+        var list = [];
+        snap.forEach(function (d) {
+          var item = d.data() || {};
+          item.uid = d.id;
+          list.push(item);
+        });
+        cls.students = list;
+        saveLocalClasses();
+        renderAll();
+      }, function (err) {
+        console.warn('[TEACHER SYNC] roster snapshot error:', err);
+      });
+  }
+
   function switchTab(tabId) {
     activeTab = tabId;
+    if (StateRestore) StateRestore.save('teacher', { tab: tabId, entity: activeClassId });
     document.querySelectorAll('.t-tab-btn').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-t-tab') === tabId); });
     document.querySelectorAll('.t-view').forEach(function (v) { v.classList.toggle('active', v.id === 't-view-' + tabId); });
     if (tabId === 'overview' && cachedAnalytics) renderOverview(cachedAnalytics);
@@ -1049,7 +1074,12 @@
       switchTab('roster');
       renderRoster(cachedAnalytics);
     });
-    $('t-class-select').addEventListener('change', function (e) { activeClassId = e.target.value; renderAll(); });
+    $('t-class-select').addEventListener('change', function (e) {
+      activeClassId = e.target.value;
+      if (StateRestore) StateRestore.save('teacher', { tab: activeTab, entity: activeClassId });
+      subscribeActiveClassRoster();
+      renderAll();
+    });
     $('btn-t-copy-code').addEventListener('click', function () {
       var cls = getActiveClass();
       if (cls) copyText(cls.joinCode, tr('t_code_copied', { code: cls.joinCode }));
@@ -1402,8 +1432,51 @@
         var modeTxt = (session && session.mode === 'solo-cloud') ? '☁️ ' + (session.email || 'Cloud') : '💾 ' + tr('sync_local_only');
         $('t-settings-acct-info').textContent = tr('role_teacher') + ' • ' + modeTxt;
       }
+      var gOnly = Auth && Auth.isGoogleOnlyUser && Auth.isGoogleOnlyUser();
+      if ($('t-google-pwd-note')) $('t-google-pwd-note').classList.toggle('hidden', !gOnly);
+      if ($('t-chg-pwd-form')) $('t-chg-pwd-form').classList.toggle('hidden', gOnly);
+      if ($('t-del-reauth-box')) $('t-del-reauth-box').classList.add('hidden');
+      if ($('t-del-reauth-wrap')) $('t-del-reauth-wrap').classList.toggle('hidden', gOnly);
       $('t-modal-edit-name').classList.remove('hidden');
     }
+    document.querySelectorAll('[data-toggle-eye]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var inp = $(btn.getAttribute('data-toggle-eye'));
+        if (!inp) return;
+        var show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        btn.textContent = show ? '🙈' : '👁️';
+      });
+    });
+    if ($('t-chg-pwd-form') && Auth) {
+      $('t-chg-pwd-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var cur = $('t-cpwd-cur').value, nw = $('t-cpwd-new').value, cfm = $('t-cpwd-cfm').value;
+        if (nw !== cfm) { toast(tr('pwd_mismatch'), 'error'); return; }
+        Auth.changeCloudPassword(cur, nw).then(function (res) {
+          toast(res.message, res.ok ? 'success' : 'error');
+          if (res.ok) $('t-chg-pwd-form').reset();
+        });
+      });
+    }
+    if ($('btn-t-del-account')) {
+      $('btn-t-del-account').addEventListener('click', function () {
+        if ($('t-del-reauth-box')) $('t-del-reauth-box').classList.toggle('hidden');
+      });
+    }
+    if ($('btn-t-del-confirm') && Auth) {
+      $('btn-t-del-confirm').addEventListener('click', function () {
+        if (rosterUnsub) { try { rosterUnsub(); } catch (e) {} rosterUnsub = null; }
+        var pw = $('t-del-reauth-pwd') ? $('t-del-reauth-pwd').value : '';
+        Auth.deleteCurrentUserAccount(pw, null).then(function (res) {
+          if (res && res.ok) global.location.href = res.redirectUrl || 'index.html?deleted=1';
+          else toast((res && res.message) || tr('fb_err_requires_recent_login'), 'error');
+        });
+      });
+    }
+    global.addEventListener('beforeunload', function () {
+      if (rosterUnsub) { try { rosterUnsub(); } catch (e) {} rosterUnsub = null; }
+    });
     if ($('btn-t-avatar-settings')) {
       $('btn-t-avatar-settings').addEventListener('click', openTeacherSettingsModal);
     } else if ($('btn-t-edit-name')) {
@@ -1647,6 +1720,7 @@
       I18n.applyTranslations(document);
       I18n.onChange(function () { renderAll(); });
     }
+    if (StateRestore) StateRestore.bindScrollTracking('teacher');
     wireEvents();
     renderAll();
 
@@ -1671,10 +1745,36 @@
             if (res.exists) Auth.markCloudProfileLoaded(session.uid, Boolean(res.hasProgress));
             syncClassHeader();
           }
-          hydrateAllClassesFromCloud(false);
+          hydrateAllClassesFromCloud(false).then(function () {
+            if (StateRestore) {
+              var st = StateRestore.load('teacher');
+              if (st.entity && classes.some(function (c) { return c.id === st.entity; })) {
+                activeClassId = st.entity;
+                renderAll();
+              }
+              if (st.tab && ['overview', 'heatmap', 'roster', 'missions', 'data'].indexOf(st.tab) !== -1) {
+                switchTab(st.tab);
+              }
+              StateRestore.restoreScroll(st.scrollY);
+            }
+            subscribeActiveClassRoster();
+          });
         }).catch(function (err) {
           logSyncError('loadCloudProfile', err);
-          hydrateAllClassesFromCloud(false);
+          hydrateAllClassesFromCloud(false).then(function () {
+            if (StateRestore) {
+              var st = StateRestore.load('teacher');
+              if (st.entity && classes.some(function (c) { return c.id === st.entity; })) {
+                activeClassId = st.entity;
+                renderAll();
+              }
+              if (st.tab && ['overview', 'heatmap', 'roster', 'missions', 'data'].indexOf(st.tab) !== -1) {
+                switchTab(st.tab);
+              }
+              StateRestore.restoreScroll(st.scrollY);
+            }
+            subscribeActiveClassRoster();
+          });
         });
       } else {
         hydrateAllClassesFromCloud(false);

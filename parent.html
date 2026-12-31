@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-ui-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>بوابة وليّ الأمر — ذِهْنيوس | Dhihnius</title>
+  <link rel="icon" type="image/png" href="assets/genius-academy-logo.png" />
+  <link rel="apple-touch-icon" href="assets/genius-academy-logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/teacher.css?v=20261231e" />
+  <link rel="stylesheet" href="css/unified_header.css?v=20261231e" />
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('dhihnius_session');
+        var sess = raw ? JSON.parse(raw) : null;
+        if (!sess || !sess.mode || sess.mode !== 'solo-cloud') {
+          window.location.replace('index.html');
+          return;
+        }
+        document.documentElement.classList.add('role-guard-pending');
+        var activeRole = localStorage.getItem('dhihnius_active_role') || sess.role;
+        if (activeRole === 'teacher') { window.location.replace('teacher.html'); return; }
+        if (activeRole === 'student') { window.location.replace('game.html'); return; }
+        var lang = localStorage.getItem('dhihnius_lang') || 'ar';
+        var valid = ['ar', 'en', 'fr', 'de', 'ja', 'zh', 'tr'];
+        if (valid.indexOf(lang) === -1) lang = 'ar';
+        document.documentElement.lang = lang;
+        document.documentElement.dir = (lang === 'ar') ? 'rtl' : 'ltr';
+        var theme = localStorage.getItem('dhihnius_theme');
+        if (theme) document.documentElement.setAttribute('data-ui-theme', theme);
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    html.role-guard-pending body > *:not(#role-guard-loader) { visibility: hidden !important; }
+    #role-guard-loader { position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center; background: #0f172a; color: #f8fafc; font-family: 'Cairo', system-ui, sans-serif; font-weight: 800; font-size: 1.05rem; padding: 20px; text-align: center; }
+    .p-child-card { background: var(--t-surface); border: 1.5px solid var(--t-border); border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--t-shadow); }
+    .p-child-head { display: flex; align-items: center; gap: 12px; }
+    .p-child-avatar { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; font-size: 1.25rem; flex-shrink: 0; }
+    .p-mini-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .p-mini-kpi { padding: 10px 8px; border-radius: 12px; background: var(--t-surface-soft); border: 1px solid var(--t-border); text-align: center; }
+    .p-mini-kpi strong { display: block; font-size: 1.15rem; font-weight: 900; }
+    .p-mini-kpi small { font-size: 0.72rem; color: var(--t-muted); font-weight: 700; }
+    .pwd-wrap { position: relative; display: flex; align-items: center; }
+    .pwd-wrap input { width: 100%; padding-inline-end: 42px; }
+    .pwd-eye { position: absolute; inset-inline-end: 8px; background: none; border: none; cursor: pointer; font-size: 1rem; padding: 4px; }
+    @media (max-width: 640px) { .p-mini-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  </style>
+</head>
+<body data-page-title-key="p_doc_title">
+  <div id="role-guard-loader" data-i18n="role_checking_msg">جاري التحقق من نوع الحساب...</div>
+  <div id="t-toast-wrap" class="t-toast-wrap" aria-live="polite"></div>
+
+  <!-- Shared Unified Sticky Header -->
+  <header class="app-header rc-header">
+    <div class="rc-header-inner">
+      <div class="rc-header-top">
+        <button type="button" id="btn-p-settings" class="rc-brand-btn t-avatar-trigger" aria-haspopup="dialog">
+          <span class="rc-avatar-ring t-avatar-ring">
+            <img src="assets/genius-academy-logo.png" alt="Parent" class="rc-avatar-img" />
+            <span class="rc-online-dot" aria-hidden="true"></span>
+          </span>
+          <span class="rc-brand-text">
+            <strong id="p-parent-name">Dhihnius</strong>
+            <small data-i18n="p_brand_sub">فضاء وليّ الأمر • متابعة الأبناء لحظة بلحظة</small>
+          </span>
+        </button>
+        <div class="rc-top-end">
+          <div class="rc-status-stack">
+            <span id="header-sync-pill" class="rc-status-pill sync-cloud" data-i18n="sync_cloud_ok">☁️ سحابي متزامن</span>
+            <span id="header-autosave-pill" class="rc-status-pill autosave-ok" data-i18n="autosave_ok">✓ حفظ آلي</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="rc-action-bar">
+        <div class="lang-switcher-wrap">
+          <button type="button" id="lang-switcher-btn" class="rc-pill-btn" aria-haspopup="menu" aria-expanded="false"></button>
+          <div id="lang-switcher-menu" class="lang-dropdown-popover hidden" role="menu"></div>
+        </div>
+        <div class="theme-switcher-wrap">
+          <button type="button" id="btn-theme-menu" class="rc-pill-btn" aria-expanded="false">
+            <span>🎨</span> <span id="p-theme-label" data-i18n="theme_light">النهاري</span> <span>▾</span>
+          </button>
+          <div id="theme-popover" class="theme-popover hidden" role="menu">
+            <div class="theme-options-grid">
+              <button type="button" class="theme-opt" data-ui-theme-pick="light"><span class="swatch sw-light"></span><span data-i18n="theme_light">النهاري</span></button>
+              <button type="button" class="theme-opt" data-ui-theme-pick="dark"><span class="swatch sw-dark"></span><span data-i18n="theme_dark">الليلي</span></button>
+              <button type="button" class="theme-opt" data-ui-theme-pick="ocean"><span class="swatch sw-ocean"></span><span data-i18n="theme_ocean">المحيط</span></button>
+              <button type="button" class="theme-opt" data-ui-theme-pick="forest"><span class="swatch sw-forest"></span><span data-i18n="theme_forest">الغابة</span></button>
+              <button type="button" class="theme-opt" data-ui-theme-pick="sunset"><span class="swatch sw-sunset"></span><span data-i18n="theme_sunset">غروب الشمس</span></button>
+              <button type="button" class="theme-opt" data-ui-theme-pick="neon"><span class="swatch sw-neon"></span><span data-i18n="theme_neon">النيون</span></button>
+            </div>
+          </div>
+        </div>
+        <button type="button" id="btn-p-logout" class="rc-pill-btn" style="margin-inline-start:auto;color:#b91c1c;border-color:rgba(239,68,68,0.4);" data-i18n="p_logout_btn">🚪 خروج وليّ الأمر</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="t-main">
+    <!-- Link Child by Email Card -->
+    <section class="t-card">
+      <h3 data-i18n="p_link_title">🔗 ربط حساب الابن / الابنة</h3>
+      <p style="font-size:0.86rem;color:var(--t-muted);font-weight:700;" data-i18n="p_link_sub">أدخل البريد الإلكتروني السحابي الخاص بطفلك ليصله طلب موافقة فوري داخل اللعبة.</p>
+      <form id="p-link-form" style="display:flex;gap:10px;flex-wrap:wrap;" autocomplete="off">
+        <input type="email" id="p-link-email" class="t-input" dir="ltr" required style="flex:1;min-width:220px;" data-i18n-placeholder="p_link_email_ph" placeholder="child@email.com" />
+        <button type="submit" class="t-btn primary" data-i18n="p_link_send_btn">📤 إرسال طلب الربط</button>
+      </form>
+      <div id="p-pending-wrap" class="hidden" style="display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--t-border);padding-top:10px;">
+        <strong style="font-size:0.84rem;" data-i18n="p_pending_title">⏳ طلبات الربط المعلّقة</strong>
+        <div id="p-pending-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+    </section>
+
+    <!-- Linked Children Live Grid -->
+    <section style="display:flex;flex-direction:column;gap:14px;">
+      <h3 data-i18n="p_children_title" style="font-size:1.1rem;font-weight:900;">👨‍👩‍👧 أبنائي المرتبطون</h3>
+      <div id="p-children-grid" class="t-grid-2"></div>
+    </section>
+  </main>
+
+  <!-- Parent Account Settings Modal (Name, Password Change, Cascading Delete, Logout) -->
+  <div id="p-modal-settings" class="t-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="t-modal-card" style="max-height:90vh;overflow-y:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 data-i18n="p_settings_title">⚙️ إعدادات وليّ الأمر</h3>
+        <button type="button" id="btn-p-close-settings" class="t-btn sm">✕</button>
+      </div>
+      <form id="p-name-form" style="display:flex;gap:8px;">
+        <input type="text" id="p-name-input" class="t-input" maxlength="32" required />
+        <button type="submit" class="t-btn primary sm" data-i18n="ps_save_name">💾 حفظ</button>
+      </form>
+
+      <div style="border-top:1px solid var(--t-border);padding-top:10px;display:flex;flex-direction:column;gap:8px;">
+        <strong style="font-size:0.88rem;" data-i18n="chg_pwd_title">🔑 تغيير كلمة المرور</strong>
+        <div id="p-pwd-google-note" class="hidden" style="font-size:0.82rem;color:var(--t-muted);font-weight:700;" data-i18n="chg_pwd_google_note"></div>
+        <form id="p-pwd-form" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="pwd-wrap"><input type="password" id="p-pwd-cur" class="t-input" dir="ltr" data-i18n-placeholder="chg_pwd_cur_ph" /><button type="button" class="pwd-eye" data-toggle-eye="p-pwd-cur">👁️</button></div>
+          <div class="pwd-wrap"><input type="password" id="p-pwd-new" class="t-input" dir="ltr" minlength="6" data-i18n-placeholder="chg_pwd_new_ph" /><button type="button" class="pwd-eye" data-toggle-eye="p-pwd-new">👁️</button></div>
+          <div class="pwd-wrap"><input type="password" id="p-pwd-cfm" class="t-input" dir="ltr" minlength="6" data-i18n-placeholder="chg_pwd_cfm_ph" /><button type="button" class="pwd-eye" data-toggle-eye="p-pwd-cfm">👁️</button></div>
+          <button type="submit" class="t-btn primary sm" data-i18n="chg_pwd_btn">💾 تحديث كلمة المرور</button>
+        </form>
+      </div>
+
+      <div style="border-top:1px solid var(--t-border);padding-top:10px;display:flex;flex-direction:column;gap:8px;">
+        <button type="button" id="btn-p-del-acct" class="t-btn danger sm" data-i18n="delete_account">🗑️ إزالة الحساب</button>
+        <div id="p-reauth-box" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:12px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.35);">
+          <strong style="font-size:0.84rem;" data-i18n="reauth_title">🔐 تأكيد الهوية قبل الحذف</strong>
+          <small data-i18n="delete_cascade_warn" style="font-weight:700;color:var(--t-muted);"></small>
+          <div class="pwd-wrap" id="p-reauth-pwd-wrap"><input type="password" id="p-reauth-pwd" class="t-input" dir="ltr" data-i18n-placeholder="chg_pwd_cur_ph" /><button type="button" class="pwd-eye" data-toggle-eye="p-reauth-pwd">👁️</button></div>
+          <button type="button" id="btn-p-del-confirm" class="t-btn danger sm" data-i18n="reauth_confirm_btn">تأكيد وحذف نهائياً</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" defer></script>
+  <script src="js/i18n.js?v=20261231e" defer></script>
+  <script src="js/i18n_v2.js?v=20261231e" defer></script>
+  <script src="js/teacher_i18n.js?v=20261231e" defer></script>
+  <script src="js/cloud_ttl_guard.js?v=20261231e" defer></script>
+  <script src="js/auth.js?v=20261231e" defer></script>
+  <script src="js/state_restore.js?v=20261231e" defer></script>
+  <script src="js/parent_dashboard.js?v=20261231e" defer></script>
+</body>
+</html>

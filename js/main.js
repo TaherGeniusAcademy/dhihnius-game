@@ -22,6 +22,12 @@
   const I18n = global.DhihniusI18n || null;
   const Auth = global.DhihniusAuth || null;
   const Vault = global.DnsVault || null;
+  const VoiceAnswer = global.DhihniusVoice || null;
+  const StateRestore = global.DhihniusStateRestore || null;
+  let parentReqUnsub = null;
+  let activeParentReq = null;
+  let visitorStatsUnsub = null;
+  let fitReps = { hands: 0, legs: 0 };
   const Coach = global.DhihniusCoach || null;
   const SmartCoach = global.SmartCoach || null;
 
@@ -353,6 +359,16 @@
     if ($('ps-role-badge')) $('ps-role-badge').textContent = isTeacher ? tr('role_badge_teacher') : tr('role_badge_student');
     if ($('ps-acct-badge')) $('ps-acct-badge').textContent = isCloud ? tr('acct_type_cloud') : tr('acct_type_local');
     if ($('ps-upgrade-card')) $('ps-upgrade-card').classList.toggle('hidden', isCloud);
+    if ($('ps-cloud-pwd-section')) {
+      $('ps-cloud-pwd-section').classList.toggle('hidden', !isCloud);
+      const gOnly = isCloud && Auth && Auth.isGoogleOnlyUser && Auth.isGoogleOnlyUser();
+      if ($('ps-google-pwd-note')) $('ps-google-pwd-note').classList.toggle('hidden', !gOnly);
+      if ($('ps-cloud-pwd-form')) $('ps-cloud-pwd-form').classList.toggle('hidden', gOnly);
+    }
+    if ($('ps-del-reauth-wrap')) {
+      const needReauthPwd = isCloud && !(Auth && Auth.isGoogleOnlyUser && Auth.isGoogleOnlyUser());
+      $('ps-del-reauth-wrap').classList.toggle('hidden', !needReauthPwd);
+    }
     if ($('ps-delete-confirm-box')) $('ps-delete-confirm-box').classList.add('hidden');
     if ($('ps-upgrade-email') && isCloud && activeAppSession.email) $('ps-upgrade-email').value = activeAppSession.email;
     if ($('ps-upgrade-pass')) $('ps-upgrade-pass').value = '';
@@ -383,6 +399,8 @@
     Sound.click();
     pauseActiveSession();
     disposeStage();
+    if (parentReqUnsub) { try { parentReqUnsub(); } catch (e) {} parentReqUnsub = null; }
+    if (visitorStatsUnsub) { try { visitorStatsUnsub(); } catch (e) {} visitorStatsUnsub = null; }
     PoseTracker.releaseCamera();
     if (Auth) Auth.logoutToEntry();
     else global.location.href = 'index.html';
@@ -604,6 +622,7 @@
   function switchSoloView(viewId) {
     const clean = (viewId === 'stats' || viewId === 'mastery' || viewId === 'community') ? viewId : 'play';
     activeSoloView = clean;
+    if (StateRestore) StateRestore.save('game', { tab: clean });
     document.querySelectorAll('[data-solo-view]').forEach(function (tab) {
       const isAct = tab.getAttribute('data-solo-view') === clean;
       tab.classList.toggle('active', isAct);
@@ -1878,16 +1897,57 @@
     updateTimerUI();
 
     const isCam = currentSession.controlMode === 'camera';
-    $('arena-mouse').classList.toggle('hidden', isCam);
+    const isFit = currentSession.controlMode === 'fitness';
+    const isVoice = currentSession.controlMode === 'voice';
+    $('arena-mouse').classList.toggle('hidden', isCam || isFit);
     $('arena-camera').classList.toggle('hidden', !isCam);
+    if ($('arena-fitness')) $('arena-fitness').classList.toggle('hidden', !isFit);
+    if ($('voice-hud-bar')) $('voice-hud-bar').classList.toggle('hidden', !isVoice);
+    if ($('btn-voice-fallback')) $('btn-voice-fallback').classList.add('hidden');
+    if ($('voice-transcript-text')) $('voice-transcript-text').textContent = '';
+    if ($('res-fitness-summary')) $('res-fitness-summary').classList.add('hidden');
+    fitReps = { hands: 0, legs: 0 };
+    if ($('fit-reps-pill')) $('fit-reps-pill').textContent = '💪 0';
 
-    mountStage(isCam ? 'play-stage-mount-cam' : 'play-stage-mount-mouse');
+    mountStage(isFit ? 'play-stage-mount-fit' : (isCam ? 'play-stage-mount-cam' : 'play-stage-mount-mouse'));
     updateCamRing('left', 0); updateCamRing('right', 0);
 
     function beginQuestionLoop() {
       if (!currentSession || currentScreen !== 'play') return;
       currentSession.running = true;
       displayNextProblem();
+      if (isVoice && VoiceAnswer) {
+        if ($('voice-status-text')) $('voice-status-text').textContent = tr('voice_listening');
+        VoiceAnswer.start({
+          onState: function (st) {
+            if (st === 'listening' && $('voice-status-text')) $('voice-status-text').textContent = tr('voice_listening');
+          },
+          onTranscript: function (txt) {
+            if ($('voice-transcript-text')) $('voice-transcript-text').textContent = tr('voice_heard') + ' "' + txt + '"';
+          },
+          onNumbers: function (nums) {
+            if (!currentSession || !currentSession.running || currentSession.locked || !currentSession.currentProblem) return false;
+            const opts = currentSession.currentProblem.options || [];
+            for (let i = 0; i < nums.length; i++) {
+              const matchIdx = opts.indexOf(Number(nums[i]));
+              if (matchIdx !== -1) {
+                handleAnswerSelection(opts[matchIdx], matchIdx);
+                return currentSession.lastFactKey || String(nums[i]);
+              }
+              if (Number(nums[i]) === currentSession.currentProblem.answer) {
+                const ansIdx = opts.indexOf(currentSession.currentProblem.answer);
+                handleAnswerSelection(currentSession.currentProblem.answer, ansIdx >= 0 ? ansIdx : 0);
+                return currentSession.lastFactKey || String(nums[i]);
+              }
+            }
+            return false;
+          },
+          onError: function (code) {
+            if ($('voice-status-text')) $('voice-status-text').textContent = code === 'denied' ? tr('voice_denied') : tr('voice_unsupported');
+            if ($('btn-voice-fallback')) $('btn-voice-fallback').classList.remove('hidden');
+          }
+        });
+      }
       if (!currentSession.untimed) {
         currentSession.timerId = setInterval(function () {
           if (!currentSession || !currentSession.running) return;
@@ -1942,7 +2002,42 @@
     }
 
     // Persistent Camera Stream: reuses warm stream if already granted!
-    if (isCam) {
+    if (isFit) {
+      PoseTracker.start({
+        fitnessMode: true,
+        calibrationMode: true,
+        videoEl: $('fit-pose-video'),
+        canvasEl: $('fit-pose-canvas'),
+        onStatus: function (txt) { if ($('fit-status-pill')) $('fit-status-pill').textContent = txt; },
+        onPostureHint: function (hint) { if ($('fit-posture-warn')) $('fit-posture-warn').classList.toggle('hidden', hint !== 'step_back'); },
+        onLimbPose: function (p) { if (activeStage && activeStage.setLimbPose) activeStage.setLimbPose(p); },
+        onProgress: function (zone, prog) {
+          const bar = $('fit-prog-' + zone);
+          const card = $('fit-card-' + zone);
+          if (bar) bar.style.width = Math.round(prog * 100) + '%';
+          if (card) card.classList.toggle('targeting', prog > 0.05);
+        },
+        onSelect: function (zone) {
+          if (!currentSession || !currentSession.running || currentSession.locked) return;
+          const map = { 'top-left': 0, 'top-right': 1, 'bottom-left': 2, 'bottom-right': 3 };
+          const idx = map[zone];
+          if (idx === undefined) return;
+          if (zone.indexOf('top-') === 0) fitReps.hands += 1;
+          else fitReps.legs += 1;
+          const totalR = fitReps.hands + fitReps.legs;
+          if ($('fit-reps-pill')) $('fit-reps-pill').textContent = '💪 ' + totalR + ' (' + fitReps.hands + '/' + fitReps.legs + ')';
+          handleAnswerSelection(currentSession.currentProblem.options[idx], idx);
+        },
+        onError: function (msg) {
+          if ($('fit-status-pill')) $('fit-status-pill').textContent = msg;
+        }
+      });
+      if ($('fit-status-pill')) $('fit-status-pill').textContent = tr('fit_calib_msg');
+      setTimeout(function () {
+        if (PoseTracker.setCalibrationMode) PoseTracker.setCalibrationMode(false);
+        beginQuestionLoop();
+      }, 2200);
+    } else if (isCam) {
       $('cam-error-box').classList.add('hidden');
       PoseTracker.start({
         calibrationMode: true,
@@ -2068,11 +2163,18 @@
     // Speak each new equation immediately in Arabic (Google TTS with Web Speech fallback)
     Sound.speakEquation(prob.a, prob.symbol, prob.b);
 
-    if (currentSession.controlMode === 'mouse') {
+    if (currentSession.controlMode === 'mouse' || currentSession.controlMode === 'voice') {
       document.querySelectorAll('#arena-mouse .answer-card').forEach(function (card, idx) {
         card.classList.remove('correct-state', 'wrong-state', 'dimmed');
         card.disabled = false;
         card.querySelector('.ans-val').textContent = String(prob.options[idx]);
+      });
+      if (VoiceAnswer) VoiceAnswer.resetForProblem('');
+    } else if (currentSession.controlMode === 'fitness') {
+      ['top-left', 'top-right', 'bottom-left', 'bottom-right'].forEach(function (z, idx) {
+        if ($('fit-val-' + z)) $('fit-val-' + z).textContent = String(prob.options[idx]);
+        if ($('fit-card-' + z)) $('fit-card-' + z).classList.remove('correct-state', 'wrong-state', 'targeting');
+        if ($('fit-prog-' + z)) $('fit-prog-' + z).style.width = '0%';
       });
     } else {
       $('cam-val-left').textContent = String(prob.options[0]);
@@ -2155,6 +2257,9 @@
     }
 
     if (result.isCorrect) {
+      if (currentSession.controlMode === 'fitness' && currentSession.streak > 0 && currentSession.streak % 5 === 0) {
+        showToast(tr('fit_stretch_tip'), 'gold');
+      }
       let chosenDanceId = null;
       let bubbleTxt = '';
       if (currentSession.mode === 'classroom') {
@@ -2205,6 +2310,8 @@
     clearCamCalibration();
     hideHugeEquation();
     Sound.stopSpeech();
+    if (VoiceAnswer) VoiceAnswer.stop();
+    if (activeStage && activeStage.setLimbPose) activeStage.setLimbPose(null);
     if (currentSession) {
       currentSession.running = false;
       if (currentSession.timerId) { clearInterval(currentSession.timerId); currentSession.timerId = null; }
@@ -2222,6 +2329,20 @@
     $('res-correct').textContent = String(finishedSession.correct);
     $('res-wrong').textContent = String(finishedSession.wrong);
     $('res-streak').textContent = String(finishedSession.bestStreak);
+    const fitSum = $('res-fitness-summary');
+    if (fitSum) {
+      if (finishedSession.controlMode === 'fitness') {
+        const totReps = fitReps.hands + fitReps.legs;
+        const kcal = Math.max(1, Math.round(totReps * 0.8 + (finishedSession.duration || 30) * 0.08));
+        const balanced = fitReps.hands > 0 && fitReps.legs > 0;
+        fitSum.innerHTML = '<strong>' + escHtml(tr('fit_summary_title')) + '</strong> — 💪 ' +
+          escHtml(tr('fit_reps_lbl')) + ': ' + totReps + ' (' + escHtml(tr('fit_hands_lbl')) + ': ' + fitReps.hands + ' • ' + escHtml(tr('fit_legs_lbl')) + ': ' + fitReps.legs + ') • 🔥 ' +
+          escHtml(tr('fit_kcal_lbl')) + ': ' + kcal + (balanced ? ('<br /><span>' + escHtml(tr('fit_balanced_bonus')) + '</span>') : '');
+        fitSum.classList.remove('hidden');
+      } else {
+        fitSum.classList.add('hidden');
+      }
+    }
 
     const coinsBox = $('res-coins-box');
     const masteryAlert = $('res-mastery-alert');
@@ -2879,14 +3000,74 @@
         if (box) box.classList.add('hidden');
       });
     }
+    // Cloud Change Password inside Player Settings
+    if ($('ps-cloud-pwd-form') && Auth) {
+      $('ps-cloud-pwd-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const cur = $('ps-cpwd-cur').value, nw = $('ps-cpwd-new').value, cfm = $('ps-cpwd-cfm').value;
+        if (nw !== cfm) { showToast(tr('pwd_mismatch'), 'error'); return; }
+        Auth.changeCloudPassword(cur, nw).then(function (res) {
+          showToast(res.message, res.ok ? 'success' : 'error');
+          if (res.ok) $('ps-cloud-pwd-form').reset();
+        });
+      });
+    }
+    // Voice fallback button
+    if ($('btn-voice-fallback')) {
+      $('btn-voice-fallback').addEventListener('click', function () {
+        if (!currentSession) return;
+        if (VoiceAnswer) VoiceAnswer.stop();
+        currentSession.controlMode = 'mouse';
+        if ($('voice-hud-bar')) $('voice-hud-bar').classList.add('hidden');
+        showToast(tr('voice_fallback_btn'), 'success');
+      });
+    }
+    // 4-Limb Fitness Coach touch fallback clicks on corner cards
+    ['top-left', 'top-right', 'bottom-left', 'bottom-right'].forEach(function (z, idx) {
+      const el = $('fit-card-' + z);
+      if (el) el.addEventListener('click', function () {
+        if (!currentSession || !currentSession.running || currentSession.locked) return;
+        handleAnswerSelection(currentSession.currentProblem.options[idx], idx);
+      });
+    });
+    // Parent Link Request Accept / Reject
+    if ($('btn-accept-parent-req')) {
+      $('btn-accept-parent-req').addEventListener('click', function () {
+        if (!activeParentReq || !Auth) return;
+        Auth.respondParentRequest(activeParentReq.id, activeParentReq.parentUid, true).then(function (res) {
+          showToast(res.message, res.ok ? 'success' : 'error');
+          if ($('parent-req-banner')) $('parent-req-banner').classList.add('hidden');
+          activeParentReq = null;
+        });
+      });
+    }
+    if ($('btn-reject-parent-req')) {
+      $('btn-reject-parent-req').addEventListener('click', function () {
+        if (!activeParentReq || !Auth) return;
+        Auth.respondParentRequest(activeParentReq.id, activeParentReq.parentUid, false).then(function (res) {
+          showToast(res.message, 'success');
+          if ($('parent-req-banner')) $('parent-req-banner').classList.add('hidden');
+          activeParentReq = null;
+        });
+      });
+    }
+
     const btnPsConfirmDel = $('btn-ps-confirm-delete');
     if (btnPsConfirmDel && Auth) {
       btnPsConfirmDel.addEventListener('click', function () {
         const prof = Shop.getActiveProfile();
+        const reauthPw = $('ps-del-reauth-pwd') ? $('ps-del-reauth-pwd').value : '';
         Sound.wrong();
-        Auth.deleteAccountData(prof && !prof.isVirtual ? prof.id : null);
-        closePlayerSettingsModal();
-        global.location.href = 'index.html';
+        if (parentReqUnsub) { try { parentReqUnsub(); } catch (e) {} parentReqUnsub = null; }
+        if (visitorStatsUnsub) { try { visitorStatsUnsub(); } catch (e) {} visitorStatsUnsub = null; }
+        Auth.deleteCurrentUserAccount(reauthPw, prof && !prof.isVirtual ? prof.id : null).then(function (res) {
+          if (res && res.ok) {
+            closePlayerSettingsModal();
+            global.location.href = res.redirectUrl || 'index.html?deleted=1';
+          } else {
+            showToast((res && res.message) || tr('fb_err_requires_recent_login'), 'error');
+          }
+        });
       });
     }
 
@@ -3577,7 +3758,43 @@
       showScreen('solo-hub');
     }
 
-    // Strict Server-First Role Guard: block teacher accounts from entering Student Solo Hub!
+    // Strict Server-First Role Guard + Live Parent Request Listener + Global Visitor Stats + State Restore
+    if (Auth && typeof Auth.subscribeVisitorStats === 'function') {
+      visitorStatsUnsub = Auth.subscribeVisitorStats(function () { renderGameVisitedCountries(); });
+    }
+    if (StateRestore) {
+      StateRestore.bindScrollTracking('game');
+      const savedV = StateRestore.load('game');
+      if (savedV.tab && ['play', 'stats', 'mastery', 'community'].indexOf(savedV.tab) !== -1 && currentScreen === 'solo-hub') {
+        switchSoloView(savedV.tab);
+      }
+      StateRestore.restoreScroll(savedV.scrollY);
+    }
+    if (Auth && activeAppSession && activeAppSession.mode === 'solo-cloud' && activeAppSession.email && global.firebase && global.firebase.firestore) {
+      try {
+        parentReqUnsub = global.firebase.firestore().collection('parent_requests')
+          .where('childEmail', '==', String(activeAppSession.email).trim().toLowerCase())
+          .where('status', '==', 'pending')
+          .onSnapshot(function (snap) {
+            if (!snap || snap.empty) {
+              activeParentReq = null;
+              if ($('parent-req-banner')) $('parent-req-banner').classList.add('hidden');
+              return;
+            }
+            const doc = snap.docs[0];
+            const d = doc.data() || {};
+            activeParentReq = { id: doc.id, parentUid: d.parentUid, parentName: d.parentName || d.parentEmail };
+            if ($('parent-req-text')) $('parent-req-text').textContent = (d.parentName || '') + ' (' + (d.parentEmail || '') + ')';
+            if ($('parent-req-banner')) $('parent-req-banner').classList.remove('hidden');
+          }, function () {});
+      } catch (e) {}
+    }
+    global.addEventListener('beforeunload', function () {
+      if (parentReqUnsub) { try { parentReqUnsub(); } catch (e) {} }
+      if (visitorStatsUnsub) { try { visitorStatsUnsub(); } catch (e) {} }
+      if (VoiceAnswer) VoiceAnswer.stop();
+    });
+
     if (Auth && typeof Auth.enforcePageRoleGuard === 'function') {
       Auth.enforcePageRoleGuard('student');
     }

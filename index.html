@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
   <!-- Ultra-lightweight standalone styles (ZERO Three.js or MediaPipe Pose!) -->
-  <link rel="stylesheet" href="landing.css?v=20261231c" />
+  <link rel="stylesheet" href="landing.css?v=20261231e" />
 </head>
 <body data-page-title-key="doc_title_landing">
   <!-- Global Toast Container -->
@@ -125,6 +125,11 @@
                 <strong data-i18n="role_card_teacher_title">أنا أستاذ</strong>
                 <small data-i18n="role_card_teacher_sub">أنشئ أقسامك، تابع نتائج التلاميذ، وأطلق المسابقات الصفّية</small>
               </button>
+              <button type="button" id="btn-pick-role-parent" class="role-big-card parent" data-enter-role="parent">
+                <span class="rbc-emoji" aria-hidden="true">👨‍👩‍👧</span>
+                <strong data-i18n="role_card_parent_title">أنا وليّ أمر</strong>
+                <small data-i18n="role_card_parent_sub">تابع تقدّم أبنائك لحظة بلحظة واربط حسابهم بالبريد الإلكتروني</small>
+              </button>
             </div>
           </div>
 
@@ -177,16 +182,20 @@
                 placeholder="example@email.com"
                 autocomplete="email"
               />
-              <input
-                type="password"
-                id="cloud-password"
-                class="yellow-input"
-                dir="ltr"
-                minlength="6"
-                data-i18n-placeholder="cloud_pass_ph"
-                placeholder="كلمة المرور (6 أحرف+)"
-                autocomplete="current-password"
-              />
+              <div class="pwd-input-wrap">
+                <input
+                  type="password"
+                  id="cloud-password"
+                  class="yellow-input"
+                  dir="ltr"
+                  minlength="6"
+                  data-i18n-placeholder="cloud_pass_ph"
+                  placeholder="كلمة المرور (6 أحرف+)"
+                  autocomplete="current-password"
+                />
+                <button type="button" class="pwd-eye-btn" data-toggle-eye="cloud-password" data-i18n-title="pwd_show_hide" title="إظهار / إخفاء" aria-label="Show/Hide">👁️</button>
+              </div>
+              <button type="button" id="btn-forgot-pwd" class="forgot-pwd-link" data-i18n="forgot_pwd_link">نسيت كلمة المرور؟</button>
               <div class="auth-btn-pair">
                 <button type="submit" class="btn-solid-blue" data-i18n="cloud_login_btn">🔑 دخول سحابي</button>
                 <button type="button" id="btn-cloud-signup" class="btn-solid-green" data-i18n="cloud_signup_btn">✨ إنشاء حساب</button>
@@ -415,10 +424,11 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" defer></script>
 
   <!-- Only lightweight i18n, vault, TTL guard, auth, and landing scripts (NO Three.js / MediaPipe!) -->
-  <script src="js/i18n.js?v=20261231c" defer></script>
-  <script src="js/dns_vault.js?v=20261231a" defer></script>
-  <script src="js/cloud_ttl_guard.js?v=20261231a" defer></script>
-  <script src="js/auth.js?v=20261231a" defer></script>
-  <script src="js/landing.js?v=20261231c" defer></script>
+  <script src="js/i18n.js?v=20261231e" defer></script>
+  <script src="js/i18n_v2.js?v=20261231e" defer></script>
+  <script src="js/dns_vault.js?v=20261231e" defer></script>
+  <script src="js/cloud_ttl_guard.js?v=20261231e" defer></script>
+  <script src="js/auth.js?v=20261231e" defer></script>
+  <script src="js/landing.js?v=20261231e" defer></script>
 </body>
 </html>

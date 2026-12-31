@@ -71,7 +71,9 @@
   }
 
   function normalizeRole(role) {
-    return role === 'teacher' ? 'teacher' : 'student';
+    if (role === 'teacher') return 'teacher';
+    if (role === 'parent') return 'parent';
+    return 'student';
   }
 
   function isUntouchedStarterProfile(p) {
@@ -653,6 +655,10 @@
       var sess = getSession();
       targetRole = sess ? sess.role : 'student';
     }
+    if (targetRole === 'parent') {
+      global.location.href = 'parent.html';
+      return;
+    }
     if (targetRole === 'teacher') {
       var s = getSession();
       if (s && s.mode === 'classroom') {
@@ -840,8 +846,8 @@
         if (snap && snap.exists) {
           exists = true;
           const d = snap.data() || {};
-          const topRole = (d.role === 'teacher' || d.role === 'student') ? d.role : null;
-          const nestedRole = (d.profile && (d.profile.role === 'teacher' || d.profile.role === 'student')) ? d.profile.role : null;
+          const topRole = (d.role === 'teacher' || d.role === 'student' || d.role === 'parent') ? d.role : null;
+          const nestedRole = (d.profile && (d.profile.role === 'teacher' || d.profile.role === 'student' || d.profile.role === 'parent')) ? d.profile.role : null;
           role = topRole || nestedRole || null;
           name = d.name || d.displayName || (d.profile && d.profile.name) || name;
         }
@@ -902,7 +908,7 @@
    * Keeps page hidden until Firebase auth + Firestore role check explicitly succeeds!
    */
   function enforcePageRoleGuard(expectedRole, onVerified) {
-    const page = expectedRole === 'teacher' ? 'teacher.html' : 'game.html';
+    const page = expectedRole === 'teacher' ? 'teacher.html' : (expectedRole === 'parent' ? 'parent.html' : 'game.html');
     const sess = getSession();
     if (!sess) {
       console.log('[ROLE GUARD]', { page: page, uid: null, selectedRole: expectedRole, firestoreRole: null, ownsClasses: false, action: 'REDIRECT_NO_SESSION' });
@@ -918,9 +924,9 @@
       return;
     }
 
-    // Block local (non-Firebase) profiles from entering teacher.html!
-    if (expectedRole === 'teacher' && sess.mode !== 'solo-cloud') {
-      console.log('[ROLE GUARD]', { page: page, uid: null, selectedRole: 'teacher', firestoreRole: 'local', ownsClasses: false, action: 'BLOCK_LOCAL_ON_TEACHER' });
+    // Block local (non-Firebase) profiles from entering teacher.html or parent.html!
+    if ((expectedRole === 'teacher' || expectedRole === 'parent') && sess.mode !== 'solo-cloud') {
+      console.log('[ROLE GUARD]', { page: page, uid: null, selectedRole: expectedRole, firestoreRole: 'local', ownsClasses: false, action: 'BLOCK_LOCAL_PORTAL' });
       clearSession();
       global.location.replace('index.html');
       return;
@@ -929,8 +935,11 @@
     // Local student on game.html
     if (expectedRole === 'student' && sess.mode !== 'solo-cloud') {
       if (sess.role === 'teacher') {
-        console.log('[ROLE GUARD]', { page: page, uid: null, selectedRole: 'student', firestoreRole: 'teacher-local', ownsClasses: false, action: 'REDIRECT_TO_TEACHER' });
         global.location.replace('teacher.html');
+        return;
+      }
+      if (sess.role === 'parent') {
+        global.location.replace('parent.html');
         return;
       }
       revealGuardedPage();
@@ -955,17 +964,11 @@
         return;
       }
       resolveUserRole(user.uid, sess.displayName || user.displayName || '', page, expectedRole).then(function (ident) {
-        if (!ident.ok) {
-          // NEVER silently default to student on Firestore error!
+        if (!ident.ok || !ident.role) {
           showGuardOverlayError(tr('role_verify_error'));
           return;
         }
         const actualRole = ident.role;
-        if (!actualRole) {
-          // Existing auth user with no role stored anywhere -> do NOT let them cross-enter blindly
-          showGuardOverlayError(tr('role_verify_error'));
-          return;
-        }
         try {
           localStorage.setItem(ACTIVE_ROLE_KEY, actualRole);
           const cur = getSession();
@@ -976,14 +979,11 @@
           }
         } catch (e) {}
 
-        if (expectedRole === 'student' && actualRole === 'teacher') {
-          console.log('[ROLE GUARD]', { page: page, uid: user.uid, selectedRole: expectedRole, firestoreRole: actualRole, ownsClasses: ident.ownsClasses, action: 'BOUNCE_TEACHER_TO_TEACHER_HTML' });
-          global.location.replace('teacher.html');
-          return;
-        }
-        if (expectedRole === 'teacher' && actualRole === 'student') {
-          console.log('[ROLE GUARD]', { page: page, uid: user.uid, selectedRole: expectedRole, firestoreRole: actualRole, ownsClasses: ident.ownsClasses, action: 'BOUNCE_STUDENT_TO_GAME_HTML' });
-          global.location.replace('game.html');
+        if (actualRole !== expectedRole) {
+          console.log('[ROLE GUARD]', { page: page, uid: user.uid, selectedRole: expectedRole, firestoreRole: actualRole, ownsClasses: ident.ownsClasses, action: 'BOUNCE_TO_' + actualRole.toUpperCase() });
+          if (actualRole === 'teacher') global.location.replace('teacher.html');
+          else if (actualRole === 'parent') global.location.replace('parent.html');
+          else global.location.replace('game.html');
           return;
         }
         console.log('[ROLE GUARD]', { page: page, uid: user.uid, selectedRole: expectedRole, firestoreRole: actualRole, ownsClasses: ident.ownsClasses, action: 'ALLOW' });
@@ -1459,6 +1459,285 @@
     }
   }
 
+  /* ---------------- Firebase Error Mapping (7 Languages) ---------------- */
+  function mapAuthError(err) {
+    const code = (err && err.code) || '';
+    const map = {
+      'auth/invalid-credential': 'fb_err_invalid_credential',
+      'auth/wrong-password': 'fb_err_wrong_password',
+      'auth/weak-password': 'fb_err_weak_password',
+      'auth/too-many-requests': 'fb_err_too_many_requests',
+      'auth/requires-recent-login': 'fb_err_requires_recent_login',
+      'auth/email-already-in-use': 'fb_err_email_in_use',
+      'auth/user-not-found': 'fb_err_user_not_found',
+      'auth/network-request-failed': 'fb_err_network'
+    };
+    return map[code] ? tr(map[code]) : ((err && err.message) || tr('cloud_login_err'));
+  }
+
+  function isGoogleOnlyUser() {
+    if (!ensureFirebaseApp() || !global.firebase.auth) return false;
+    const u = global.firebase.auth().currentUser;
+    if (!u || !Array.isArray(u.providerData)) return false;
+    const hasPwd = u.providerData.some(function (p) { return p && p.providerId === 'password'; });
+    const hasGoogle = u.providerData.some(function (p) { return p && p.providerId === 'google.com'; });
+    return hasGoogle && !hasPwd;
+  }
+
+  function changeCloudPassword(currentPwd, newPwd) {
+    if (!ensureFirebaseApp() || !global.firebase.auth) {
+      return Promise.resolve({ ok: false, message: tr('cloud_not_configured') });
+    }
+    const user = global.firebase.auth().currentUser;
+    if (!user || !user.email) {
+      return Promise.resolve({ ok: false, message: tr('fb_err_requires_recent_login') });
+    }
+    if (isGoogleOnlyUser()) {
+      return Promise.resolve({ ok: false, reason: 'google-only', message: tr('chg_pwd_google_note') });
+    }
+    if (!newPwd || newPwd.length < 6) {
+      return Promise.resolve({ ok: false, message: tr('fb_err_weak_password') });
+    }
+    const cred = global.firebase.auth.EmailAuthProvider.credential(user.email, String(currentPwd || ''));
+    return user.reauthenticateWithCredential(cred)
+      .then(function () { return user.updatePassword(String(newPwd)); })
+      .then(function () { return { ok: true, message: tr('chg_pwd_ok') }; })
+      .catch(function (err) { return { ok: false, code: err && err.code, message: mapAuthError(err) }; });
+  }
+
+  function sendPasswordReset(email) {
+    const clean = String(email || '').trim().toLowerCase();
+    if (!clean || clean.indexOf('@') === -1) {
+      return Promise.resolve({ ok: false, message: tr('forgot_pwd_need_email') });
+    }
+    if (!ensureFirebaseApp() || !global.firebase.auth) {
+      return Promise.resolve({ ok: false, message: tr('cloud_not_configured') });
+    }
+    return global.firebase.auth().sendPasswordResetEmail(clean)
+      .then(function () { return { ok: true, message: tr('forgot_pwd_sent') }; })
+      .catch(function (err) { return { ok: false, message: mapAuthError(err) }; });
+  }
+
+  /* ---------------- Cascading Account Deletion (Zero Orphaned Records!) ---------------- */
+  async function reauthenticateForDeletion(user, currentPassword) {
+    if (!user) return false;
+    if (isGoogleOnlyUser()) {
+      const provider = new global.firebase.auth.GoogleAuthProvider();
+      await user.reauthenticateWithPopup(provider);
+      return true;
+    }
+    if (!currentPassword) {
+      const e = new Error('requires-recent-login');
+      e.code = 'auth/requires-recent-login';
+      throw e;
+    }
+    const cred = global.firebase.auth.EmailAuthProvider.credential(user.email, String(currentPassword));
+    await user.reauthenticateWithCredential(cred);
+    return true;
+  }
+
+  async function deleteCurrentUserAccount(reauthPassword, localProfileId) {
+    const sess = getSession() || {};
+    if (sess.mode !== 'solo-cloud') {
+      return deleteAccountData(localProfileId || sess.profileId);
+    }
+    if (!ensureFirebaseApp() || !global.firebase.auth) {
+      return { ok: false, message: tr('cloud_not_configured') };
+    }
+    const user = global.firebase.auth().currentUser;
+    const db = ensureFirestore();
+    if (!user || !db) {
+      return { ok: false, message: tr('fb_err_requires_recent_login') };
+    }
+
+    // Step 1: Re-authenticate FIRST if password supplied or Google-only — BEFORE deleting any Firestore docs!
+    if (reauthPassword || isGoogleOnlyUser()) {
+      try {
+        await reauthenticateForDeletion(user, reauthPassword);
+      } catch (err) {
+        return { ok: false, code: err && err.code, message: mapAuthError(err) };
+      }
+    } else if (user.metadata && user.metadata.lastSignInTime) {
+      const ageMs = Date.now() - Date.parse(user.metadata.lastSignInTime);
+      if (ageMs > 4.5 * 60 * 1000) {
+        return { ok: false, code: 'auth/requires-recent-login', message: tr('fb_err_requires_recent_login') };
+      }
+    }
+
+    const uid = user.uid;
+    const emailLower = (user.email || '').trim().toLowerCase();
+    const role = sess.role || 'student';
+    const FV = global.firebase.firestore.FieldValue;
+
+    try {
+      const userDocRef = db.collection('dhihnius_users').doc(uid);
+      const userSnap = await userDocRef.get().catch(function () { return null; });
+      const userData = (userSnap && userSnap.exists) ? (userSnap.data() || {}) : {};
+
+      if (role === 'student') {
+        // 1a) Remove from joined class roster (stored classId + scan classes if needed)
+        const jc = readJoinedClassLocal();
+        const classIds = {};
+        if (jc && jc.classId) classIds[jc.classId] = true;
+        if (userData.classId) classIds[userData.classId] = true;
+        for (const cid of Object.keys(classIds)) {
+          await db.collection('classes').doc(cid).collection('roster').doc(uid).delete().catch(function () {});
+        }
+        // 1b) Delete parent_requests referencing this student
+        const reqsByUid = await db.collection('parent_requests').where('childUid', '==', uid).get().catch(function () { return null; });
+        if (reqsByUid) {
+          for (const d of reqsByUid.docs) await d.ref.delete().catch(function () {});
+        }
+        if (emailLower) {
+          const reqsByEmail = await db.collection('parent_requests').where('childEmail', '==', emailLower).get().catch(function () { return null; });
+          if (reqsByEmail) {
+            for (const d of reqsByEmail.docs) await d.ref.delete().catch(function () {});
+          }
+        }
+        // 1c) Remove uid from linked parents' children arrays
+        const parents = Array.isArray(userData.parents) ? userData.parents : [];
+        for (const pUid of parents) {
+          await db.collection('dhihnius_users').doc(pUid).set({ children: FV.arrayRemove(uid), updatedAt: Date.now() }, { merge: true }).catch(function () {});
+        }
+      } else if (role === 'teacher') {
+        // 2a) Delete all classes owned by teacherUid / teacherId (+ rosters & classCodes)
+        const c1 = await db.collection('classes').where('teacherUid', '==', uid).get().catch(function () { return null; });
+        const c2 = await db.collection('classes').where('teacherId', '==', uid).get().catch(function () { return null; });
+        const ownedClasses = {};
+        [c1, c2].forEach(function (snap) {
+          if (snap && snap.docs) snap.docs.forEach(function (d) { ownedClasses[d.id] = d; });
+        });
+        for (const cid of Object.keys(ownedClasses)) {
+          const cDoc = ownedClasses[cid];
+          const cd = cDoc.data() || {};
+          if (cd.joinCode) await db.collection('classCodes').doc(cd.joinCode).delete().catch(function () {});
+          const rSnap = await db.collection('classes').doc(cid).collection('roster').get().catch(function () { return null; });
+          if (rSnap && rSnap.docs) {
+            for (const rd of rSnap.docs) await rd.ref.delete().catch(function () {});
+          }
+          await cDoc.ref.delete().catch(function () {});
+        }
+      } else if (role === 'parent') {
+        // 3a) Delete parent_requests where parentUid == uid & remove parentUid from children
+        const prSnap = await db.collection('parent_requests').where('parentUid', '==', uid).get().catch(function () { return null; });
+        if (prSnap && prSnap.docs) {
+          for (const d of prSnap.docs) await d.ref.delete().catch(function () {});
+        }
+        const kids = Array.isArray(userData.children) ? userData.children : [];
+        for (const kUid of kids) {
+          await db.collection('dhihnius_users').doc(kUid).set({ parents: FV.arrayRemove(uid), updatedAt: Date.now() }, { merge: true }).catch(function () {});
+        }
+      }
+
+      // Delete primary & legacy user docs
+      await userDocRef.delete().catch(function () {});
+      await db.collection('users').doc(uid).delete().catch(function () {});
+
+      // Finally delete Firebase Auth user while request.auth is valid
+      await user.delete();
+
+      // Clear local user state
+      const st = ensureStateContainer();
+      if (localProfileId) {
+        st.profiles = st.profiles.filter(function (p) { return p.id !== localProfileId; });
+        st.activeProfileId = st.profiles[0] ? st.profiles[0].id : null;
+        writeAppState(st);
+        localStorage.removeItem('dhihnius_smart_coach_v1_' + localProfileId);
+      }
+      localStorage.removeItem('dhihnius_joined_class');
+      clearSession();
+      try { sessionStorage.clear(); } catch (e) {}
+      return { ok: true, redirectUrl: 'index.html?deleted=1' };
+    } catch (err) {
+      return { ok: false, code: err && err.code, message: mapAuthError(err) };
+    }
+  }
+
+  /* ---------------- Global Shared Visitor Country Counter (stats/visitors) ---------------- */
+  function subscribeVisitorStats(onUpdate) {
+    const db = ensureFirestore();
+    if (!db || typeof onUpdate !== 'function') return function () {};
+    const ref = db.collection('stats').doc('visitors');
+    const unsub = ref.onSnapshot(function (snap) {
+      if (!snap || !snap.exists) return;
+      const data = snap.data() || {};
+      const counts = data.countries || {};
+      const list = Object.keys(counts).map(function (cc) {
+        return { code: cc.toUpperCase(), count: Number(counts[cc] || 0) };
+      }).filter(function (x) { return /^[A-Z]{2}$/.test(x.code) && x.count > 0; });
+      list.sort(function (a, b) { return b.count - a.count; });
+      if (list.length > 0) onUpdate(list);
+    }, function () {});
+    return unsub;
+  }
+
+  function incrementGlobalVisitorCountry(countryCode) {
+    const cc = String(countryCode || '').toUpperCase().trim();
+    if (!/^[A-Z]{2}$/.test(cc)) return Promise.resolve(false);
+    const countedKey = 'dhihnius_visitor_counted_v1';
+    try { if (localStorage.getItem(countedKey) === '1') return Promise.resolve(false); } catch (e) {}
+    const db = ensureFirestore();
+    if (!db) return Promise.resolve(false);
+    const FV = global.firebase.firestore.FieldValue;
+    const patch = { total: FV.increment(1), updatedAt: Date.now(), countries: {} };
+    patch.countries[cc] = FV.increment(1);
+    return db.collection('stats').doc('visitors').set(patch, { merge: true })
+      .then(function () {
+        try { localStorage.setItem(countedKey, '1'); } catch (e) {}
+        return true;
+      })
+      .catch(function () { return false; });
+  }
+
+  /* ---------------- Parent <-> Child Linking Helpers ---------------- */
+  function sendParentLinkRequest(childEmail) {
+    const db = ensureFirestore();
+    const sess = getSession();
+    const clean = String(childEmail || '').trim().toLowerCase();
+    if (!clean || clean.indexOf('@') === -1) return Promise.resolve({ ok: false, message: tr('p_link_invalid_email') });
+    if (!db || !sess || sess.mode !== 'solo-cloud' || !sess.uid) return Promise.resolve({ ok: false, message: tr('cloud_not_configured') });
+    return db.collection('parent_requests')
+      .where('parentUid', '==', sess.uid)
+      .where('childEmail', '==', clean)
+      .get()
+      .then(function (snap) {
+        if (snap && !snap.empty && snap.docs.some(function (d) { return (d.data() || {}).status !== 'rejected'; })) {
+          return { ok: false, message: tr('p_link_already') };
+        }
+        return db.collection('parent_requests').add({
+          parentUid: sess.uid,
+          parentName: sess.displayName || sess.email || 'Parent',
+          parentEmail: (sess.email || '').toLowerCase(),
+          childEmail: clean,
+          childUid: null,
+          status: 'pending',
+          createdAt: Date.now()
+        }).then(function () { return { ok: true, message: tr('p_link_sent_ok') }; });
+      })
+      .catch(function (err) { return { ok: false, message: mapAuthError(err) }; });
+  }
+
+  function respondParentRequest(reqId, parentUid, accept) {
+    const db = ensureFirestore();
+    const sess = getSession();
+    if (!db || !sess || sess.mode !== 'solo-cloud' || !sess.uid) return Promise.resolve({ ok: false });
+    const reqRef = db.collection('parent_requests').doc(reqId);
+    if (!accept) {
+      return reqRef.set({ status: 'rejected', updatedAt: Date.now() }, { merge: true })
+        .then(function () { return { ok: true, message: tr('p_req_rejected_ok') }; });
+    }
+    const FV = global.firebase.firestore.FieldValue;
+    return reqRef.set({ status: 'approved', childUid: sess.uid, updatedAt: Date.now() }, { merge: true })
+      .then(function () {
+        return Promise.all([
+          db.collection('dhihnius_users').doc(parentUid).set({ children: FV.arrayUnion(sess.uid), updatedAt: Date.now() }, { merge: true }),
+          db.collection('dhihnius_users').doc(sess.uid).set({ parents: FV.arrayUnion(parentUid), updatedAt: Date.now() }, { merge: true })
+        ]);
+      })
+      .then(function () { return { ok: true, message: tr('p_req_accepted_ok') }; })
+      .catch(function (err) { return { ok: false, message: mapAuthError(err) }; });
+  }
+
   const DhihniusAuth = {
     SESSION_KEY: SESSION_KEY,
     THEME_KEY: THEME_KEY,
@@ -1505,7 +1784,16 @@
     upgradeLocalToCloud: upgradeLocalToCloud,
     upgradeLocalWithGoogle: upgradeLocalWithGoogle,
     updateDisplayName: updateDisplayName,
-    deleteAccountData: deleteAccountData
+    deleteAccountData: deleteAccountData,
+    deleteCurrentUserAccount: deleteCurrentUserAccount,
+    mapAuthError: mapAuthError,
+    isGoogleOnlyUser: isGoogleOnlyUser,
+    changeCloudPassword: changeCloudPassword,
+    sendPasswordReset: sendPasswordReset,
+    subscribeVisitorStats: subscribeVisitorStats,
+    incrementGlobalVisitorCountry: incrementGlobalVisitorCountry,
+    sendParentLinkRequest: sendParentLinkRequest,
+    respondParentRequest: respondParentRequest
   };
 
   global.DhihniusAuth = DhihniusAuth;

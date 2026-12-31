@@ -25,9 +25,11 @@
 
   function showRoleMismatchModal(info) {
     pendingRoleMismatch = info;
-    const isTeacher = info.actualRole === 'teacher';
-    if ($('role-mm-msg')) $('role-mm-msg').textContent = info.message || I18n.t(isTeacher ? 'role_mismatch_is_teacher' : 'role_mismatch_is_student');
-    if ($('btn-role-mm-go')) $('btn-role-mm-go').textContent = I18n.t(isTeacher ? 'role_mismatch_go_teacher' : 'role_mismatch_go_student');
+    const ar = info.actualRole;
+    const msgKey = ar === 'teacher' ? 'role_mismatch_is_teacher' : (ar === 'parent' ? 'role_mismatch_is_parent' : 'role_mismatch_is_student');
+    const goKey = ar === 'teacher' ? 'role_mismatch_go_teacher' : (ar === 'parent' ? 'role_mismatch_go_parent' : 'role_mismatch_go_student');
+    if ($('role-mm-msg')) $('role-mm-msg').textContent = info.message || I18n.t(msgKey);
+    if ($('btn-role-mm-go')) $('btn-role-mm-go').textContent = I18n.t(goKey);
     if ($('modal-role-mismatch')) $('modal-role-mismatch').classList.remove('hidden');
   }
   let pendingDnsRaw = null;
@@ -101,17 +103,18 @@
     });
     var badge = $('auth-role-badge');
     if (badge) {
-      badge.textContent = selectedRole === 'teacher' ? I18n.t('role_entry_teacher') : I18n.t('role_entry_student');
+      badge.textContent = selectedRole === 'teacher' ? I18n.t('role_entry_teacher') : (selectedRole === 'parent' ? I18n.t('role_badge_parent') : I18n.t('role_entry_student'));
     }
+    var cloudOnlyRole = (selectedRole === 'teacher' || selectedRole === 'parent');
     var segWrap = $('auth-seg-toggle-wrap');
-    if (segWrap) segWrap.classList.toggle('hidden', selectedRole === 'teacher');
+    if (segWrap) segWrap.classList.toggle('hidden', cloudOnlyRole);
     var cmpWrap = $('auth-mode-compare');
-    if (cmpWrap) cmpWrap.classList.toggle('hidden', selectedRole === 'teacher');
-    if (selectedRole === 'teacher') switchAuthMode('cloud');
+    if (cmpWrap) cmpWrap.classList.toggle('hidden', cloudOnlyRole);
+    if (cloudOnlyRole) switchAuthMode('cloud');
   }
 
   function showRoleStep(stepNum, rolePick) {
-    if (rolePick) selectedRole = rolePick === 'teacher' ? 'teacher' : 'student';
+    if (rolePick) selectedRole = (rolePick === 'teacher' || rolePick === 'parent') ? rolePick : 'student';
     var s1 = $('auth-step-role');
     var s2 = $('auth-step-login');
     if (stepNum === 2) {
@@ -371,12 +374,21 @@
       }
     });
 
-    // Step 1 -> Step 2 Big Role Selection Cards
+    // Step 1 -> Step 2 Big Role Selection Cards (Student / Teacher / Parent)
     document.querySelectorAll('[data-enter-role]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         showRoleStep(2, btn.getAttribute('data-enter-role'));
       });
     });
+    if ($('btn-forgot-pwd')) {
+      $('btn-forgot-pwd').addEventListener('click', function () {
+        const em = $('cloud-email') ? $('cloud-email').value.trim() : '';
+        Auth.sendPasswordReset(em).then(function (res) {
+          setStatusBanner(res.message, res.ok ? '' : 'warn');
+          showToast(res.message, res.ok ? 'success' : 'warn');
+        });
+      });
+    }
     if ($('btn-change-role')) {
       $('btn-change-role').addEventListener('click', function () { showRoleStep(1); });
     }
@@ -731,10 +743,30 @@
     showRoleStep(1);
     initEvents();
 
-    // Non-blocking single geo-IP lookup: updates Visited Countries + auto-selects language on first visit
+    // Show confirmation toast if redirected after cascading account deletion
+    try {
+      if (global.location.search && global.location.search.indexOf('deleted=1') !== -1) {
+        showToast(I18n.t('account_deleted_ok'), 'success');
+        if (global.history && global.history.replaceState) {
+          global.history.replaceState(null, '', global.location.pathname);
+        }
+      }
+    } catch (e) {}
+
+    // Live Shared Global Visitor Country Counter (Firestore stats/visitors via onSnapshot!)
+    if (Auth && typeof Auth.subscribeVisitorStats === 'function') {
+      Auth.subscribeVisitorStats(function (globalList) {
+        renderVisitedCountries(globalList);
+      });
+    }
+
+    // Non-blocking single geo-IP lookup: updates Visited Countries (shared Firestore atomic increment) + auto-language
     if (I18n.detectGeoAndLanguage) {
-      I18n.detectGeoAndLanguage(function (updatedCountries) {
+      I18n.detectGeoAndLanguage(function (updatedCountries, detectedCode) {
         renderVisitedCountries(updatedCountries);
+        if (detectedCode && Auth && typeof Auth.incrementGlobalVisitorCountry === 'function') {
+          Auth.incrementGlobalVisitorCountry(detectedCode);
+        }
       });
     }
   }

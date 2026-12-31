@@ -475,6 +475,21 @@ button {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
 }
 
+.role-big-card.parent { border-color: #a855f7; background: linear-gradient(135deg, #faf5ff, #f3e8ff); }
+.role-big-card.parent:hover { background: linear-gradient(135deg, #f3e8ff, #e9d5ff); border-color: #7e22ce; }
+.forgot-pwd-link {
+  align-self: flex-end;
+  background: none;
+  border: none;
+  color: #0284c7;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 2px 4px;
+  text-decoration: underline;
+}
+.forgot-pwd-link:hover { color: #0369a1; }
+
 /* Compact Local vs Cloud Comparison Box */
 .auth-compare-box {
   display: grid;

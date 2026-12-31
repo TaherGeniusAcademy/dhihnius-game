@@ -47,8 +47,8 @@
     html.role-guard-pending body > *:not(#role-guard-loader) { visibility: hidden !important; }
     #role-guard-loader { position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center; background: #0f172a; color: #f8fafc; font-family: 'Cairo', system-ui, sans-serif; font-weight: 800; font-size: 1.05rem; padding: 20px; text-align: center; }
   </style>
-  <link rel="stylesheet" href="style.css?v=20261231a" />
-  <link rel="stylesheet" href="css/unified_header.css?v=20261231a" />
+  <link rel="stylesheet" href="style.css?v=20261231e" />
+  <link rel="stylesheet" href="css/unified_header.css?v=20261231e" />
 </head>
 <body data-page-title-key="doc_title_game">
   <div id="role-guard-loader" data-i18n="role_checking_msg">جاري التحقق من نوع الحساب...</div>
@@ -461,6 +461,18 @@
       <!-- ========== VIEW A: 🏠 TRAINING (COMPACT, LIGHTWEIGHT & FOCUSED) ========== -->
       <div id="solo-view-play" class="solo-view active">
         <div class="play-home-stack">
+          <!-- Pending Parent Link Request Approval Card (Real-time onSnapshot!) -->
+          <div id="parent-req-banner" class="teacher-mission-banner hidden" style="border-color:#a855f7;background:linear-gradient(135deg,rgba(168,85,247,0.14),rgba(59,130,246,0.08));">
+            <div class="tmb-body">
+              <strong data-i18n="p_req_banner_title">👨‍👩‍👧 طلب ربط من وليّ الأمر</strong>
+              <div id="parent-req-text" class="tmb-title">—</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" id="btn-accept-parent-req" class="btn btn-cta btn-sm" data-i18n="p_req_accept">✅ قبول</button>
+              <button type="button" id="btn-reject-parent-req" class="btn btn-danger-soft btn-sm" data-i18n="p_req_reject">✕ رفض</button>
+            </div>
+          </div>
+
           <!-- Teacher Assigned Mission & Note Banner (Dismissible!) -->
           <div id="teacher-mission-banner" class="teacher-mission-banner hidden">
             <div class="tmb-body">
@@ -544,9 +556,11 @@
 
               <div class="setting-group">
                 <label data-i18n="solo_play_mode_label">طريقة اللعب</label>
-                <div class="segmented-row" data-solo-setting="control">
+                <div class="segmented-row multi-mode-row" data-solo-setting="control">
                   <button type="button" class="seg-btn active" data-val="mouse" data-i18n="cls_ctrl_mouse">🖱️ الماوس / اللمس</button>
+                  <button type="button" class="seg-btn" data-val="voice" data-i18n="ctrl_voice">🎙️ الإجابة بالصوت</button>
                   <button type="button" class="seg-btn" data-val="camera" data-i18n="cls_ctrl_camera">📷 الكاميرا الحركية</button>
+                  <button type="button" class="seg-btn" data-val="fitness" data-i18n="ctrl_fitness">🏋️ وضع اللياقة (4 أطراف)</button>
                 </div>
               </div>
             </div>
@@ -968,7 +982,17 @@
         </div>
       </div>
 
-      <!-- Arena: Mouse/Touch Mode (4 cards around center stage) -->
+      <!-- Voice Answer Mode Live Microphone HUD Bar -->
+      <div id="voice-hud-bar" class="voice-hud-bar hidden" role="status" aria-live="polite">
+        <span class="voice-mic-pulse" aria-hidden="true">🎙️</span>
+        <div class="voice-hud-info">
+          <strong id="voice-status-text" data-i18n="voice_listening">🎙️ جاري الاستماع... انطق الإجابة!</strong>
+          <small id="voice-transcript-text" class="voice-transcript"></small>
+        </div>
+        <button type="button" id="btn-voice-fallback" class="btn btn-secondary btn-sm hidden" data-i18n="voice_fallback_btn">المتابعة باللمس / الكيبورد</button>
+      </div>
+
+      <!-- Arena: Mouse/Touch & Voice Mode (4 cards around center stage) -->
       <div id="arena-mouse" class="play-arena arena-mouse">
         <div class="mouse-side-col" id="mouse-cards-col-1">
           <button type="button" class="answer-card color-0" data-index="0">
@@ -994,6 +1018,47 @@
           <button type="button" class="answer-card color-3" data-index="3">
             <span class="ans-key-hint">4</span>
             <span class="ans-val">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Arena: 4-Limb Fitness Coach Mode (Hands + Legs — strictly dir="ltr"!) -->
+      <div id="arena-fitness" class="play-arena arena-fitness hidden" dir="ltr">
+        <div class="fit-top-hud">
+          <span class="fit-cue-pill" data-i18n="fit_coach_cue">🔥 هيا يا بطل! ارفع يدك أو قدمك نحو الإجابة الصحيحة!</span>
+          <span id="fit-reps-pill" class="fit-reps-pill">💪 0</span>
+        </div>
+        <div id="fit-posture-warn" class="fit-posture-warn hidden" data-i18n="fit_step_back">ابتعد خطوة للخلف لتظهر قدماك في الكاميرا 👟</div>
+        <div class="fit-grid">
+          <button type="button" class="fit-card fit-tl" id="fit-card-top-left" data-zone="top-left">
+            <span class="fit-limb-lbl" data-i18n="fit_tl">✋ اليد اليسرى لأعلى</span>
+            <span class="fit-ans-val" id="fit-val-top-left">0</span>
+            <span class="fit-dwell-bar"><span id="fit-prog-top-left"></span></span>
+          </button>
+          <div class="fit-center-col">
+            <div id="play-stage-mount-fit" class="stage-mount stage-play-cam"></div>
+            <div class="camera-pip-card compact">
+              <div class="camera-pip-frame">
+                <video id="fit-pose-video" playsinline muted autoplay></video>
+                <canvas id="fit-pose-canvas"></canvas>
+                <div id="fit-status-pill" class="pose-status-pill" data-i18n="fit_calib_msg">🧍 قف منتصباً ثانيتين لمعايرة طولك...</div>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="fit-card fit-tr" id="fit-card-top-right" data-zone="top-right">
+            <span class="fit-limb-lbl" data-i18n="fit_tr">🤚 اليد اليمنى لأعلى</span>
+            <span class="fit-ans-val" id="fit-val-top-right">0</span>
+            <span class="fit-dwell-bar"><span id="fit-prog-top-right"></span></span>
+          </button>
+          <button type="button" class="fit-card fit-bl" id="fit-card-bottom-left" data-zone="bottom-left">
+            <span class="fit-limb-lbl" data-i18n="fit_bl">🦵 الركبة/القدم اليسرى</span>
+            <span class="fit-ans-val" id="fit-val-bottom-left">0</span>
+            <span class="fit-dwell-bar"><span id="fit-prog-bottom-left"></span></span>
+          </button>
+          <button type="button" class="fit-card fit-br" id="fit-card-bottom-right" data-zone="bottom-right">
+            <span class="fit-limb-lbl" data-i18n="fit_br">🦵 الركبة/القدم اليمنى</span>
+            <span class="fit-ans-val" id="fit-val-bottom-right">0</span>
+            <span class="fit-dwell-bar"><span id="fit-prog-bottom-right"></span></span>
           </button>
         </div>
       </div>
@@ -1081,6 +1146,7 @@
         </div>
 
         <div id="res-mastery-alert" class="res-mastery-alert hidden"></div>
+        <div id="res-fitness-summary" class="res-fitness-summary hidden"></div>
 
         <div id="res-mini-standings" class="res-mini-standings hidden">
           <h4 data-i18n="res_standings">📊 الترتيب الحالي</h4>
@@ -1306,15 +1372,31 @@
         </button>
       </div>
 
+      <!-- Cloud Account Change Password Section (Email/Password users; notice for Google-only!) -->
+      <div id="ps-cloud-pwd-section" class="ps-section ps-sec-box hidden">
+        <div class="ps-section-label" data-i18n="chg_pwd_title">🔑 تغيير كلمة المرور</div>
+        <div id="ps-google-pwd-note" class="hidden" style="font-size:0.78rem;color:var(--text-muted,#64748b);font-weight:700;" data-i18n="chg_pwd_google_note"></div>
+        <form id="ps-cloud-pwd-form" class="ps-upgrade-form" autocomplete="off">
+          <div class="pwd-input-wrap"><input type="password" id="ps-cpwd-cur" class="styled-input-ps" dir="ltr" data-i18n-placeholder="chg_pwd_cur_ph" /><button type="button" class="pwd-eye-btn" data-toggle-eye="ps-cpwd-cur">👁️</button></div>
+          <div class="pwd-input-wrap"><input type="password" id="ps-cpwd-new" class="styled-input-ps" dir="ltr" minlength="6" data-i18n-placeholder="chg_pwd_new_ph" /><button type="button" class="pwd-eye-btn" data-toggle-eye="ps-cpwd-new">👁️</button></div>
+          <div class="pwd-input-wrap"><input type="password" id="ps-cpwd-cfm" class="styled-input-ps" dir="ltr" minlength="6" data-i18n-placeholder="chg_pwd_cfm_ph" /><button type="button" class="pwd-eye-btn" data-toggle-eye="ps-cpwd-cfm">👁️</button></div>
+          <button type="submit" class="btn btn-primary btn-sm" data-i18n="chg_pwd_btn">💾 تحديث كلمة المرور</button>
+        </form>
+      </div>
+
       <!-- Session & Danger Zone -->
       <div class="ps-section ps-danger-zone">
         <div class="ps-section-label danger" data-i18n="danger_zone">منطقة الحساب والخطر</div>
         <button type="button" id="btn-ps-logout" class="btn btn-secondary btn-block" data-i18n="logout_player">🚪 خروج اللاعب</button>
         <button type="button" id="btn-ps-delete" class="btn btn-danger-soft btn-block" data-i18n="delete_account">🗑️ إزالة الحساب</button>
 
-        <!-- Two-step Confirmation Panel -->
+        <!-- Two-step Confirmation Panel (with Re-auth for Cloud Accounts!) -->
         <div id="ps-delete-confirm-box" class="ps-delete-confirm hidden">
-          <p data-i18n="delete_confirm_msg">هل أنت متأكد من إزالة هذا الحساب وجميع بياناته نهائياً؟ لا يمكن التراجع عن هذا الإجراء.</p>
+          <p data-i18n="delete_cascade_warn">سيتم حذف حسابك نهائياً مع إزالة بياناتك من الأقسام والارتباطات المرتبطة به دون رجعة.</p>
+          <div id="ps-del-reauth-wrap" class="pwd-input-wrap hidden" style="margin-bottom:8px;">
+            <input type="password" id="ps-del-reauth-pwd" class="styled-input-ps" dir="ltr" data-i18n-placeholder="chg_pwd_cur_ph" />
+            <button type="button" class="pwd-eye-btn" data-toggle-eye="ps-del-reauth-pwd">👁️</button>
+          </div>
           <div class="ps-confirm-actions">
             <button type="button" id="btn-ps-confirm-delete" class="btn btn-danger" data-i18n="delete_confirm_yes">نعم، احذف الحساب نهائياً</button>
             <button type="button" id="btn-ps-cancel-delete" class="btn btn-ghost" data-i18n="modal_cancel">إلغاء</button>
@@ -1447,12 +1529,15 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" defer></script>
 
   <!-- Shared i18n, Teacher i18n, Vault, TTL Guard, Catalog Translations & Session Auth -->
-  <script src="js/i18n.js?v=20261231c" defer></script>
-  <script src="js/teacher_i18n.js?v=20261231c" defer></script>
-  <script src="js/dns_vault.js?v=20261230y" defer></script>
-  <script src="js/cloud_ttl_guard.js?v=20261230y" defer></script>
-  <script src="js/i18n_catalog.js?v=20261230y" defer></script>
-  <script src="js/auth.js?v=20261231a" defer></script>
+  <script src="js/i18n.js?v=20261231e" defer></script>
+  <script src="js/i18n_v2.js?v=20261231e" defer></script>
+  <script src="js/teacher_i18n.js?v=20261231e" defer></script>
+  <script src="js/dns_vault.js?v=20261231e" defer></script>
+  <script src="js/cloud_ttl_guard.js?v=20261231e" defer></script>
+  <script src="js/i18n_catalog.js?v=20261231e" defer></script>
+  <script src="js/auth.js?v=20261231e" defer></script>
+  <script src="js/state_restore.js?v=20261231e" defer></script>
+  <script src="js/voice_answer.js?v=20261231e" defer></script>
 
   <!-- Modular App Scripts (classic scripts so file:// works without a server!) -->
   <script src="js/audio.js?v=20261230y" defer></script>
@@ -1461,10 +1546,10 @@
   <script src="js/coach.js?v=20261230y" defer></script>
   <script src="js/smart_coach.js?v=20261230y" defer></script>
   <script src="js/renderer2d.js?v=20261230y" defer></script>
-  <script src="js/renderer3d.js?v=20261230y" defer></script>
-  <script src="js/pose.js?v=20261230y" defer></script>
-  <script src="js/game.js?v=20261230y" defer></script>
-  <script src="js/classroom.js?v=20261230y" defer></script>
-  <script src="js/main.js?v=20261231b" defer></script>
+  <script src="js/renderer3d.js?v=20261231e" defer></script>
+  <script src="js/pose.js?v=20261231e" defer></script>
+  <script src="js/game.js?v=20261231e" defer></script>
+  <script src="js/classroom.js?v=20261231e" defer></script>
+  <script src="js/main.js?v=20261231e" defer></script>
 </body>
 </html>
