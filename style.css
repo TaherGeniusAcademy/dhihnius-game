@@ -6626,3 +6626,186 @@ a.teacher-action-card *,
   color: #fff;
   box-shadow: 0 6px 16px rgba(79, 70, 229, 0.25);
 }
+
+/* ---------- Persistent Pre-Game Avatar & Camera Stage Size Controls ---------- */
+:root {
+  --avatar-stage-h: 220px;
+  --camera-stage-w: 240px;
+}
+html[data-avatar-size="sm"] { --avatar-stage-h: 135px; }
+html[data-avatar-size="md"] { --avatar-stage-h: 220px; }
+html[data-avatar-size="lg"] { --avatar-stage-h: 300px; }
+html[data-camera-size="sm"] { --camera-stage-w: 165px; }
+html[data-camera-size="md"] { --camera-stage-w: 240px; }
+html[data-camera-size="lg"] { --camera-stage-w: 330px; }
+
+#play-stage-mount-mouse { height: var(--avatar-stage-h) !important; min-height: 110px; }
+.camera-pip-card { width: min(100%, var(--camera-stage-w)) !important; }
+
+.stage-size-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+.stage-size-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stage-size-group small {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+/* ---------- Enriched Shop UI: Sticky Coins, Scrollable Tabs, Deal Badge ---------- */
+.shop-sticky-coins-bar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 14px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1.5px solid rgba(245, 158, 11, 0.45);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  font-weight: 900;
+  font-size: 0.92rem;
+}
+.shop-sticky-coins-bar strong { color: #d97706; font-size: 1.05rem; }
+.shop-tabs-scroll {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  gap: 6px;
+  padding-bottom: 4px;
+}
+.shop-tabs-scroll .shop-tab { flex: 0 0 auto; white-space: nowrap; }
+.shop-items-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+@media (max-width: 900px) {
+  .shop-items-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+.sfc-discount-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 900;
+  margin-inline-start: 6px;
+}
+.in-game-boosters-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.booster-hud-btn {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 900;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.booster-hud-btn:hover { border-color: var(--primary); }
+
+/* ---------- Mobile Ergonomics: Portrait & Landscape Split (0% Scroll) ---------- */
+@media (max-width: 680px) {
+  .replay-icon-compact {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0;
+  }
+  .replay-icon-compact .replay-label-txt { display: none !important; }
+  .problem-zone { margin-bottom: 6px !important; }
+  .problem-row {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    flex-wrap: nowrap !important;
+  }
+}
+
+@media (max-width: 680px) and (orientation: portrait) {
+  #screen-play #play-stage-mount-mouse {
+    height: min(var(--avatar-stage-h), 175px) !important;
+  }
+  #screen-play .arena-mouse { gap: 8px !important; }
+  #screen-play .mouse-side-col { gap: 8px !important; }
+  #screen-play .answer-card { min-height: 58px !important; }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  #screen-play.active {
+    display: grid !important;
+    grid-template-columns: 40% 60% !important;
+    grid-template-rows: auto 1fr !important;
+    grid-template-areas:
+      "hud hud"
+      "left right" !important;
+    gap: 6px 10px !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    overflow: hidden !important;
+    padding: 6px 10px !important;
+    align-items: stretch !important;
+  }
+  #screen-play .play-hud { grid-area: hud; padding: 4px 8px !important; min-height: 0 !important; }
+  #screen-play .problem-zone {
+    grid-area: left;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: center;
+    margin: 0 !important;
+    z-index: 2;
+  }
+  #screen-play .problem-card { padding: 8px 14px !important; font-size: 1.5rem !important; }
+  #screen-play .replay-icon-compact { width: 38px !important; height: 38px !important; min-width: 38px !important; padding: 0 !important; border-radius: 50% !important; }
+  #screen-play .replay-icon-compact .replay-label-txt { display: none !important; }
+  #screen-play .arena-mouse { display: contents !important; }
+  #screen-play .center-stage-wrap {
+    grid-area: left;
+    align-self: end;
+    height: min(var(--avatar-stage-h), 46dvh) !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    pointer-events: none;
+  }
+  #screen-play #play-stage-mount-mouse {
+    height: 100% !important;
+    min-height: 0 !important;
+  }
+  #screen-play #mouse-cards-col-1,
+  #screen-play #mouse-cards-col-2 {
+    grid-area: right;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+    min-height: 0 !important;
+  }
+  #screen-play #mouse-cards-col-1 { align-self: start; height: 48%; }
+  #screen-play #mouse-cards-col-2 { align-self: end; height: 48%; }
+  #screen-play .answer-card { height: 100% !important; min-height: 0 !important; padding: 8px !important; }
+}
+

@@ -36,6 +36,35 @@
   let latestGlobalVisitors = [];
   let soloReverseMode = false;
   try { soloReverseMode = localStorage.getItem('dhihnius_reverse_mode') === '1'; } catch (e) {}
+  let freezeUsedThisRound = false;
+
+  function applyStageSizePrefs(avatarSz, camSz) {
+    const a = ['sm', 'md', 'lg'].indexOf(avatarSz) !== -1 ? avatarSz : 'md';
+    const c = ['sm', 'md', 'lg'].indexOf(camSz) !== -1 ? camSz : 'md';
+    document.documentElement.setAttribute('data-avatar-size', a);
+    document.documentElement.setAttribute('data-camera-size', c);
+    document.querySelectorAll('#avatar-size-pills [data-avatar-size]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-avatar-size') === a);
+    });
+    document.querySelectorAll('#camera-size-pills [data-camera-size]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-camera-size') === c);
+    });
+  }
+
+  function syncInGameBoostersUI() {
+    if (!Shop || typeof Shop.getBoosterCount !== 'function') return;
+    const isSolo = Boolean(currentSession && currentSession.mode === 'solo' && currentSession.running);
+    const fCnt = Shop.getBoosterCount('freeze-time');
+    const hCnt = Shop.getBoosterCount('smart-hint');
+    if ($('btn-use-freeze')) {
+      $('btn-use-freeze').classList.toggle('hidden', !isSolo || fCnt <= 0 || freezeUsedThisRound);
+      if ($('qty-use-freeze')) $('qty-use-freeze').textContent = String(fCnt);
+    }
+    if ($('btn-use-hint')) {
+      $('btn-use-hint').classList.toggle('hidden', !isSolo || hCnt <= 0 || (currentSession && currentSession.controlMode === 'camera'));
+      if ($('qty-use-hint')) $('qty-use-hint').textContent = String(hCnt);
+    }
+  }
   let fitReps = { hands: 0, legs: 0 };
   const Coach = global.DhihniusCoach || null;
   const SmartCoach = global.SmartCoach || null;
@@ -1835,6 +1864,7 @@
   function renderShop() {
     const profile = Shop.getActiveProfile();
     $('shop-coins').textContent = String(profile.coins);
+    if ($('shop-coins-sticky-val')) $('shop-coins-sticky-val').textContent = '🪙 ' + String(profile.coins);
     $('shop-preview-profile').textContent = profile.name;
 
     const prevBadge = $('live-preview-badge');
@@ -1892,19 +1922,21 @@
         const fName = itemNameT(feat.item);
         const fDesc = itemDescT(feat.item);
         const fRarity = Shop.getRarityLabel(feat.item.rarity);
+        const dPrice = typeof feat.discountPrice === 'number' ? feat.discountPrice : feat.item.price;
         featBox.classList.remove('hidden');
         featBox.innerHTML =
-          '<div class="sfc-badge">' + escHtml(tr('shop_featured_badge')) + '</div>' +
+          '<div class="sfc-badge">' + escHtml(tr('shop_deal_badge')) + '</div>' +
           '<div class="sfc-main">' +
             '<span class="sfc-icon">' + escHtml(feat.item.icon) + '</span>' +
             '<div class="sfc-text">' +
-              '<strong>' + escHtml(fName) + ' <span class="rarity-pill rarity-' + escHtml(feat.item.rarity || 'rare') + '">' + escHtml(fRarity) + '</span></strong>' +
+              '<strong>' + escHtml(fName) + ' <span class="rarity-pill rarity-' + escHtml(feat.item.rarity || 'rare') + '">' + escHtml(fRarity) + '</span>' +
+              (dPrice < feat.item.price ? (' <span class="sfc-discount-pill">−20%</span>') : '') + '</strong>' +
               '<small>' + escHtml(fDesc) + '</small>' +
             '</div>' +
           '</div>' +
           '<div class="sfc-actions">' +
             '<button type="button" id="btn-feat-preview" class="btn btn-secondary btn-sm">' + escHtml(tr('shop_featured_preview')) + '</button>' +
-            '<button type="button" id="btn-feat-buy" class="btn btn-cta btn-sm">' + escHtml(fOwned ? tr('shop_equip') : tr('shop_buy_price', { price: feat.item.price })) + '</button>' +
+            '<button type="button" id="btn-feat-buy" class="btn btn-cta btn-sm">' + escHtml(fOwned ? tr('shop_equip') : tr('shop_buy_price', { price: dPrice })) + '</button>' +
           '</div>';
         const fp = $('btn-feat-preview');
         if (fp) fp.addEventListener('click', function () {
@@ -1913,8 +1945,8 @@
         });
         const fb = $('btn-feat-buy');
         if (fb) {
-          if (!fOwned && profile.coins < feat.item.price) fb.disabled = true;
-          fb.addEventListener('click', function () { handleShopPurchaseOrEquip(feat.category, feat.item); });
+          if (!fOwned && profile.coins < dPrice) fb.disabled = true;
+          fb.addEventListener('click', function () { handleShopPurchaseOrEquip(feat.category, feat.item, dPrice); });
         }
       } else {
         featBox.classList.add('hidden');
@@ -1964,8 +1996,14 @@
       const name = document.createElement('div'); name.className = 'shop-item-name'; name.textContent = itemNameT(item);
       const desc = document.createElement('div'); desc.className = 'shop-item-desc'; desc.textContent = itemDescT(item);
 
+      const isBooster = activeShopTab === 'boosters' || Boolean(item.consumable);
+      const boosterQty = isBooster && Shop.getBoosterCount ? Shop.getBoosterCount(item.id) : 0;
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'shop-item-btn';
-      if (equipped) { btn.classList.add('equipped'); btn.textContent = tr('shop_equipped_now'); }
+      if (isBooster) {
+        btn.classList.add('buy');
+        btn.textContent = tr('shop_buy_qty', { price: item.price }) + (boosterQty > 0 ? (' • ' + tr('shop_owned_qty', { n: boosterQty })) : '');
+        if (profile.coins < item.price) btn.disabled = true;
+      } else if (equipped) { btn.classList.add('equipped'); btn.textContent = tr('shop_equipped_now'); }
       else if (owned) { btn.classList.add('equip'); btn.textContent = tr('shop_equip'); }
       else { btn.classList.add('buy'); btn.textContent = tr('shop_buy_price', { price: item.price }); if (profile.coins < item.price) btn.disabled = true; }
 
@@ -1978,8 +2016,8 @@
     });
   }
 
-  function handleShopPurchaseOrEquip(category, item) {
-    const res = Shop.buyOrEquip(category, item.id);
+  function handleShopPurchaseOrEquip(category, item, overridePrice) {
+    const res = Shop.buyOrEquip(category, item.id, overridePrice);
     if (res.ok) {
       if (res.action === 'bought') { Sound.buy(); showToast(tr('shop_bought_toast', { name: itemNameT(item) }), 'gold'); }
       else { Sound.equip(); showToast(tr('shop_equipped_toast', { name: itemNameT(item) }), 'success'); }
@@ -2277,6 +2315,7 @@
 
     currentSession.locked = false;
     currentProblemShownAt = performance.now();
+    syncInGameBoostersUI();
 
     const isRev = Boolean(prob.reverseMode && Array.isArray(prob.optionLabels));
     const revLbl = $('prob-reverse-label');
@@ -2572,7 +2611,16 @@
       $('res-coins-earned').textContent = tr('res_coins_val', { n: finishedSession.coinsEarned });
 
       const alerts = [];
-      if (finishedSession.newlyMastered.length > 0) alerts.push(tr('res_mastery_alert', { tables: finishedSession.newlyMastered.join(tr('join_and')) }));
+      if (finishedSession.newlyMastered.length > 0) {
+        const primaryTbl = Number(finishedSession.subOption);
+        const isSingleTbl = !isNaN(primaryTbl) && primaryTbl >= 1 && primaryTbl <= 10;
+        const primaryHit = isSingleTbl && finishedSession.newlyMastered.indexOf(primaryTbl) !== -1;
+        const bonusList = finishedSession.newlyMastered.filter(function (t) { return !isSingleTbl || t !== primaryTbl; });
+        if (primaryHit) alerts.push(tr('res_mastery_primary', { table: primaryTbl }));
+        if (bonusList.length > 0) {
+          alerts.push(tr(isSingleTbl ? 'res_mastery_bonus' : 'res_mastery_alert', { tables: bonusList.join(tr('join_and')) }));
+        }
+      }
       if (completedMission) alerts.push(tr('res_mission_alert', { n: completedMission.reward }));
 
       if (alerts.length > 0) { masteryAlert.classList.remove('hidden'); masteryAlert.textContent = alerts.join(' • '); }
@@ -2606,6 +2654,7 @@
 
   function launchTargetedSoloSession(op, subOption, duration, untimed, isDailyChallenge, opsList) {
     isTeacherTrial = false;
+    freezeUsedThisRound = false;
     const profile = Shop.getActiveProfile();
     const pName = (!profile.isVirtual && profile.name) ? profile.name : ((activeAppSession && activeAppSession.displayName) || tr('default_hero'));
     const label = isDailyChallenge
@@ -3985,6 +4034,60 @@
     }
 
     // Strict Server-First Role Guard + Live Parent Request Listener + Global Visitor Stats + State Restore
+    // Stage size preference controls (Avatar & Camera, persisted in localStorage)
+    let savedAvSz = 'md', savedCamSz = 'md';
+    try {
+      savedAvSz = localStorage.getItem('dhihnius_avatar_size') || 'md';
+      savedCamSz = localStorage.getItem('dhihnius_camera_size') || 'md';
+    } catch (e) {}
+    applyStageSizePrefs(savedAvSz, savedCamSz);
+    document.querySelectorAll('#avatar-size-pills [data-avatar-size]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const val = btn.getAttribute('data-avatar-size');
+        try { localStorage.setItem('dhihnius_avatar_size', val); } catch (e) {}
+        applyStageSizePrefs(val, localStorage.getItem('dhihnius_camera_size') || 'md');
+        if (Sound && Sound.click) Sound.click();
+      });
+    });
+    document.querySelectorAll('#camera-size-pills [data-camera-size]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const val = btn.getAttribute('data-camera-size');
+        try { localStorage.setItem('dhihnius_camera_size', val); } catch (e) {}
+        applyStageSizePrefs(localStorage.getItem('dhihnius_avatar_size') || 'md', val);
+        if (Sound && Sound.click) Sound.click();
+      });
+    });
+
+    // In-game non-cheat smart booster buttons
+    if ($('btn-use-freeze')) $('btn-use-freeze').addEventListener('click', function () {
+      if (!currentSession || !currentSession.running || freezeUsedThisRound || !Shop.consumeBooster('freeze-time')) return;
+      freezeUsedThisRound = true;
+      currentSession.remaining = (currentSession.remaining || 0) + 5;
+      updateTimerUI();
+      showToast(tr('booster_used_freeze'), 'success');
+      if (Sound && Sound.streak) Sound.streak();
+      syncInGameBoostersUI();
+      triggerCloudSync(false);
+    });
+    if ($('btn-use-hint')) $('btn-use-hint').addEventListener('click', function () {
+      if (!currentSession || !currentSession.running || currentSession.locked || !currentSession.currentProblem || !Shop.consumeBooster('smart-hint')) return;
+      const opts = currentSession.currentProblem.options || [];
+      const ans = currentSession.currentProblem.answer;
+      const wrongCards = [];
+      document.querySelectorAll('#arena-mouse .answer-card').forEach(function (card, idx) {
+        if (!card.disabled && !card.classList.contains('dimmed') && opts[idx] !== ans) wrongCards.push(card);
+      });
+      if (wrongCards.length > 0) {
+        const victim = wrongCards[Math.floor(Math.random() * wrongCards.length)];
+        victim.disabled = true;
+        victim.classList.add('dimmed');
+      }
+      showToast(tr('booster_used_hint'), 'gold');
+      if (Sound && Sound.equip) Sound.equip();
+      syncInGameBoostersUI();
+      triggerCloudSync(false);
+    });
+
     // Reverse Operations Mode toggle pill (persisted device-globally)
     const revBtn = $('btn-solo-reverse-mode');
     if (revBtn) {

@@ -47,7 +47,7 @@
     html.role-guard-pending body > *:not(#role-guard-loader) { visibility: hidden !important; }
     #role-guard-loader { position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center; background: #0f172a; color: #f8fafc; font-family: 'Cairo', system-ui, sans-serif; font-weight: 800; font-size: 1.05rem; padding: 20px; text-align: center; }
   </style>
-  <link rel="stylesheet" href="style.css?v=20261231j" />
+  <link rel="stylesheet" href="style.css?v=20261231k" />
   <link rel="stylesheet" href="css/unified_header.css?v=20261231e" />
 </head>
 <body data-page-title-key="doc_title_game">
@@ -584,6 +584,24 @@
                   <button type="button" id="btn-solo-reverse-mode" class="rev-toggle-pill" aria-pressed="false" data-i18n="rev_mode_pill">🔄 عكسي</button>
                   <small style="color:var(--text-muted);font-weight:700;" data-i18n="rev_mode_hint">تحدّي العمليات العكسية (النتيجة ← العملية)</small>
                 </div>
+                <div class="stage-size-controls-row">
+                  <div class="stage-size-group">
+                    <small data-i18n="size_avatar_lbl">حجم شاشة الأفاتار</small>
+                    <div class="preset-pills" id="avatar-size-pills" role="group">
+                      <button type="button" class="seg-btn" data-avatar-size="sm" data-i18n="size_sm">صغير</button>
+                      <button type="button" class="seg-btn active" data-avatar-size="md" data-i18n="size_md">متوسط</button>
+                      <button type="button" class="seg-btn" data-avatar-size="lg" data-i18n="size_lg">كبير</button>
+                    </div>
+                  </div>
+                  <div class="stage-size-group">
+                    <small data-i18n="size_camera_lbl">حجم شاشة الكاميرا</small>
+                    <div class="preset-pills" id="camera-size-pills" role="group">
+                      <button type="button" class="seg-btn" data-camera-size="sm" data-i18n="size_sm">صغير</button>
+                      <button type="button" class="seg-btn active" data-camera-size="md" data-i18n="size_md">متوسط</button>
+                      <button type="button" class="seg-btn" data-camera-size="lg" data-i18n="size_lg">كبير</button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -913,14 +931,21 @@
 
         <!-- Shop Catalog -->
         <div class="shop-catalog-panel">
-          <!-- Highlighted Daily Featured / Recommended Card -->
+          <div class="shop-sticky-coins-bar">
+            <span data-i18n="shop_coins_sticky">رصيدك الحالي:</span>
+            <strong id="shop-coins-sticky-val">🪙 0</strong>
+          </div>
+          <!-- Highlighted Daily Featured / Recommended Card (-20% Discount) -->
           <div id="shop-daily-featured" class="shop-featured-card hidden"></div>
 
-          <div class="shop-tabs" role="tablist">
+          <div class="shop-tabs shop-tabs-scroll" role="tablist">
             <button type="button" class="shop-tab active" data-tab="themes" role="tab" data-i18n="shop_tab_themes">🦸 النماذج (24)</button>
             <button type="button" class="shop-tab" data-tab="dances" role="tab" data-i18n="shop_tab_dances">💃 الرقصات (24)</button>
             <button type="button" class="shop-tab" data-tab="stages" role="tab" data-i18n="shop_tab_stages">🌍 المسارح (24)</button>
             <button type="button" class="shop-tab" data-tab="accessories" role="tab" data-i18n="shop_tab_acc">👑 الإكسسوارات (24)</button>
+            <button type="button" class="shop-tab" data-tab="effects" role="tab" data-i18n="shop_tab_effects">✨ المؤثرات</button>
+            <button type="button" class="shop-tab" data-tab="boosters" role="tab" data-i18n="shop_tab_boosters">⚡ معزّزات ذكية</button>
+            <button type="button" class="shop-tab" data-tab="frames" role="tab" data-i18n="shop_tab_frames">🏆 الأطر والألقاب</button>
           </div>
 
           <div class="shop-toolbar">
@@ -998,10 +1023,14 @@
               <span class="qmark" data-i18n="qmark_char">؟</span>
             </span>
           </div>
-          <button type="button" id="btn-replay-speech" class="replay-speech-btn" aria-label="Replay Audio">
+          <button type="button" id="btn-replay-speech" class="replay-speech-btn replay-icon-compact" aria-label="Replay Audio" data-i18n-title="play_replay_speech">
             <span aria-hidden="true">🔊</span>
-            <span data-i18n="play_replay_speech">إعادة السماع</span>
+            <span class="replay-label-txt" data-i18n="play_replay_speech">إعادة السماع</span>
           </button>
+          <div id="in-game-boosters-bar" class="in-game-boosters-bar">
+            <button type="button" id="btn-use-freeze" class="booster-hud-btn hidden" title="+5s">❄️ <span id="qty-use-freeze">0</span></button>
+            <button type="button" id="btn-use-hint" class="booster-hud-btn hidden" title="Hint">🎯 <span id="qty-use-hint">0</span></button>
+          </div>
         </div>
       </div>
 
@@ -1553,7 +1582,7 @@
 
   <!-- Shared i18n, Teacher i18n, Vault, TTL Guard, Catalog Translations & Session Auth -->
   <script src="js/i18n.js?v=20261231j" defer></script>
-  <script src="js/i18n_v2.js?v=20261231j" defer></script>
+  <script src="js/i18n_v2.js?v=20261231k" defer></script>
   <script src="js/teacher_i18n.js?v=20261231g" defer></script>
   <script src="js/dns_vault.js?v=20261231e" defer></script>
   <script src="js/cloud_ttl_guard.js?v=20261231e" defer></script>
@@ -1565,7 +1594,7 @@
   <!-- Modular App Scripts (classic scripts so file:// works without a server!) -->
   <script src="js/audio.js?v=20261230y" defer></script>
   <script src="js/avatarBuilder.js?v=20261230y" defer></script>
-  <script src="js/shop.js?v=20261231f" defer></script>
+  <script src="js/shop.js?v=20261231k" defer></script>
   <script src="js/coach.js?v=20261230y" defer></script>
   <script src="js/smart_coach.js?v=20261231f" defer></script>
   <script src="js/renderer2d.js?v=20261230y" defer></script>
@@ -1573,6 +1602,6 @@
   <script src="js/pose.js?v=20261231e" defer></script>
   <script src="js/game.js?v=20261231j" defer></script>
   <script src="js/classroom.js?v=20261231f" defer></script>
-  <script src="js/main.js?v=20261231j" defer></script>
+  <script src="js/main.js?v=20261231k" defer></script>
 </body>
 </html>

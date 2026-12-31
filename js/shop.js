@@ -159,6 +159,33 @@
       { id: 'confetti-aura-ring',   name: 'هالة النجوم والقصاصات', desc: 'هالة مضيئة تدور فوق رأس البطل.', price: 130, rarity: 'legendary', icon: '🎊' },
       { id: 'cyber-visor-neon',     name: 'نظارة النيون السيبرانية', desc: 'قناع نيون مستقبلي لامع.',   price: 70,  rarity: 'rare',      icon: '🕶️' },
       { id: 'phoenix-wings-gold',   name: 'أجنحة العنقاء الذهبية',  desc: 'أجنحة نارية ذهبية متألقة.',  price: 165, rarity: 'legendary', icon: '🔥' }
+    ],
+
+    /* ---------- Effects & Sound Packs ---------- */
+    effects: [
+      { id: 'fx-sparkle',   name: 'بريق النجوم',      desc: 'شرارات ذهبية سريعة عند الإجابة الصحيحة.', price: 0,   rarity: 'common',    icon: '✨' },
+      { id: 'fx-confetti',  name: 'انفجار القصاصات',  desc: 'مطر قصاصات ملون احتفالي.',                price: 35,  rarity: 'common',    icon: '🎊' },
+      { id: 'fx-bubbles',   name: 'فقاعات الصابون',   desc: 'فقاعات لطيفة متصاعدة مع كل نجاح.',        price: 55,  rarity: 'common',    icon: '🫧' },
+      { id: 'fx-lightning', name: 'صاعقة البرق',      desc: 'وميض سريع لطاقة الحساب الذهني.',          price: 120, rarity: 'rare',      icon: '⚡' },
+      { id: 'fx-chime-pro', name: 'نغمة العبقري',     desc: 'مؤثر صوتي متألق عند السلاسل العالية.',    price: 180, rarity: 'rare',      icon: '🎵' },
+      { id: 'fx-supernova', name: 'انفجار المستعر',   desc: 'هالة مجرة أسطورية مبهرة بعد كل إجابة!',   price: 450, rarity: 'legendary', icon: '💫' }
+    ],
+
+    /* ---------- Pedagogical Non-Cheat Consumable Boosters ---------- */
+    boosters: [
+      { id: 'freeze-time',   name: 'تجميد المؤقّت +5ث', desc: 'يضيف +5 ثوانٍ مرة واحدة في الجولة للتفكير بهدوء.', price: 35, rarity: 'common', icon: '❄️', consumable: true },
+      { id: 'smart-hint',    name: 'تلميح ذكي',         desc: 'يزيل خياراً خاطئاً واحداً لمساعدتك على التركيز.',  price: 45, rarity: 'rare',   icon: '🎯', consumable: true },
+      { id: 'streak-shield', name: 'درع السلسلة',       desc: 'يحمي سلسلة أيامك المتتالية تلقائياً لمرة واحدة.', price: 60, rarity: 'rare',   icon: '🛡️', consumable: true }
+    ],
+
+    /* ---------- Profile Frames & Titles ---------- */
+    frames: [
+      { id: 'frame-bronze',  name: 'بداية البطل',       desc: 'إطار برونزي أنيق للانطلاقة الأولى.',    price: 0,   rarity: 'common',    icon: '🥉' },
+      { id: 'frame-silver',  name: 'فارس جدول الضرب',   desc: 'لقب مميز مع إطار فضي لامع.',            price: 60,  rarity: 'common',    icon: '⚔️' },
+      { id: 'frame-bolt',    name: 'سريع البرق',        desc: 'لأبطال السرعة والدقة العالية.',         price: 140, rarity: 'rare',      icon: '⚡' },
+      { id: 'frame-emerald', name: 'صائد النجوم',       desc: 'إطار زمردي متوهج للمجتهدين.',           price: 220, rarity: 'rare',      icon: '🌟' },
+      { id: 'frame-gold',    name: 'بطل الحساب الذهني', desc: 'إطار ذهبي ملكي ولقب فخور.',             price: 420, rarity: 'legendary', icon: '👑' },
+      { id: 'frame-galaxy',  name: 'عبقري المجرة',      desc: 'أرقى إطار أسطوري لعمالقة الرياضيات.',  price: 750, rarity: 'legendary', icon: '🌌' }
     ]
   };
 
@@ -253,6 +280,9 @@
     if (!Array.isArray(p.owned.dances) || p.owned.dances.length === 0) p.owned.dances = ['happy-hop', 'wave-party'];
     if (!Array.isArray(p.owned.stages) || p.owned.stages.length === 0) p.owned.stages = ['sunny-classroom', 'playful-forest'];
     if (!Array.isArray(p.owned.accessories)) p.owned.accessories = ['bow-tie'];
+    if (!Array.isArray(p.owned.effects) || p.owned.effects.length === 0) p.owned.effects = ['fx-sparkle'];
+    if (!Array.isArray(p.owned.frames) || p.owned.frames.length === 0) p.owned.frames = ['frame-bronze'];
+    if (!p.boosters || typeof p.boosters !== 'object') p.boosters = {};
 
     // Ensure starter freebies exist cleanly if migrating from v1
     ['sky-hero'].forEach(function (id) { if (p.owned.themes.indexOf(id) === -1) p.owned.themes.push(id); });
@@ -263,6 +293,8 @@
     if (!findCatalogItem('themes', p.equipped.theme)) p.equipped.theme = 'sky-hero';
     if (!findCatalogItem('dances', p.equipped.dance)) p.equipped.dance = 'happy-hop';
     if (!findCatalogItem('stages', p.equipped.stage)) p.equipped.stage = 'playful-forest';
+    if (!findCatalogItem('effects', p.equipped.effect)) p.equipped.effect = 'fx-sparkle';
+    if (!findCatalogItem('frames', p.equipped.frame)) p.equipped.frame = 'frame-bronze';
     if (p.equipped.accessory !== 'none' && !findCatalogItem('accessories', p.equipped.accessory)) {
       p.equipped.accessory = 'none';
     }
@@ -377,6 +409,8 @@
     if (category === 'themes') return 'theme';
     if (category === 'dances') return 'dance';
     if (category === 'stages') return 'stage';
+    if (category === 'effects') return 'effect';
+    if (category === 'frames') return 'frame';
     return 'accessory';
   }
 
@@ -386,28 +420,42 @@
 
   const Shop = {
     CATALOG: CATALOG,
-    TOTAL_ITEMS: 96,
+    TOTAL_ITEMS: 111,
     UI_THEMES: UI_THEMES,
 
     getDailyFeaturedItem: function () {
       const p = getActiveProfile();
-      const cats = ['themes', 'dances', 'stages', 'accessories'];
+      const cats = ['themes', 'dances', 'stages', 'accessories', 'effects', 'frames'];
       const d = new Date();
       const seed = d.getFullYear() * 372 + (d.getMonth() + 1) * 31 + d.getDate();
       const pool = [];
       cats.forEach(function (cat) {
         (CATALOG[cat] || []).forEach(function (item) {
-          if ((item.rarity === 'rare' || item.rarity === 'legendary') && (!p.owned || !p.owned[cat] || p.owned[cat].indexOf(item.id) === -1)) {
-            pool.push({ category: cat, item: item });
+          if (item.price > 0 && (!p.owned || !p.owned[cat] || p.owned[cat].indexOf(item.id) === -1)) {
+            pool.push({ category: cat, item: item, discountPrice: Math.max(5, Math.round(item.price * 0.8)) });
           }
         });
       });
       if (pool.length === 0) {
         const cat = cats[seed % cats.length];
         const list = CATALOG[cat];
-        return { category: cat, item: list[seed % list.length] };
+        const it = list[seed % list.length];
+        return { category: cat, item: it, discountPrice: Math.max(0, Math.round(it.price * 0.8)) };
       }
       return pool[seed % pool.length];
+    },
+
+    getBoosterCount: function (boosterId) {
+      const p = getActiveProfile();
+      return (p.boosters && Number(p.boosters[boosterId])) || 0;
+    },
+
+    consumeBooster: function (boosterId) {
+      const p = getActiveProfile();
+      if (!p.boosters || Number(p.boosters[boosterId] || 0) <= 0) return false;
+      p.boosters[boosterId] = Math.max(0, Number(p.boosters[boosterId]) - 1);
+      saveState();
+      return true;
     },
 
     getRarityLabel: function (rarity) {
@@ -640,11 +688,24 @@
       return findCatalogItem(category, pickedId);
     },
 
-    buyOrEquip: function (category, itemId) {
+    buyOrEquip: function (category, itemId, overridePrice) {
       const p = getActiveProfile();
       const item = findCatalogItem(category, itemId);
       if (!item) return { ok: false, reason: 'not-found' };
 
+      const cost = (typeof overridePrice === 'number' && overridePrice >= 0) ? overridePrice : item.price;
+
+      // Consumable smart boosters (stackable!)
+      if (category === 'boosters' || item.consumable) {
+        if (p.coins < cost) return { ok: false, reason: 'insufficient-coins', needed: cost - p.coins };
+        p.coins -= cost;
+        if (!p.boosters || typeof p.boosters !== 'object') p.boosters = {};
+        p.boosters[itemId] = Number(p.boosters[itemId] || 0) + 1;
+        saveState();
+        return { ok: true, action: 'bought', item: item, count: p.boosters[itemId] };
+      }
+
+      if (!Array.isArray(p.owned[category])) p.owned[category] = [];
       const singular = categoryToSingular(category);
       if (this.isOwned(category, itemId)) {
         p.equipped[singular] = itemId;
@@ -653,11 +714,11 @@
         return { ok: true, action: 'equipped', item: item };
       }
 
-      if (p.coins < item.price) {
-        return { ok: false, reason: 'insufficient-coins', needed: item.price - p.coins };
+      if (p.coins < cost) {
+        return { ok: false, reason: 'insufficient-coins', needed: cost - p.coins };
       }
 
-      p.coins -= item.price;
+      p.coins -= cost;
       p.owned[category].push(itemId);
       p.equipped[singular] = itemId;
       if (category === 'themes') p.useCustomAvatar = false;
