@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/teacher.css?v=20261231h" />
   <link rel="stylesheet" href="css/unified_header.css?v=20261231g" />
-  <link rel="stylesheet" href="css/parent_teacher_ext.css?v=20261231h" />
+  <link rel="stylesheet" href="css/parent_teacher_ext.css?v=20261231i" />
   <script>
     (function () {
       try {
@@ -342,8 +342,14 @@
             <button type="submit" class="t-btn primary" data-i18n="t_mc_send">🚀 إرسال المهمة</button>
           </form>
           <div style="border-top:1px solid var(--t-border);padding-top:10px;display:flex;flex-direction:column;gap:8px;">
-            <strong data-i18n="t_mc_active_title">📌 المهام النشطة</strong>
-            <div id="t-active-missions-list" style="display:flex;flex-direction:column;gap:7px;"></div>
+            <strong data-i18n="assign_mgmt_title">📋 إدارة المهام المرسلة</strong>
+            <div class="t-pill-group" id="t-assign-filters">
+              <button type="button" class="t-flt-btn active" data-af="all" data-i18n="assign_flt_all">الكل</button>
+              <button type="button" class="t-flt-btn" data-af="active" data-i18n="assign_flt_active">نشطة</button>
+              <button type="button" class="t-flt-btn" data-af="done" data-i18n="assign_flt_done">مكتملة</button>
+              <button type="button" class="t-flt-btn" data-af="expired" data-i18n="assign_flt_expired">منتهية</button>
+            </div>
+            <div id="t-active-missions-list" style="display:flex;flex-direction:column;gap:9px;"></div>
           </div>
         </div>
 
@@ -392,9 +398,9 @@
         </div>
       </div>
 
-      <!-- Past Competitions History Table -->
+      <!-- Competitions Management Panel -->
       <div class="t-card">
-        <h3 data-i18n="t_comp_history_title">🏆 سجل المسابقات السابقة</h3>
+        <h3 data-i18n="comp_mgmt_title">🏆 إدارة المسابقات الصفّية</h3>
         <div class="t-table-wrap">
           <table class="t-roster-table">
             <thead>
@@ -704,7 +710,8 @@
         <div id="t-chat-templates" class="tp-tpl-row"></div>
       </div>
       <div id="t-chat-messages" class="tp-messages-scroll" style="min-height:220px;"></div>
-      <form id="t-chat-form" style="display:flex;gap:8px;">
+      <form id="t-chat-form" class="tp-composer-wrap">
+        <button type="button" id="btn-t-emoji" class="tp-emoji-trigger" data-i18n-title="emoji_btn_title" title="😊">😊</button>
         <input type="text" id="t-chat-input" class="t-input" style="flex:1;" maxlength="400" data-i18n-placeholder="msg_input_ph" placeholder="اكتب رسالتك هنا..." />
         <button type="submit" class="t-btn primary sm" data-i18n="msg_send_btn">إرسال</button>
       </form>
@@ -737,6 +744,74 @@
     </div>
   </div>
 
+  <!-- Assignment Progress (Who Completed?) Modal -->
+  <div id="t-modal-assign-who" class="t-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="t-modal-card" style="width:min(95vw,560px);">
+      <div class="t-modal-head">
+        <h3 id="t-assign-who-title" style="margin:0;">👥 —</h3>
+        <button type="button" id="btn-t-close-assign-who" class="t-btn sm">✕</button>
+      </div>
+      <div class="tm-who-grid">
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <strong style="color:#059669;" data-i18n="assign_done_list_title">✅ أتمّوا المهمة</strong>
+          <div id="t-assign-done-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <strong style="color:#d97706;" data-i18n="assign_pending_list_title">⏳ لم ينجزوها بعد</strong>
+          <div id="t-assign-pending-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Assignment Modal -->
+  <div id="t-modal-assign-edit" class="t-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="t-modal-card">
+      <div class="t-modal-head">
+        <h3 data-i18n="assign_edit_modal_title" style="margin:0;">✏️ تعديل المهمة</h3>
+        <button type="button" id="btn-t-close-assign-edit" class="t-btn sm">✕</button>
+      </div>
+      <form id="t-assign-edit-form" style="display:flex;flex-direction:column;gap:10px;">
+        <input type="text" id="t-ae-title" class="t-input" required maxlength="100" />
+        <div class="t-mc-row">
+          <select id="t-ae-op" class="t-select">
+            <option value="mul" data-i18n="op_mul">✖️ الضرب</option>
+            <option value="add" data-i18n="op_add">➕ الجمع</option>
+            <option value="sub" data-i18n="op_sub">➖ الطرح</option>
+            <option value="div" data-i18n="op_div">➗ القسمة</option>
+            <option value="mixed" data-i18n="op_mixed">🎲 شامل</option>
+          </select>
+          <select id="t-ae-table" class="t-select">
+            <option value="all" data-i18n="tbl_all">الكل (1–10)</option>
+            <option value="2">2</option><option value="3">3</option><option value="4">4</option>
+            <option value="5">5</option><option value="6">6</option><option value="7">7</option>
+            <option value="8">8</option><option value="9">9</option><option value="10">10</option>
+          </select>
+        </div>
+        <div class="t-mc-row">
+          <input type="number" id="t-ae-dur" class="t-input" min="1" max="30" />
+          <input type="date" id="t-ae-due" class="t-input" />
+        </div>
+        <button type="submit" class="t-btn primary" data-i18n="ps_save_name">💾 حفظ</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Competition Modal -->
+  <div id="t-modal-comp-edit" class="t-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="t-modal-card">
+      <div class="t-modal-head">
+        <h3 data-i18n="comp_edit_title" style="margin:0;">✏️ تعديل المسابقة</h3>
+        <button type="button" id="btn-t-close-comp-edit" class="t-btn sm">✕</button>
+      </div>
+      <form id="t-comp-edit-form" style="display:flex;flex-direction:column;gap:10px;">
+        <input type="text" id="t-ce-title" class="t-input" required maxlength="100" data-i18n-placeholder="comp_title_ph" />
+        <input type="date" id="t-ce-date" class="t-input" />
+        <button type="submit" class="t-btn primary" data-i18n="ps_save_name">💾 حفظ</button>
+      </form>
+    </div>
+  </div>
+
   <!-- Dedicated A4 Print Container -->
   <div id="t-print-area" class="t-print-area"></div>
 
@@ -748,7 +823,7 @@
 
   <!-- Shared & Teacher Modules -->
   <script src="js/i18n.js?v=20261231e" defer></script>
-  <script src="js/i18n_v2.js?v=20261231h" defer></script>
+  <script src="js/i18n_v2.js?v=20261231i" defer></script>
   <script src="js/teacher_i18n.js?v=20261231g" defer></script>
   <script src="js/dns_vault.js?v=20261231e" defer></script>
   <script src="js/cloud_ttl_guard.js?v=20261231e" defer></script>
@@ -757,7 +832,8 @@
   <script src="js/audio.js?v=20261231e" defer></script>
   <script src="js/smart_coach.js?v=20261231f" defer></script>
   <script src="js/smart_calendar.js?v=20261231g" defer></script>
+  <script src="js/emoji_picker.js?v=20261231i" defer></script>
   <script src="js/teacher_analytics.js?v=20261231e" defer></script>
-  <script src="js/teacher_dashboard.js?v=20261231h" defer></script>
+  <script src="js/teacher_dashboard.js?v=20261231i" defer></script>
 </body>
 </html>

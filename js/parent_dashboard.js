@@ -544,15 +544,29 @@
           box.innerHTML = '<small style="color:var(--t-muted);text-align:center;margin:auto;">' + esc(tr('msg_empty')) + '</small>';
           return;
         }
+        var myUid = session && session.uid;
+        var Emoji = global.DhihniusEmoji;
         box.innerHTML = snap.docs.map(function (d) {
           var m = d.data() || {};
           var mine = m.senderRole === 'parent';
           var dt = m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+          var rxHtml = (Emoji && Emoji.renderReactionsHtml) ? Emoji.renderReactionsHtml(d.id, m.reactions, myUid) : '';
           return '<div class="tp-bubble ' + (mine ? 'mine' : 'other') + '">' +
-            '<span>' + esc(m.text || '') + '</span><small>' + esc(mine ? tr('msg_role_parent') : tr('msg_role_teacher')) + (dt ? (' • ' + dt) : '') + '</small></div>';
+            '<span>' + esc(m.text || '') + '</span><small>' + esc(mine ? tr('msg_role_parent') : tr('msg_role_teacher')) + (dt ? (' • ' + dt) : '') + '</small>' + rxHtml + '</div>';
         }).join('');
+        box.querySelectorAll('[data-rx-msg]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var mid = btn.getAttribute('data-rx-msg');
+            var em = btn.getAttribute('data-rx-em');
+            if (!mid || !em || !isCloudReady() || !myUid) return;
+            var rxPath = {};
+            rxPath['reactions.' + myUid] = em;
+            db.collection('teacher_parent_threads').doc(threadId).collection('messages').doc(mid)
+              .update(rxPath).catch(function (err) { console.warn('[MSG REACTION] parent err:', err); });
+          });
+        });
         box.scrollTop = box.scrollHeight;
-      }, function () {});
+      }, function (err) { console.warn('[MSG SNAPSHOT] parent err:', err); });
   }
 
   function sendParentChatMessage(text) {
@@ -565,6 +579,7 @@
     thRef.collection('messages').add({
       senderRole: 'parent',
       text: clean.slice(0, 400),
+      reactions: {},
       createdAt: Date.now(),
       read: false
     }).then(function () {
@@ -573,7 +588,10 @@
         unreadForTeacher: FV.increment(1),
         updatedAt: Date.now()
       }, { merge: true });
-    }).catch(function () {});
+    }).catch(function (err) {
+      console.error('[MSG SEND] parent err:', err);
+      toast(tr('msg_err_send'), 'error');
+    });
   }
 
   function renderManageChildrenList() {
@@ -770,7 +788,10 @@
       });
     }
 
-    // Messaging form & ack
+    // Messaging form, emoji picker & ack
+    if (global.DhihniusEmoji && $('btn-p-emoji') && $('p-chat-input')) {
+      global.DhihniusEmoji.attachPicker($('btn-p-emoji'), $('p-chat-input'));
+    }
     if ($('p-chat-form')) {
       $('p-chat-form').addEventListener('submit', function (e) {
         e.preventDefault();

@@ -893,6 +893,40 @@
     global.location.href = 'game.html';
   }
 
+  var assignFilter = 'all';
+  var cloudAssignments = [];
+  var assignUnsub = null;
+  var editingAssignId = null;
+  var editingCompId = null;
+  var compsCache = [];
+
+  function subscribeClassAssignmentsTeacher() {
+    if (assignUnsub) { try { assignUnsub(); } catch (e) {} assignUnsub = null; }
+    var cls = getActiveClass();
+    if (!cls) { cloudAssignments = []; return; }
+    if (!isCloudTeacherActive()) {
+      cloudAssignments = (cls.missions || []).slice();
+      renderMissionsAndClasses();
+      return;
+    }
+    var db = getDb();
+    if (!db) return;
+    assignUnsub = db.collection('classes').doc(cls.id).collection('assignments')
+      .orderBy('createdAt', 'desc')
+      .onSnapshot(function (snap) {
+        var list = [];
+        if (snap && !snap.empty) {
+          snap.forEach(function (d) {
+            var item = d.data() || {};
+            item.id = d.id;
+            list.push(item);
+          });
+        }
+        cloudAssignments = list;
+        renderMissionsAndClasses();
+      }, function (err) { console.warn('[TEACHER ASSIGN] snapshot error:', err); });
+  }
+
   function renderPastCompetitions() {
     var tbody = $('t-comp-history-tbody');
     if (!tbody) return;
@@ -902,6 +936,7 @@
       all = raw ? JSON.parse(raw) : [];
       if (!Array.isArray(all)) all = [];
     } catch (e) { all = []; }
+    compsCache = all;
     var cls = getActiveClass();
     var list = all.filter(function (c) { return !cls || !c.classId || c.classId === cls.id || demoMode; });
     if (!list.length) {
@@ -911,12 +946,18 @@
     tbody.innerHTML = list.map(function (c, idx) {
       var champ = (c.rankings && c.rankings[0]) ? (c.rankings[0].name + ' (' + c.rankings[0].score + ')') : '—';
       var count = Array.isArray(c.rankings) ? c.rankings.length : 0;
+      var titleTxt = c.title || (c.operation || 'mul') + (c.tables && c.tables !== 'all' ? (' ×' + c.tables) : '');
+      var statusBadge = '<span class="t-badge ' + (c.status === 'active' ? 'blue' : 'good') + '">' + esc(tr(c.status === 'active' ? 'comp_status_active' : 'comp_status_done')) + '</span>';
       return '<tr>' +
         '<td>' + esc(c.date || '') + '</td>' +
-        '<td>' + esc(c.operation || 'mul') + (c.tables && c.tables !== 'all' ? (' ×' + esc(c.tables)) : '') + '</td>' +
+        '<td><strong>' + esc(titleTxt) + '</strong> ' + statusBadge + '</td>' +
         '<td><strong>🥇 ' + esc(champ) + '</strong></td>' +
         '<td>' + count + '</td>' +
-        '<td><button type="button" class="t-btn sm primary" data-view-comp="' + idx + '">' + esc(tr('t_comp_col_view')) + '</button> <button type="button" class="t-btn sm danger" data-del-comp="' + esc(c.id || String(idx)) + '" aria-label="Delete">🗑️</button></td>' +
+        '<td><div style="display:flex;gap:4px;flex-wrap:wrap;">' +
+          '<button type="button" class="t-btn sm primary" data-view-comp="' + idx + '">' + esc(tr('comp_replay_btn')) + '</button>' +
+          '<button type="button" class="t-btn sm" data-edit-comp="' + esc(c.id || String(idx)) + '" aria-label="Edit">✏️</button>' +
+          '<button type="button" class="t-btn sm danger" data-del-comp="' + esc(c.id || String(idx)) + '" aria-label="Delete">🗑️</button>' +
+        '</div></td>' +
       '</tr>';
     }).join('');
     tbody.querySelectorAll('[data-view-comp]').forEach(function (btn) {
@@ -930,6 +971,17 @@
         $('t-modal-comp-detail').classList.remove('hidden');
       });
     });
+    tbody.querySelectorAll('[data-edit-comp]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var cid = btn.getAttribute('data-edit-comp');
+        var rec = all.find(function (x, i) { return String(x.id || i) === cid; });
+        if (!rec) return;
+        editingCompId = cid;
+        if ($('t-ce-title')) $('t-ce-title').value = rec.title || (rec.operation || 'mul');
+        if ($('t-ce-date')) $('t-ce-date').value = rec.date || '';
+        if ($('t-modal-comp-edit')) $('t-modal-comp-edit').classList.remove('hidden');
+      });
+    });
     tbody.querySelectorAll('[data-del-comp]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var cid = btn.getAttribute('data-del-comp');
@@ -938,11 +990,16 @@
           icon: '🏆',
           title: tr('t_cfm_del_comp_title'),
           message: tr('t_cfm_del_comp_msg'),
-          itemName: rec ? (rec.date + ' — ' + (rec.className || '')) : '',
+          itemName: rec ? (rec.title || (rec.date + ' — ' + (rec.className || ''))) : '',
           confirmLabel: tr('cfm_del_confirm'),
           onConfirm: function () {
             var next = all.filter(function (x, i) { return String(x.id || i) !== cid; });
             try { localStorage.setItem(getCompsKey(), JSON.stringify(next)); } catch (e) {}
+            if (isCloudTeacherActive() && cls && rec && rec.id) {
+              var db = getDb();
+              if (db) db.collection('classes').doc(cls.id).collection('competitions').doc(rec.id).delete().catch(function () {});
+            }
+            toast(tr('comp_deleted_ok'), 'success');
             renderPastCompetitions();
           }
         });
@@ -953,13 +1010,128 @@
   function renderMissionsAndClasses() {
     var cls = getActiveClass();
     var mList = $('t-active-missions-list');
+    var a = cachedAnalytics || Analytics.computeClassAnalytics(getActiveRawStudents());
+    var totalRoster = a.students.length;
+    var todayIso = (Cal && Cal.toIso) ? Cal.toIso(new Date()) : new Date().toISOString().slice(0, 10);
+
     if (mList && cls) {
-      var ms = cls.missions || [];
-      mList.innerHTML = ms.length
-        ? ms.map(function (m) {
-            return '<div class="t-mission-item"><div><strong>' + esc(m.title) + '</strong><br /><small style="color:var(--t-muted);">' + esc(m.target) + ' • ' + (m.ops || []).join(',') + (m.due ? (' • ' + m.due) : '') + '</small></div><div class="t-class-item-actions"><span class="t-badge blue">' + (m.duration || 60) + 's</span><button type="button" class="t-btn sm danger" data-del-mission="' + esc(m.id || '') + '" aria-label="Delete">🗑️</button></div></div>';
+      var source = isCloudTeacherActive() ? cloudAssignments : (cls.missions || []);
+      var filtered = source.filter(function (m) {
+        var doneCount = Array.isArray(m.completedBy) ? m.completedBy.length : 0;
+        var targetTotal = (!m.targetStudentUid || m.targetStudentUid === 'all') ? Math.max(1, totalRoster) : 1;
+        var isDone = doneCount >= targetTotal && totalRoster > 0;
+        var due = m.dueDate || m.due || '';
+        var isExpired = Boolean(due && due < todayIso && !isDone);
+        if (assignFilter === 'active') return !isDone && !isExpired;
+        if (assignFilter === 'done') return isDone;
+        if (assignFilter === 'expired') return isExpired;
+        return true;
+      });
+      mList.innerHTML = filtered.length
+        ? filtered.map(function (m) {
+            var doneArr = Array.isArray(m.completedBy) ? m.completedBy : [];
+            var targetTotal = (!m.targetStudentUid || m.targetStudentUid === 'all') ? totalRoster : 1;
+            var pct = targetTotal > 0 ? Math.min(100, Math.round((doneArr.length / targetTotal) * 100)) : 0;
+            var opsTxt = (Array.isArray(m.ops) && m.ops.length ? m.ops : [m.operation || 'mul']).join('+');
+            var tblTxt = (m.table && m.table !== 'all') ? (' ×' + m.table) : '';
+            var dueTxt = (m.dueDate || m.due) ? (' • 📅 ' + (m.dueDate || m.due)) : '';
+            var durTxt = m.durationMin ? (m.durationMin + 'm') : ((m.duration || 60) + 's');
+            return '<div class="tm-card">' +
+              '<div class="tm-head">' +
+                '<div><strong>' + esc(m.title || '') + '</strong><br />' +
+                '<span class="tm-meta">' + esc(opsTxt + tblTxt + ' • ' + durTxt + dueTxt) + '</span></div>' +
+                '<span class="t-badge ' + (pct === 100 && targetTotal > 0 ? 'good' : 'blue') + '">' + pct + '%</span>' +
+              '</div>' +
+              '<div class="tm-progress-track"><div class="tm-progress-fill" style="width:' + pct + '%;"></div></div>' +
+              '<small style="font-weight:800;color:var(--t-muted);">' + esc(tr('assign_progress_txt', { done: doneArr.length, total: targetTotal })) + '</small>' +
+              '<div class="tm-actions">' +
+                '<button type="button" class="t-btn sm" data-who-assign="' + esc(m.id || '') + '">' + esc(tr('assign_who_btn')) + '</button>' +
+                '<button type="button" class="t-btn sm" data-edit-assign="' + esc(m.id || '') + '">' + esc(tr('assign_edit_btn')) + '</button>' +
+                '<button type="button" class="t-btn sm" data-dup-assign="' + esc(m.id || '') + '">' + esc(tr('assign_dup_btn')) + '</button>' +
+                '<button type="button" class="t-btn sm danger" data-del-assign="' + esc(m.id || '') + '">' + esc(tr('assign_del_btn')) + '</button>' +
+              '</div></div>';
           }).join('')
         : '<small style="color:var(--t-muted);">' + esc(tr('t_mc_empty')) + '</small>';
+
+      mList.querySelectorAll('[data-who-assign]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var aid = btn.getAttribute('data-who-assign');
+          var m = source.find(function (x) { return x.id === aid; });
+          if (!m) return;
+          var doneSet = {};
+          (Array.isArray(m.completedBy) ? m.completedBy : []).forEach(function (u) { doneSet[u] = true; });
+          var doneList = a.students.filter(function (s) { return doneSet[s.uid]; });
+          var pendingList = a.students.filter(function (s) { return !doneSet[s.uid]; });
+          $('t-assign-who-title').textContent = '👥 ' + m.title;
+          $('t-assign-done-list').innerHTML = doneList.length
+            ? doneList.map(function (s) { return '<div class="t-mission-item"><span>✅ ' + esc(s.name) + '</span></div>'; }).join('')
+            : '<small style="color:var(--t-muted);">—</small>';
+          $('t-assign-pending-list').innerHTML = pendingList.length
+            ? pendingList.map(function (s) {
+                var remBtn = (s.hasParent && s.primaryParentUid)
+                  ? '<button type="button" class="t-btn sm primary" data-msg-parent="' + esc(s.uid) + '">' + esc(tr('assign_remind_parent_btn')) + '</button>'
+                  : '';
+                return '<div class="t-mission-item"><span>⏳ ' + esc(s.name) + '</span>' + remBtn + '</div>';
+              }).join('')
+            : '<small style="color:var(--t-muted);">—</small>';
+          $('t-modal-assign-who').classList.remove('hidden');
+        });
+      });
+
+      mList.querySelectorAll('[data-edit-assign]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var aid = btn.getAttribute('data-edit-assign');
+          var m = source.find(function (x) { return x.id === aid; });
+          if (!m) return;
+          editingAssignId = aid;
+          $('t-ae-title').value = m.title || '';
+          $('t-ae-op').value = m.operation || ((Array.isArray(m.ops) && m.ops[0]) || 'mul');
+          $('t-ae-table').value = m.table || 'all';
+          $('t-ae-dur').value = m.durationMin || Math.max(1, Math.round((Number(m.duration) || 120) / 60));
+          $('t-ae-due').value = m.dueDate || m.due || '';
+          $('t-modal-assign-edit').classList.remove('hidden');
+        });
+      });
+
+      mList.querySelectorAll('[data-dup-assign]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var aid = btn.getAttribute('data-dup-assign');
+          var m = source.find(function (x) { return x.id === aid; });
+          if (!m) return;
+          var copy = Object.assign({}, m, {
+            id: 'task_' + Date.now(),
+            title: String(m.title || '') + ' (Copy)',
+            completedBy: [],
+            createdAt: Date.now()
+          });
+          assignMissionObj(copy);
+          toast(tr('assign_dup_ok'), 'success');
+        });
+      });
+
+      mList.querySelectorAll('[data-del-assign]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var aid = btn.getAttribute('data-del-assign');
+          var m = source.find(function (x) { return x.id === aid; });
+          openTConfirm({
+            icon: '📋',
+            title: tr('cfm_del_title'),
+            message: tr('assign_del_msg'),
+            itemName: m ? m.title : '',
+            confirmLabel: tr('cfm_del_confirm'),
+            onConfirm: function () {
+              cls.missions = (cls.missions || []).filter(function (x) { return x.id !== aid; });
+              saveLocalClasses();
+              if (isCloudTeacherActive()) {
+                var db = getDb();
+                if (db) db.collection('classes').doc(cls.id).collection('assignments').doc(aid).delete().catch(function (err) { logSyncError('delAssign', err); });
+              }
+              toast(tr('assign_deleted_ok'), 'success');
+              renderMissionsAndClasses();
+            }
+          });
+        });
+      });
     }
     var cList = $('t-classes-list');
     if (cList) {
@@ -1176,15 +1348,29 @@
           box.innerHTML = '<small style="color:var(--t-muted);text-align:center;margin:auto;">' + esc(tr('msg_empty')) + '</small>';
           return;
         }
+        var myUid = session && session.uid;
+        var Emoji = global.DhihniusEmoji;
         box.innerHTML = snap.docs.map(function (d) {
           var m = d.data() || {};
           var mine = m.senderRole === 'teacher';
           var dt = m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+          var rxHtml = (Emoji && Emoji.renderReactionsHtml) ? Emoji.renderReactionsHtml(d.id, m.reactions, myUid) : '';
           return '<div class="tp-bubble ' + (mine ? 'mine' : 'other') + '">' +
-            '<span>' + esc(m.text || '') + '</span><small>' + esc(mine ? tr('msg_role_teacher') : tr('msg_role_parent')) + (dt ? (' • ' + dt) : '') + '</small></div>';
+            '<span>' + esc(m.text || '') + '</span><small>' + esc(mine ? tr('msg_role_teacher') : tr('msg_role_parent')) + (dt ? (' • ' + dt) : '') + '</small>' + rxHtml + '</div>';
         }).join('');
+        box.querySelectorAll('[data-rx-msg]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var mid = btn.getAttribute('data-rx-msg');
+            var em = btn.getAttribute('data-rx-em');
+            if (!mid || !em || !isCloudTeacherActive() || !myUid) return;
+            var rxPath = {};
+            rxPath['reactions.' + myUid] = em;
+            db.collection('teacher_parent_threads').doc(threadId).collection('messages').doc(mid)
+              .update(rxPath).catch(function (err) { console.warn('[MSG REACTION] teacher err:', err); });
+          });
+        });
         box.scrollTop = box.scrollHeight;
-      }, function () {});
+      }, function (err) { console.warn('[MSG SNAPSHOT] teacher err:', err); });
 
     $('t-modal-chat').classList.remove('hidden');
   }
@@ -1199,6 +1385,7 @@
     thRef.collection('messages').add({
       senderRole: 'teacher',
       text: clean.slice(0, 400),
+      reactions: {},
       createdAt: Date.now(),
       read: false
     }).then(function () {
@@ -1416,6 +1603,7 @@
       if (StateRestore) StateRestore.save('teacher', { tab: activeTab, entity: activeClassId });
       subscribeActiveClassRoster();
       subscribeClassCalendar();
+      subscribeClassAssignmentsTeacher();
       renderAll();
     });
     $('btn-t-copy-code').addEventListener('click', function () {
@@ -2054,7 +2242,64 @@
 
     $('btn-t-print-summary').addEventListener('click', printClassSummary);
 
-    // Chat modal bindings
+    // Chat emoji picker & modal bindings
+    if (global.DhihniusEmoji && $('btn-t-emoji') && $('t-chat-input')) {
+      global.DhihniusEmoji.attachPicker($('btn-t-emoji'), $('t-chat-input'));
+    }
+    document.querySelectorAll('#t-assign-filters .t-flt-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        assignFilter = b.getAttribute('data-af') || 'all';
+        document.querySelectorAll('#t-assign-filters .t-flt-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
+        renderMissionsAndClasses();
+      });
+    });
+    if ($('btn-t-close-assign-who')) $('btn-t-close-assign-who').addEventListener('click', function () { $('t-modal-assign-who').classList.add('hidden'); });
+    if ($('btn-t-close-assign-edit')) $('btn-t-close-assign-edit').addEventListener('click', function () { $('t-modal-assign-edit').classList.add('hidden'); editingAssignId = null; });
+    if ($('t-assign-edit-form')) $('t-assign-edit-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var cls = getActiveClass();
+      if (!cls || !editingAssignId) return;
+      var opVal = $('t-ae-op').value || 'mul';
+      var patch = {
+        title: $('t-ae-title').value.trim(),
+        operation: opVal,
+        ops: opVal === 'mixed' ? ['mul', 'add', 'sub', 'div'] : [opVal],
+        table: $('t-ae-table').value || 'all',
+        durationMin: Math.max(1, Number($('t-ae-dur').value) || 5),
+        dueDate: $('t-ae-due').value || ''
+      };
+      var loc = (cls.missions || []).find(function (x) { return x.id === editingAssignId; });
+      if (loc) { Object.assign(loc, patch); saveLocalClasses(); }
+      if (isCloudTeacherActive()) {
+        var db = getDb();
+        if (db) db.collection('classes').doc(cls.id).collection('assignments').doc(editingAssignId).set(patch, { merge: true }).catch(function (err) { logSyncError('editAssign', err); });
+      }
+      $('t-modal-assign-edit').classList.add('hidden');
+      editingAssignId = null;
+      toast(tr('assign_saved_ok'), 'success');
+      renderMissionsAndClasses();
+    });
+    if ($('btn-t-close-comp-edit')) $('btn-t-close-comp-edit').addEventListener('click', function () { $('t-modal-comp-edit').classList.add('hidden'); editingCompId = null; });
+    if ($('t-comp-edit-form')) $('t-comp-edit-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!editingCompId) return;
+      var all = compsCache.slice();
+      var rec = all.find(function (x, i) { return String(x.id || i) === editingCompId; });
+      if (rec) {
+        rec.title = $('t-ce-title').value.trim();
+        rec.date = $('t-ce-date').value || rec.date;
+        try { localStorage.setItem(getCompsKey(), JSON.stringify(all)); } catch (err) {}
+        var cls = getActiveClass();
+        if (isCloudTeacherActive() && cls && rec.id) {
+          var db = getDb();
+          if (db) db.collection('classes').doc(cls.id).collection('competitions').doc(rec.id).set({ title: rec.title, date: rec.date }, { merge: true }).catch(function () {});
+        }
+      }
+      $('t-modal-comp-edit').classList.add('hidden');
+      editingCompId = null;
+      toast(tr('comp_saved_ok'), 'success');
+      renderPastCompetitions();
+    });
     if ($('btn-t-close-chat')) $('btn-t-close-chat').addEventListener('click', function () {
       $('t-modal-chat').classList.add('hidden');
       if (chatUnsub) { try { chatUnsub(); } catch (e) {} chatUnsub = null; }
@@ -2151,6 +2396,7 @@
     function cleanupTeacherListeners() {
       if (rosterUnsub) { try { rosterUnsub(); } catch (e) {} rosterUnsub = null; }
       if (calUnsub) { try { calUnsub(); } catch (e) {} calUnsub = null; }
+      if (assignUnsub) { try { assignUnsub(); } catch (e) {} assignUnsub = null; }
       if (threadsUnsub) { try { threadsUnsub(); } catch (e) {} threadsUnsub = null; }
       if (chatUnsub) { try { chatUnsub(); } catch (e) {} chatUnsub = null; }
     }
@@ -2202,6 +2448,7 @@
             }
             subscribeActiveClassRoster();
             subscribeClassCalendar();
+            subscribeClassAssignmentsTeacher();
             subscribeTeacherThreads();
           });
         }).catch(function (err) {
@@ -2220,6 +2467,7 @@
             }
             subscribeActiveClassRoster();
             subscribeClassCalendar();
+            subscribeClassAssignmentsTeacher();
             subscribeTeacherThreads();
           });
         });
