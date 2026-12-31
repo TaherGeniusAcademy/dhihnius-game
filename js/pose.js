@@ -360,6 +360,12 @@
       const c = this.overlayCanvas;
       const ctx = this.overlayCtx;
       if (!c || !ctx) return;
+      if (this.masterVideo && this.masterVideo.videoWidth > 0 && this.masterVideo.videoHeight > 0) {
+        if (c.width !== this.masterVideo.videoWidth || c.height !== this.masterVideo.videoHeight) {
+          c.width = this.masterVideo.videoWidth;
+          c.height = this.masterVideo.videoHeight;
+        }
+      }
       const w = c.width;
       const h = c.height;
       ctx.clearRect(0, 0, w, h);

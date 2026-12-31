@@ -53,17 +53,22 @@
     active: false,
     missedEquations: {}, // key -> { eqFull, count }
 
-    addStudent: function (name) {
+    addStudent: function (name, externalUid) {
       const clean = (name || '').trim();
       if (!clean) return { ok: false, reason: 'empty' };
       if (this.students.some(function (s) { return s.name === clean; })) return { ok: false, reason: 'duplicate' };
       if (this.students.length >= 30) return { ok: false, reason: 'max' };
       const student = {
-        id: 'stu_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
+        id: externalUid || ('stu_' + Date.now() + '_' + Math.floor(Math.random() * 10000)),
+        uid: externalUid || null,
         name: clean,
         enteredOrder: this.students.length,
         roundScores: [],
         totalScore: 0,
+        totalCorrect: 0,
+        totalWrong: 0,
+        totalTimeMs: 0,
+        turnsPlayed: 0,
         prevRoundRank: null
       };
       this.students.push(student);
@@ -156,6 +161,10 @@
         s.enteredOrder = idx;
         s.roundScores = [];
         s.totalScore = 0;
+        s.totalCorrect = 0;
+        s.totalWrong = 0;
+        s.totalTimeMs = 0;
+        s.turnsPlayed = 0;
         s.prevRoundRank = null;
       });
 
@@ -189,12 +198,18 @@
       });
     },
 
-    recordTurnScore: function (score) {
+    recordTurnScore: function (score, turnStats) {
       const stu = this.getCurrentStudent();
       if (!stu) return null;
       const rIdx = this.currentRound - 1;
       stu.roundScores[rIdx] = score;
       stu.totalScore = stu.roundScores.reduce(function (sum, v) { return sum + (v || 0); }, 0);
+      if (turnStats && typeof turnStats === 'object') {
+        stu.totalCorrect = (stu.totalCorrect || 0) + (Number(turnStats.correct) || 0);
+        stu.totalWrong = (stu.totalWrong || 0) + (Number(turnStats.wrong) || 0);
+        stu.totalTimeMs = (stu.totalTimeMs || 0) + (Number(turnStats.totalTimeMs) || 0);
+      }
+      stu.turnsPlayed = (stu.turnsPlayed || 0) + 1;
       this.maxRoundPlayed = Math.max(this.maxRoundPlayed, this.currentRound);
       return stu;
     },

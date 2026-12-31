@@ -1956,6 +1956,7 @@ button {
 .cam-center-col {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 10px;
 }
 
@@ -1965,6 +1966,7 @@ button {
   padding: 8px;
   border: 2px solid var(--border);
   box-shadow: var(--shadow-soft);
+  align-self: center;
 }
 
 .camera-pip-frame {
@@ -1977,7 +1979,8 @@ button {
   background: #10192c;
 }
 
-#pose-video {
+#pose-video,
+#fit-pose-video {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1987,7 +1990,8 @@ button {
   transform: scaleX(-1);
 }
 
-#pose-overlay-canvas {
+#pose-overlay-canvas,
+#fit-pose-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -5416,7 +5420,7 @@ html, body {
   gap: 12px;
   align-items: stretch;
 }
-.fit-center-col { grid-column: 2; grid-row: 1 / 3; display: flex; flex-direction: column; gap: 8px; }
+.fit-center-col { grid-column: 2; grid-row: 1 / 3; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .fit-card {
   border-radius: 20px; border: 3px solid transparent; padding: 14px 12px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
@@ -6679,43 +6683,70 @@ html[data-camera-size="lg"] { --camera-stage-w: 330px; }
   font-size: 0.92rem;
 }
 .shop-sticky-coins-bar strong { color: #d97706; font-size: 1.05rem; }
-.shop-layout {
-  min-width: 0;
-  max-width: 100%;
-}
-.shop-catalog-panel {
-  min-width: 0;
-  max-width: 100%;
-  display: flex;
-  flex-direction: column;
-  max-height: none !important;
-  overflow: visible !important;
-}
-.shop-sticky-coins-bar,
-.shop-featured-card,
-.shop-tabs-scroll,
-.shop-toolbar {
-  flex-shrink: 0;
-}
-.shop-sticky-coins-bar { padding: 7px 14px !important; margin-bottom: 8px !important; }
 .shop-tabs-scroll {
   display: flex !important;
   flex-wrap: nowrap !important;
-  width: 100%;
-  max-width: 100%;
-  overflow-x: auto !important;
+  overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
-  gap: 6px !important;
-  padding-bottom: 6px;
-  margin-bottom: 8px !important;
+  gap: 6px;
+  padding-bottom: 4px;
 }
-.shop-tabs-scroll .shop-tab { flex: 0 0 auto; white-space: nowrap; padding: 7px 12px !important; font-size: 0.84rem !important; }
-.shop-toolbar { margin-bottom: 10px !important; gap: 6px !important; }
-.shop-toolbar .filter-chip { padding: 4px 10px !important; font-size: 0.78rem !important; }
+.shop-tabs-scroll .shop-tab { flex: 0 0 auto; white-space: nowrap; }
+.shop-items-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+.shop-resize-grip { display: none; }
 
-/* Compact single-row Daily Deal banner on Desktop (mobile unchanged!) */
-@media (min-width: 641px) {
+@media (max-width: 900px) {
+  .shop-items-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+
+/* Mobile shop layout restored from 7e9c5c3 — clean natural flow, zero clipping */
+@media (max-width: 768px) {
+  .shop-catalog-panel { max-height: none; overflow: visible; }
+  .shop-items-grid {
+    overflow-y: visible;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .shop-resize-grip { display: none !important; }
+}
+
+/* Desktop-only compact chrome + drag-to-resize grid */
+@media (min-width: 769px) {
+  .shop-layout {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .shop-catalog-panel {
+    min-width: 0;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .shop-sticky-coins-bar,
+  .shop-featured-card,
+  .shop-tabs-scroll,
+  .shop-toolbar {
+    flex-shrink: 0;
+  }
+  .shop-sticky-coins-bar { padding: 7px 14px !important; margin-bottom: 8px !important; }
+  .shop-tabs-scroll {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto !important;
+    gap: 6px !important;
+    padding-bottom: 6px;
+    margin-bottom: 8px !important;
+  }
+  .shop-tabs-scroll .shop-tab { padding: 7px 12px !important; font-size: 0.84rem !important; }
+  .shop-toolbar { margin-bottom: 10px !important; gap: 6px !important; }
+  .shop-toolbar .filter-chip { padding: 4px 10px !important; font-size: 0.78rem !important; }
   .shop-featured-card {
     flex-direction: row !important;
     align-items: center !important;
@@ -6728,50 +6759,39 @@ html[data-camera-size="lg"] { --camera-stage-w: 330px; }
   .shop-featured-card .sfc-icon { font-size: 1.6rem !important; }
   .shop-featured-card .sfc-text small { display: none !important; }
   .shop-featured-card .sfc-actions { flex-wrap: nowrap; flex-shrink: 0; }
-}
-
-.shop-items-grid {
-  flex: 1 1 auto;
-  min-height: 440px;
-  height: var(--shop-grid-h, auto);
-  max-height: none !important;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  padding-bottom: 28px;
-  padding-inline-end: 4px;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)) !important;
-  align-content: start;
-}
-@media (max-width: 980px) {
-  .shop-catalog-panel { max-height: none; overflow: visible; }
-  .shop-items-grid { overflow-y: visible; height: auto !important; min-height: 0; }
-  .shop-resize-grip { display: none !important; }
-}
-@media (max-width: 900px) {
-  .shop-items-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-}
-
-/* ---------- Mouse Drag-to-Resize Grip Handle (Desktop) ---------- */
-.shop-resize-grip {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 18px;
-  margin-top: 6px;
-  border-radius: 10px;
-  cursor: ns-resize;
-  user-select: none;
-  touch-action: none;
-  background: rgba(100, 116, 139, 0.08);
-  transition: background 0.14s ease;
-}
-.shop-resize-grip:hover,
-.shop-resize-grip.dragging { background: rgba(37, 99, 235, 0.18); }
-.shop-resize-bar {
-  width: 56px;
-  height: 5px;
-  border-radius: 999px;
-  background: rgba(100, 116, 139, 0.5);
+  .shop-items-grid {
+    flex: 1 1 auto;
+    min-height: 440px;
+    height: var(--shop-grid-h, auto);
+    max-height: none !important;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 28px;
+    padding-inline-end: 4px;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)) !important;
+    align-content: start;
+  }
+  .shop-resize-grip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 18px;
+    margin-top: 6px;
+    border-radius: 10px;
+    cursor: ns-resize;
+    user-select: none;
+    touch-action: none;
+    background: rgba(100, 116, 139, 0.08);
+    transition: background 0.14s ease;
+  }
+  .shop-resize-grip:hover,
+  .shop-resize-grip.dragging { background: rgba(37, 99, 235, 0.18); }
+  .shop-resize-bar {
+    width: 56px;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(100, 116, 139, 0.5);
+  }
 }
 
 /* ---------- Avatar & Camera Show/Hide Toggle States ---------- */
@@ -6787,7 +6807,8 @@ html.hide-avatar #arena-mouse {
   grid-template-columns: 1fr 1fr !important;
 }
 html.hide-camera .camera-pip-card { display: none !important; }
-html.hide-camera #arena-camera .cam-center-col {
+html.hide-camera #arena-camera .cam-center-col,
+html.hide-camera #arena-fitness .fit-center-col {
   min-width: 0 !important;
 }
 .sfc-discount-pill {

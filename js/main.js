@@ -2445,13 +2445,23 @@
     updateTimerUI();
     syncHeader();
 
-    if (currentSession.controlMode === 'mouse') {
+    if (currentSession.controlMode === 'mouse' || currentSession.controlMode === 'voice') {
       document.querySelectorAll('#arena-mouse .answer-card').forEach(function (card, idx) {
         card.disabled = true;
         const val = currentSession.currentProblem.options[idx];
         if (val === result.correctAnswer) card.classList.add('correct-state');
         else if (idx === chosenIndex && !result.isCorrect) card.classList.add('wrong-state');
         else card.classList.add('dimmed');
+      });
+    } else if (currentSession.controlMode === 'fitness') {
+      ['top-left', 'top-right', 'bottom-left', 'bottom-right'].forEach(function (z, idx) {
+        const fCard = $('fit-card-' + z);
+        if (!fCard) return;
+        const val = currentSession.currentProblem.options[idx];
+        if (val === result.correctAnswer) fCard.classList.add('correct-state');
+        else if (idx === chosenIndex && !result.isCorrect) fCard.classList.add('wrong-state');
+        fCard.classList.remove('targeting');
+        if ($('fit-prog-' + z)) $('fit-prog-' + z).style.width = '0%';
       });
     } else {
       const lCard = $('cam-card-left'), rCard = $('cam-card-right');
@@ -2556,7 +2566,11 @@
     const btnSecondary = $('btn-result-secondary');
 
     if (finishedSession.mode === 'classroom') {
-      const stu = Classroom.recordTurnScore(finishedSession.score);
+      const stu = Classroom.recordTurnScore(finishedSession.score, {
+        correct: finishedSession.correct || 0,
+        wrong: finishedSession.wrong || 0,
+        totalTimeMs: finishedSession.totalResponseMs || 0
+      });
       $('result-badge-icon').textContent = finishedSession.score >= 80 ? '🌟' : '🎉';
       $('result-title').textContent = tr('res_title_cls', { name: stu ? stu.name : finishedSession.playerName });
       $('result-subtitle').textContent = tr('res_sub_cls', { r: Classroom.currentRound, total: Classroom.config.rounds });
@@ -2705,35 +2719,149 @@
   function saveCompetitionResultsToClass(autoMode) {
     const sorted = Classroom.getLeaderboard();
     if (!sorted.length) return;
+    const nowMs = Date.now();
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const originUid = (linkedClassComp && linkedClassComp.originUid) || (activeAppSession && activeAppSession.uid) || null;
+    const originMode = (linkedClassComp && linkedClassComp.originMode) || (activeAppSession && activeAppSession.originMode) || (originUid ? 'solo-cloud' : 'solo-local');
+    const classId = (linkedClassComp && linkedClassComp.classId) || 'local';
+    const className = (linkedClassComp && linkedClassComp.className) || 'Class';
+    const opsList = Classroom.getOperationsList ? Classroom.getOperationsList() : [Classroom.config.operation || 'mul'];
+    const rankings = sorted.map(function (s, i) {
+      const cor = Number(s.totalCorrect) || 0;
+      const wrg = Number(s.totalWrong) || 0;
+      const att = cor + wrg;
+      const acc = att > 0 ? Math.round((cor / att) * 100) : null;
+      const avgSec = (att > 0 && s.totalTimeMs > 0) ? (Math.round((s.totalTimeMs / att) / 100) / 10) : null;
+      return {
+        uid: s.uid || null,
+        name: s.name,
+        score: Number(s.totalScore) || 0,
+        correct: cor,
+        wrong: wrg,
+        attempts: att,
+        accuracy: acc,
+        avgSpeedSec: avgSec,
+        rank: i + 1
+      };
+    });
     const rec = {
-      id: 'comp_' + Date.now(),
-      date: new Date().toISOString().slice(0, 10),
-      classId: (linkedClassComp && linkedClassComp.classId) || 'local',
-      className: (linkedClassComp && linkedClassComp.className) || 'Class',
+      id: 'comp_' + nowMs,
+      date: todayIso,
+      ts: nowMs,
+      status: 'done',
+      classId: classId,
+      className: className,
       operation: Classroom.config.operation || 'mul',
+      operations: opsList,
       tables: Classroom.config.subOption || 'all',
       rounds: Math.max(1, Classroom.maxRoundPlayed || Classroom.config.rounds),
-      rankings: sorted.map(function (s, i) { return { name: s.name, score: s.totalScore, rank: i + 1 }; })
+      rankings: rankings
     };
-    const compKey = (linkedClassComp && linkedClassComp.originUid)
-      ? (Auth && Auth.getScopedKey ? Auth.getScopedKey('class_competitions', 'cloud', linkedClassComp.originUid) : ('dhihnius_cloud_' + linkedClassComp.originUid + '_class_competitions'))
-      : scopedKey('class_competitions');
+
+    const compKey = (originMode === 'solo-cloud' && originUid)
+      ? (Auth && Auth.getScopedKey ? Auth.getScopedKey('class_competitions', 'cloud', originUid) : ('dhihnius_cloud_' + originUid + '_class_competitions'))
+      : (Auth && Auth.getScopedKey ? Auth.getScopedKey('class_competitions', 'local', null) : 'dhihnius_local_class_competitions');
     try {
       const raw = localStorage.getItem(compKey);
       const arr = raw ? JSON.parse(raw) : [];
-      arr.unshift(rec);
-      localStorage.setItem(compKey, JSON.stringify(arr.slice(0, 50)));
-    } catch (e) {}
-
-    if (linkedClassComp && linkedClassComp.classId && linkedClassComp.classId !== 'local' && global.firebase && global.firebase.firestore && linkedClassComp.originUid && Auth && Auth.hasActiveFirebaseUser && Auth.hasActiveFirebaseUser()) {
-      try {
-        global.firebase.firestore().collection('classes').doc(linkedClassComp.classId).collection('competitions').doc(rec.id).set(rec, { merge: true }).catch(function () {});
-      } catch (e) {}
+      const next = Array.isArray(arr) ? arr : [];
+      next.unshift(rec);
+      localStorage.setItem(compKey, JSON.stringify(next.slice(0, 50)));
+    } catch (e) {
+      console.error('[COMP SAVE] localStorage competitions write failed:', e);
     }
+
+    // Update teacher_classes_v1 local cache roster stats immediately (Local & Cloud cache parity)
+    const classesKey = (originMode === 'solo-cloud' && originUid)
+      ? (Auth && Auth.getScopedKey ? Auth.getScopedKey('teacher_classes_v1', 'cloud', originUid) : ('dhihnius_cloud_' + originUid + '_teacher_classes_v1'))
+      : (Auth && Auth.getScopedKey ? Auth.getScopedKey('teacher_classes_v1', 'local', null) : 'dhihnius_local_teacher_classes_v1');
+    try {
+      const cRaw = localStorage.getItem(classesKey);
+      const cArr = cRaw ? JSON.parse(cRaw) : null;
+      if (Array.isArray(cArr) && cArr.length) {
+        const targetCls = cArr.find(function (c) { return c.id === classId; }) || (classId === 'local' ? cArr[0] : null);
+        if (targetCls && Array.isArray(targetCls.students)) {
+          rankings.forEach(function (r) {
+            const stuObj = targetCls.students.find(function (st) {
+              return (r.uid && st.uid && st.uid === r.uid) || (st.name && st.name === r.name);
+            });
+            if (!stuObj) return;
+            stuObj.lastCompScore = r.score;
+            stuObj.lastCompDate = todayIso;
+            if (r.accuracy !== null) stuObj.lastCompAccuracy = r.accuracy;
+            if (r.avgSpeedSec !== null) stuObj.lastCompAvgSpeedSec = r.avgSpeedSec;
+            stuObj.compCount = (Number(stuObj.compCount) || 0) + 1;
+            stuObj.compTotalScore = (Number(stuObj.compTotalScore) || 0) + r.score;
+            stuObj.lastActiveAt = nowMs;
+            stuObj.updatedAt = nowMs;
+            if (r.attempts > 0) {
+              stuObj.attempts = (Number(stuObj.attempts) || 0) + r.attempts;
+              stuObj.correct = (Number(stuObj.correct) || 0) + r.correct;
+              if (r.accuracy !== null) stuObj.accuracy = stuObj.accuracy ? Math.round((stuObj.accuracy + r.accuracy) / 2) : r.accuracy;
+              if (r.avgSpeedSec !== null) stuObj.avgSpeedSec = stuObj.avgSpeedSec ? (Math.round(((stuObj.avgSpeedSec + r.avgSpeedSec) / 2) * 10) / 10) : r.avgSpeedSec;
+            }
+          });
+          localStorage.setItem(classesKey, JSON.stringify(cArr));
+        }
+      }
+    } catch (e) {
+      console.error('[COMP SAVE] local roster update failed:', e);
+    }
+
     lbSavedOnce = true;
     if ($('lb-saved-class-badge')) $('lb-saved-class-badge').classList.remove('hidden');
     if ($('btn-lb-save-class')) $('btn-lb-save-class').classList.add('hidden');
-    if (!autoMode) showToast(tr('t_comp_saved_badge'), 'success');
+
+    const fbUser = (global.firebase && global.firebase.auth && global.firebase.auth().currentUser) || null;
+    const canCloudSave = Boolean(
+      originMode === 'solo-cloud' &&
+      originUid &&
+      classId && classId !== 'local' &&
+      global.firebase && global.firebase.firestore &&
+      fbUser && fbUser.uid === originUid
+    );
+
+    if (canCloudSave) {
+      try {
+        const db = global.firebase.firestore();
+        const fv = global.firebase.firestore.FieldValue;
+        const compPromise = db.collection('classes').doc(classId).collection('competitions').doc(rec.id).set(rec, { merge: true });
+        const rosterPromises = rankings.map(function (r) {
+          if (!r.uid || String(r.uid).indexOf('demo_') === 0 || String(r.uid).indexOf('stu_') === 0) {
+            return Promise.resolve();
+          }
+          const patch = {
+            lastCompScore: r.score,
+            lastCompDate: todayIso,
+            lastActiveAt: nowMs,
+            updatedAt: nowMs,
+            compCount: (fv && fv.increment) ? fv.increment(1) : 1,
+            compTotalScore: (fv && fv.increment) ? fv.increment(r.score) : r.score
+          };
+          if (r.accuracy !== null) patch.lastCompAccuracy = r.accuracy;
+          if (r.avgSpeedSec !== null) patch.lastCompAvgSpeedSec = r.avgSpeedSec;
+          return db.collection('classes').doc(classId).collection('roster').doc(r.uid).set(patch, { merge: true })
+            .catch(function (err) {
+              console.error('[COMP SAVE] roster update failed for', r.uid, err);
+              throw err;
+            });
+        });
+        Promise.all([compPromise].concat(rosterPromises))
+          .then(function () {
+            console.info('[COMP SAVE] Cloud saved competition + roster for', rankings.length, 'students');
+            showToast(tr('t_comp_saved_count', { n: rankings.length }), 'success');
+          })
+          .catch(function (err) {
+            console.error('[COMP SAVE] Cloud competition save failed:', err);
+            showToast(tr('t_comp_save_err'), 'error');
+          });
+      } catch (e) {
+        console.error('[COMP SAVE] Firestore exception:', e);
+        showToast(tr('t_comp_save_err'), 'error');
+      }
+    } else {
+      showToast(tr('t_comp_saved_count', { n: rankings.length }), 'success');
+    }
   }
 
   /* ---------------- Final Leaderboard + Teacher Insights + Certificate ---------------- */
@@ -3376,6 +3504,11 @@
       btnClsBack.addEventListener('click', function () {
         if ((linkedClassComp && linkedClassComp.launchedFromTeacher) || (activeAppSession && activeAppSession.role === 'teacher')) {
           Sound.click();
+          try {
+            if (activeAppSession && activeAppSession.originMode === 'solo-cloud' && activeAppSession.uid) {
+              localStorage.setItem('dhihnius_session', JSON.stringify(Object.assign({}, activeAppSession, { mode: 'solo-cloud', role: 'teacher' })));
+            }
+          } catch (e) {}
           global.location.href = 'teacher.html';
         } else {
           backToEntryPage();
@@ -4013,7 +4146,8 @@
           Classroom.students = [];
           sb.students.forEach(function (item) {
             var nm = typeof item === 'string' ? item : (item && item.name);
-            if (nm) Classroom.addStudent(nm);
+            var extUid = (item && typeof item === 'object') ? (item.uid || item.id || null) : null;
+            if (nm) Classroom.addStudent(nm, extUid);
           });
           if (Array.isArray(sb.suggestedOps) && sb.suggestedOps.length) {
             Classroom.setConfig('operations', sb.suggestedOps);
@@ -4029,7 +4163,13 @@
           var tblPick = sb.suggestedTables || sb.subOption;
           if (tblPick) Classroom.setConfig('subOption', tblPick);
           if (sb.launchedFromTeacher || sb.className) {
-            linkedClassComp = { classId: sb.classId || 'local', className: sb.className || 'Class', launchedFromTeacher: Boolean(sb.launchedFromTeacher), originUid: sb.originUid || null };
+            linkedClassComp = {
+              classId: sb.classId || 'local',
+              className: sb.className || 'Class',
+              launchedFromTeacher: Boolean(sb.launchedFromTeacher),
+              originUid: sb.originUid || null,
+              originMode: sb.originMode || (sb.originUid ? 'solo-cloud' : 'solo-local')
+            };
             lbSavedOnce = false;
           }
         }

@@ -57,36 +57,122 @@
     return 'ar-SA';
   }
 
+  let cachedVoices = [];
+  let voicesListenerBound = false;
+
+  function readVoices() {
+    try {
+      if (!global.speechSynthesis || typeof global.speechSynthesis.getVoices !== 'function') return [];
+      const list = global.speechSynthesis.getVoices();
+      if (Array.isArray(list) && list.length > 0) cachedVoices = list;
+      return cachedVoices;
+    } catch (e) {
+      return cachedVoices;
+    }
+  }
+
+  function loadVoicesWithWait(cb) {
+    const existing = readVoices();
+    if (existing.length > 0) {
+      cb(existing);
+      return;
+    }
+    if (!global.speechSynthesis) {
+      cb([]);
+      return;
+    }
+    let settled = false;
+    function finish() {
+      if (settled) return;
+      settled = true;
+      cb(readVoices());
+    }
+    if (!voicesListenerBound && typeof global.speechSynthesis.addEventListener === 'function') {
+      voicesListenerBound = true;
+      global.speechSynthesis.addEventListener('voiceschanged', function () {
+        readVoices();
+      });
+    }
+    const onChanged = function () {
+      try { global.speechSynthesis.removeEventListener('voiceschanged', onChanged); } catch (e) {}
+      finish();
+    };
+    try {
+      if (typeof global.speechSynthesis.addEventListener === 'function') {
+        global.speechSynthesis.addEventListener('voiceschanged', onChanged);
+      } else {
+        global.speechSynthesis.onvoiceschanged = finish;
+      }
+    } catch (e) {}
+    setTimeout(finish, 450);
+  }
+
+  function pickBestVoice(voices, langTag) {
+    if (!Array.isArray(voices) || voices.length === 0) return null;
+    const tagLower = String(langTag || 'ar-SA').toLowerCase();
+    const prefix = tagLower.split('-')[0];
+    // 1. Exact locale match (e.g. ar-sa, fr-fr, en-us)
+    let match = voices.find(function (v) {
+      return v && v.lang && v.lang.toLowerCase().replace('_', '-') === tagLower;
+    });
+    if (match) return match;
+    // 2. For Arabic, prefer well-supported dialects (ar-SA, ar-DZ, ar-EG, ar-MA)
+    if (prefix === 'ar') {
+      const preferred = ['ar-sa', 'ar-dz', 'ar-eg', 'ar-ma', 'ar-tn', 'ar-ae'];
+      for (let i = 0; i < preferred.length; i++) {
+        match = voices.find(function (v) {
+          return v && v.lang && v.lang.toLowerCase().replace('_', '-') === preferred[i];
+        });
+        if (match) return match;
+      }
+    }
+    // 3. Any voice sharing the exact language prefix (e.g. ar-*)
+    match = voices.find(function (v) {
+      const vl = v && v.lang ? v.lang.toLowerCase().replace('_', '-') : '';
+      return vl === prefix || vl.indexOf(prefix + '-') === 0;
+    });
+    return match || null;
+  }
+
   function fallbackWebSpeech(spokenText, myToken) {
     try {
       if (!global.speechSynthesis || typeof global.SpeechSynthesisUtterance === 'undefined') {
         emitSpeaking(false);
         return;
       }
-      global.speechSynthesis.cancel();
       const langTag = getSpeechLangTag();
-      const langPrefix = langTag.split('-')[0].toLowerCase();
-      const utter = new global.SpeechSynthesisUtterance(spokenText);
-      utter.lang = langTag;
-      utter.rate = 0.95;
+      const langPrefix = String(langTag || 'ar-SA').split('-')[0].toLowerCase();
 
-      const voices = global.speechSynthesis.getVoices ? global.speechSynthesis.getVoices() : [];
-      const matchedVoice = voices.find(function (v) {
-        return v.lang && v.lang.toLowerCase().indexOf(langPrefix) === 0;
+      loadVoicesWithWait(function (voices) {
+        if (myToken !== speechToken) return;
+        const matchedVoice = pickBestVoice(voices, langTag);
+        // CRITICAL: Never let a browser read Arabic (or any non-English text) with an English voice!
+        if (!matchedVoice && langPrefix !== 'en') {
+          emitSpeaking(false);
+          return;
+        }
+        try {
+          global.speechSynthesis.cancel();
+          const utter = new global.SpeechSynthesisUtterance(spokenText);
+          utter.lang = matchedVoice ? matchedVoice.lang : langTag;
+          if (matchedVoice) utter.voice = matchedVoice;
+          utter.rate = 0.95;
+
+          utter.onstart = function () {
+            if (myToken === speechToken) emitSpeaking(true);
+          };
+          utter.onend = function () {
+            if (myToken === speechToken) emitSpeaking(false);
+          };
+          utter.onerror = function () {
+            if (myToken === speechToken) emitSpeaking(false);
+          };
+          emitSpeaking(true);
+          global.speechSynthesis.speak(utter);
+        } catch (err) {
+          if (myToken === speechToken) emitSpeaking(false);
+        }
       });
-      if (matchedVoice) utter.voice = matchedVoice;
-
-      utter.onstart = function () {
-        if (myToken === speechToken) emitSpeaking(true);
-      };
-      utter.onend = function () {
-        if (myToken === speechToken) emitSpeaking(false);
-      };
-      utter.onerror = function () {
-        if (myToken === speechToken) emitSpeaking(false);
-      };
-      emitSpeaking(true);
-      global.speechSynthesis.speak(utter);
     } catch (e) {
       if (myToken === speechToken) emitSpeaking(false);
     }
