@@ -887,6 +887,8 @@
       var weakTxt = st.weakestTable ? ('×' + st.weakestTable.table + ' (' + st.weakestTable.accuracy + '%)') : (st.weakestOp ? tr('op_short_' + st.weakestOp.op) : '—');
       var trend = st.growthDelta >= 0 ? ('↑ +' + st.growthDelta + '%') : ('↓ ' + st.growthDelta + '%');
       var initial = st.name.slice(0, 1);
+      var isLocalOnly = st.accountType !== 'cloud' && !st.linkedCloudUid && String(st.uid || '').indexOf('demo_') !== 0;
+      var linkBtnHtml = isLocalOnly ? (' <button type="button" class="t-btn sm" data-link-cloud="' + esc(st.uid) + '">' + esc(tr('t_link_cloud_btn')) + '</button>') : '';
       var compChip = (st.lastCompScore !== null && st.lastCompScore !== undefined)
         ? (' <span class="t-badge amber" title="' + esc((st.lastCompDate || '') + (st.compCount > 1 ? (' • ×' + st.compCount) : '')) + '">🏆 ' + st.lastCompScore + '</span>')
         : '';
@@ -898,7 +900,7 @@
         '<td data-label="' + esc(tr('t_col_weak')) + '">' + esc(weakTxt) + '</td>' +
         '<td data-label="' + esc(tr('t_col_streak')) + '">🔥 ' + st.streak + '</td>' +
         '<td data-label="' + esc(tr('t_col_trend')) + '">' + trend + '</td>' +
-        '<td data-label="' + esc(tr('t_col_actions')) + '"><div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><button type="button" class="t-btn sm primary" data-open-stu="' + esc(st.uid) + '">' + esc(tr('t_btn_view_profile')) + '</button> <button type="button" class="t-btn sm" data-cert-stu="' + esc(st.uid) + '">🏅</button> ' + parentBadgeHtml(st) + '</div></td>' +
+        '<td data-label="' + esc(tr('t_col_actions')) + '"><div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;"><button type="button" class="t-btn sm primary" data-open-stu="' + esc(st.uid) + '">' + esc(tr('t_btn_view_profile')) + '</button>' + linkBtnHtml + ' <button type="button" class="t-btn sm" data-cert-stu="' + esc(st.uid) + '">🏅</button> ' + parentBadgeHtml(st) + '</div></td>' +
       '</tr>';
     }).join('');
   }
@@ -1220,6 +1222,10 @@
     }
     if ($('btn-drw-delete-stu')) $('btn-drw-delete-stu').disabled = demoMode;
     if ($('btn-drw-move-stu')) $('btn-drw-move-stu').disabled = demoMode || classes.length <= 1;
+    if ($('btn-drw-link-cloud')) {
+      var drwLocalOnly = st.accountType !== 'cloud' && !st.linkedCloudUid && String(st.uid || '').indexOf('demo_') !== 0;
+      $('btn-drw-link-cloud').classList.toggle('hidden', !drwLocalOnly);
+    }
 
     $('drw-tables-grid').innerHTML = [1,2,3,4,5,6,7,8,9,10].map(function (n) {
       var d = st.tablesStats[String(n)];
@@ -1262,6 +1268,337 @@
         options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100, position: 'left' }, y1: { min: 0, max: 8, position: 'right', grid: { drawOnChartArea: false } } } }
       });
     }
+  }
+
+  /* ---------------- Local -> Cloud Student Linking & Non-Destructive Merge ---------------- */
+  var lcSourceUid = null;
+  var lcTargetObj = null;
+  var lcMerging = false;
+
+  function computeMergedStudentData(cloudRaw, localRaw) {
+    var c = cloudRaw || {};
+    var l = localRaw || {};
+    var merged = Object.assign({}, c);
+
+    // Non-destructive competition accumulation
+    var cCompCount = Number(c.compCount || 0);
+    var lCompCount = Number(l.compCount || 0);
+    merged.compCount = cCompCount + lCompCount;
+    merged.compTotalScore = Number(c.compTotalScore || 0) + Number(l.compTotalScore || 0);
+
+    // Keep whichever lastCompScore is more recent (or local if cloud has none)
+    var cDate = String(c.lastCompDate || '');
+    var lDate = String(l.lastCompDate || '');
+    var cHasLast = c.lastCompScore !== undefined && c.lastCompScore !== null;
+    var lHasLast = l.lastCompScore !== undefined && l.lastCompScore !== null;
+    if (lHasLast && (!cHasLast || lDate >= cDate)) {
+      merged.lastCompScore = Number(l.lastCompScore);
+      merged.lastCompDate = l.lastCompDate || c.lastCompDate || null;
+      if (l.lastCompAccuracy !== undefined) merged.lastCompAccuracy = l.lastCompAccuracy;
+      if (l.lastCompAvgSpeedSec !== undefined) merged.lastCompAvgSpeedSec = l.lastCompAvgSpeedSec;
+    }
+
+    // Merge recentSessions deduplicating by timestamp or date+op+accuracy
+    var seenSess = {};
+    var combinedSess = [];
+    var cSess = Array.isArray(c.recentSessions) ? c.recentSessions : [];
+    var lSess = Array.isArray(l.recentSessions) ? l.recentSessions : [];
+    cSess.concat(lSess).forEach(function (s) {
+      if (!s) return;
+      var k = s.timestamp ? ('ts_' + s.timestamp) : ((s.date || '') + '|' + (s.op || '') + '|' + (s.accuracy || 0));
+      if (!seenSess[k]) { seenSess[k] = true; combinedSess.push(s); }
+    });
+    combinedSess.sort(function (a, b) { return (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0); });
+    merged.recentSessions = combinedSess.slice(0, 30);
+
+    // Merge missedFacts summing counts by op:a:b
+    var mfMap = {};
+    (Array.isArray(c.missedFacts) ? c.missedFacts : []).concat(Array.isArray(l.missedFacts) ? l.missedFacts : []).forEach(function (m) {
+      if (!m) return;
+      var mk = (m.op || 'mul') + ':' + (m.a || 0) + ':' + (m.b || 0);
+      if (!mfMap[mk]) mfMap[mk] = Object.assign({}, m, { count: Number(m.count || 1) });
+      else mfMap[mk].count += Number(m.count || 1);
+    });
+    merged.missedFacts = Object.keys(mfMap).map(function (k) { return mfMap[k]; })
+      .sort(function (a, b) { return b.count - a.count; }).slice(0, 5);
+
+    // Merge opsStats & tablesStats safely without losing cloud history
+    var mergedOps = Object.assign({}, c.opsStats || {});
+    ['add', 'sub', 'mul', 'div'].forEach(function (op) {
+      var co = (c.opsStats && c.opsStats[op]) || null;
+      var lo = (l.opsStats && l.opsStats[op]) || null;
+      if (lo && !co) mergedOps[op] = Object.assign({}, lo);
+      else if (lo && co && Number(lo.attempts || 0) > 0) {
+        var att = Number(co.attempts || 0) + Number(lo.attempts || 0);
+        var cor = Number(co.correct || 0) + Number(lo.correct || 0);
+        mergedOps[op] = {
+          attempts: att,
+          correct: cor,
+          accuracy: att > 0 ? Math.round((cor / att) * 100) : Number(co.accuracy || lo.accuracy || 0),
+          avgSpeedSec: Number(co.avgSpeedSec || lo.avgSpeedSec || 0)
+        };
+      }
+    });
+    merged.opsStats = mergedOps;
+
+    var mergedTbl = Object.assign({}, c.tablesStats || {});
+    for (var t = 1; t <= 10; t++) {
+      var tk = String(t);
+      var ct = (c.tablesStats && c.tablesStats[tk]) || null;
+      var lt = (l.tablesStats && l.tablesStats[tk]) || null;
+      if (lt && !ct) mergedTbl[tk] = Object.assign({}, lt);
+      else if (lt && ct && Number(lt.attempts || 0) > 0) {
+        var tatt = Number(ct.attempts || 0) + Number(lt.attempts || 0);
+        var tcor = Number(ct.correct || 0) + Number(lt.correct || 0);
+        mergedTbl[tk] = {
+          attempts: tatt,
+          correct: tcor,
+          accuracy: tatt > 0 ? Math.round((tcor / tatt) * 100) : Number(ct.accuracy || lt.accuracy || 0),
+          avgSpeedSec: Number(ct.avgSpeedSec || lt.avgSpeedSec || 0)
+        };
+      }
+    }
+    merged.tablesStats = mergedTbl;
+
+    // Append local teacherNote with clear tag if present
+    var lNote = String(l.teacherNote || '').trim();
+    var cNote = String(c.teacherNote || '').trim();
+    if (lNote) {
+      var tagged = tr('t_merge_note_tag') + ' ' + lNote;
+      merged.teacherNote = cNote ? (cNote.indexOf(lNote) !== -1 ? cNote : (cNote + '\n' + tagged)) : tagged;
+    }
+
+    merged.accountType = 'cloud';
+    merged.isCloud = true;
+    merged.linkedFromLocalId = l.uid || lcSourceUid || '';
+    merged.linkedAt = Date.now();
+    merged.updatedAt = Date.now();
+    merged.lastActiveAt = Math.max(Number(c.lastActiveAt || 0), Number(l.lastActiveAt || 0), Date.now());
+    return merged;
+  }
+
+  function renderLinkCloudPreview() {
+    var wrap = $('lc-preview-wrap');
+    var box = $('lc-preview-box');
+    var confirmBtn = $('btn-lc-confirm-merge');
+    var cls = getActiveClass();
+    var localRaw = cls && (cls.students || []).find(function (s) { return s.uid === lcSourceUid; });
+    if (!wrap || !box || !localRaw || !lcTargetObj) {
+      if (wrap) wrap.classList.add('hidden');
+      if (confirmBtn) confirmBtn.disabled = true;
+      return;
+    }
+    var merged = computeMergedStudentData(lcTargetObj, localRaw);
+    var lSessN = Array.isArray(localRaw.recentSessions) ? localRaw.recentSessions.length : 0;
+    var mSessN = Array.isArray(merged.recentSessions) ? merged.recentSessions.length : 0;
+    box.innerHTML =
+      '<div class="t-lc-col">' +
+        '<strong class="col-head">' + esc(tr('t_link_cloud_local_col')) + '</strong>' +
+        '<div><strong>' + esc(localRaw.name) + '</strong></div>' +
+        '<div class="t-lc-row"><span>' + esc(tr('t_link_cloud_comp_lbl')) + '</span><span>' + Number(localRaw.compCount || 0) + '</span></div>' +
+        '<div class="t-lc-row"><span>' + esc(tr('t_link_cloud_total_lbl')) + '</span><span>' + Number(localRaw.compTotalScore || 0) + '</span></div>' +
+        '<div class="t-lc-row"><span>' + esc(tr('t_link_cloud_last_lbl')) + '</span><span>' + (localRaw.lastCompScore != null ? localRaw.lastCompScore : '—') + '</span></div>' +
+        '<div class="t-lc-row"><span>' + esc(tr('t_link_cloud_sessions_lbl')) + '</span><span>' + lSessN + '</span></div>' +
+        '<div class="t-lc-row"><span>' + esc(tr('t_link_cloud_notes_lbl')) + '</span><span>' + (localRaw.teacherNote ? '✓' : '—') + '</span></div>' +
+      '</div>' +
+      '<div class="t-lc-col cloud">' +
+        '<strong class="col-head">' + esc(tr('t_link_cloud_target_col')) + '</strong>' +
+        '<div><strong>☁️ ' + esc(lcTargetObj.name || lcTargetObj.displayName || 'Student') + '</strong></div>' +
+        '<div class="t-lc-row"><span>' + esc(tr('t_link_cloud_comp_lbl')) + '</span><span>' + Number(lcTargetObj.compCount || 0) + ' → ' + merged.compCount + '</span></div>' +
+        '<div class="t-lc-row"><span>' + esc(tr('t_link_cloud_total_lbl')) + '</span><span>' + Number(lcTargetObj.compTotalScore || 0) + ' → ' + merged.compTotalScore + '</span></div>' +
+        '<div class="t-lc-row"><span>' + esc(tr('t_link_cloud_last_lbl')) + '</span><span>' + (merged.lastCompScore != null ? merged.lastCompScore : '—') + '</span></div>' +
+        '<div class="t-lc-row"><span>' + esc(tr('t_link_cloud_sessions_lbl')) + '</span><span>' + mSessN + '</span></div>' +
+        '<div class="t-lc-row"><span>' + esc(tr('t_link_cloud_notes_lbl')) + '</span><span>' + (merged.teacherNote ? '✓' : '—') + '</span></div>' +
+      '</div>';
+    wrap.classList.remove('hidden');
+    if (confirmBtn) confirmBtn.disabled = false;
+  }
+
+  function renderLcCandidateList(container, items) {
+    if (!container) return;
+    if (!items.length) {
+      container.innerHTML = '<small style="color:var(--t-muted);font-weight:700;">' + esc(tr('t_link_cloud_none')) + '</small>';
+      return;
+    }
+    container.innerHTML = items.map(function (c) {
+      var sel = lcTargetObj && lcTargetObj.uid === c.uid;
+      var nm = c.name || c.displayName || c.uid;
+      var sub = [c.email || '', c.lastCompScore != null ? ('🏆 ' + c.lastCompScore) : ''].filter(Boolean).join(' • ');
+      return '<button type="button" class="t-lc-target-btn' + (sel ? ' selected' : '') + '" data-lc-pick="' + esc(c.uid) + '">' +
+        '<span style="display:flex;align-items:center;gap:8px;"><span class="t-stu-dot" style="background:' + esc(c.avatarColor || '#2563eb') + '">' + esc(nm.slice(0, 1)) + '</span><span>' + esc(nm) + (sub ? ('<br /><small style="color:var(--t-muted);font-weight:600;">' + esc(sub) + '</small>') : '') + '</span></span>' +
+        '<span>☁️</span>' +
+      '</button>';
+    }).join('');
+    container.querySelectorAll('[data-lc-pick]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var pickedUid = btn.getAttribute('data-lc-pick');
+        lcTargetObj = items.find(function (x) { return x.uid === pickedUid; }) || null;
+        document.querySelectorAll('#link-cloud-student-modal .t-lc-target-btn').forEach(function (b) {
+          b.classList.toggle('selected', b.getAttribute('data-lc-pick') === pickedUid);
+        });
+        renderLinkCloudPreview();
+      });
+    });
+  }
+
+  function openLinkCloudModal(localUid) {
+    var cls = getActiveClass();
+    if (!cls) return;
+    var localStu = (cls.students || []).find(function (s) { return s.uid === localUid; });
+    if (!localStu) return;
+    lcSourceUid = localUid;
+    lcTargetObj = null;
+    if ($('lc-search-input')) $('lc-search-input').value = '';
+    if ($('lc-search-result')) $('lc-search-result').innerHTML = '';
+    if ($('lc-archive-local')) $('lc-archive-local').checked = true;
+    if ($('lc-preview-wrap')) $('lc-preview-wrap').classList.add('hidden');
+    if ($('btn-lc-confirm-merge')) $('btn-lc-confirm-merge').disabled = true;
+
+    var cloudCandidates = (cls.students || []).filter(function (s) {
+      return s.uid !== localUid && (s.accountType === 'cloud' || s.isCloud) && String(s.uid || '').indexOf('demo_') !== 0;
+    });
+    renderLcCandidateList($('lc-cloud-roster-list'), cloudCandidates);
+    if ($('link-cloud-student-modal')) $('link-cloud-student-modal').classList.remove('hidden');
+  }
+
+  function closeLinkCloudModal() {
+    if ($('link-cloud-student-modal')) $('link-cloud-student-modal').classList.add('hidden');
+    lcSourceUid = null;
+    lcTargetObj = null;
+  }
+
+  function lookupCloudStudentForMerge() {
+    var q = ($('lc-search-input') && $('lc-search-input').value || '').trim();
+    var resEl = $('lc-search-result');
+    if (!q || !resEl) return;
+    var qLower = q.toLowerCase();
+
+    // 1. Check across all teacher classes first (zero extra Firestore reads)
+    var found = [];
+    var seen = {};
+    classes.forEach(function (c) {
+      (c.students || []).forEach(function (s) {
+        if (s.uid === lcSourceUid || seen[s.uid]) return;
+        if (s.accountType !== 'cloud' && !s.isCloud) return;
+        var hit = (s.uid && s.uid === q)
+          || (s.email && s.email.toLowerCase() === qLower)
+          || (s.name && s.name.toLowerCase().indexOf(qLower) !== -1);
+        if (hit) { seen[s.uid] = true; found.push(s); }
+      });
+    });
+
+    if (found.length) {
+      renderLcCandidateList(resEl, found);
+      return;
+    }
+
+    // 2. Fallback: targeted Firestore lookup by email or UID
+    var db = getDb();
+    if (!db || !isCloudTeacherActive()) {
+      resEl.innerHTML = '<small style="color:var(--t-muted);font-weight:700;">' + esc(tr('t_link_cloud_not_found')) + '</small>';
+      return;
+    }
+    var lookupPromise = q.indexOf('@') !== -1
+      ? db.collection('dhihnius_users').where('email', '==', qLower).limit(3).get().then(function (snap) {
+          var arr = [];
+          if (snap && !snap.empty) snap.forEach(function (d) { var x = d.data() || {}; x.uid = d.id; x.accountType = 'cloud'; x.isCloud = true; arr.push(x); });
+          return arr;
+        })
+      : db.collection('dhihnius_users').doc(q).get().then(function (doc) {
+          if (doc && doc.exists) { var x = doc.data() || {}; x.uid = doc.id; x.accountType = 'cloud'; x.isCloud = true; return [x]; }
+          return [];
+        });
+
+    lookupPromise.then(function (arr) {
+      var list = (arr || []).map(function (u) {
+        return {
+          uid: u.uid,
+          name: u.name || u.displayName || (u.profile && u.profile.name) || u.email || u.uid,
+          email: u.email || '',
+          accountType: 'cloud',
+          isCloud: true,
+          avatarColor: (u.profile && u.profile.avatarColor) || '#2563eb',
+          compCount: Number(u.compCount || 0),
+          compTotalScore: Number(u.compTotalScore || 0),
+          lastCompScore: u.lastCompScore != null ? Number(u.lastCompScore) : null
+        };
+      });
+      if (!list.length) {
+        resEl.innerHTML = '<small style="color:var(--t-muted);font-weight:700;">' + esc(tr('t_link_cloud_not_found')) + '</small>';
+        return;
+      }
+      renderLcCandidateList(resEl, list);
+    }).catch(function (err) {
+      console.error('[LINK CLOUD MERGE] lookup failed:', err);
+      resEl.innerHTML = '<small style="color:#b91c1c;font-weight:700;">' + esc(tr('t_link_cloud_not_found')) + '</small>';
+    });
+  }
+
+  function executeLocalToCloudMerge() {
+    if (lcMerging || !lcSourceUid || !lcTargetObj || !lcTargetObj.uid) return;
+    var cls = getActiveClass();
+    if (!cls) return;
+    var localRaw = (cls.students || []).find(function (s) { return s.uid === lcSourceUid; });
+    if (!localRaw) return;
+    var db = getDb();
+    if (!db || !isCloudTeacherActive()) {
+      toast(tr('t_merge_need_cloud_teacher'), 'error');
+      return;
+    }
+
+    lcMerging = true;
+    var confirmBtn = $('btn-lc-confirm-merge');
+    if (confirmBtn) confirmBtn.disabled = true;
+    var archiveLocal = Boolean($('lc-archive-local') && $('lc-archive-local').checked);
+    var targetUid = lcTargetObj.uid;
+    var targetRef = db.collection('classes').doc(cls.id).collection('roster').doc(targetUid);
+
+    targetRef.get()
+      .then(function (snap) {
+        var freshCloud = (snap && snap.exists) ? Object.assign({ uid: targetUid }, snap.data()) : Object.assign({}, lcTargetObj);
+        var merged = computeMergedStudentData(freshCloud, localRaw);
+        return targetRef.set(merged, { merge: true }).then(function () { return merged; });
+      })
+      .then(function (merged) {
+        // ONLY after Firestore write succeeds: update local class list & archive/remove or mark local
+        var existingCloudIdx = (cls.students || []).findIndex(function (s) { return s.uid === targetUid; });
+        var mergedWithUid = Object.assign({ uid: targetUid }, merged);
+        if (existingCloudIdx !== -1) cls.students[existingCloudIdx] = mergedWithUid;
+        else cls.students.push(mergedWithUid);
+
+        if (archiveLocal) {
+          cls.students = (cls.students || []).filter(function (s) { return s.uid !== lcSourceUid; });
+          if (lcSourceUid && lcSourceUid !== targetUid) {
+            db.collection('classes').doc(cls.id).collection('roster').doc(lcSourceUid).delete().catch(function (err) {
+              console.warn('[LINK CLOUD MERGE] cleanup local roster doc warning:', err);
+            });
+          }
+        } else {
+          var srcLocal = (cls.students || []).find(function (s) { return s.uid === lcSourceUid; });
+          if (srcLocal) {
+            srcLocal.linkedCloudUid = targetUid;
+            srcLocal.linkedAt = Date.now();
+            db.collection('classes').doc(cls.id).collection('roster').doc(lcSourceUid).set({
+              linkedCloudUid: targetUid,
+              linkedAt: Date.now()
+            }, { merge: true }).catch(function () {});
+          }
+        }
+
+        saveLocalClasses();
+        closeLinkCloudModal();
+        closeStudentDrawer();
+        renderAll();
+        toast(tr('t_merge_cloud_success'), 'success');
+      })
+      .catch(function (err) {
+        console.error('[LINK CLOUD MERGE] merge aborted, local record untouched:', err);
+        toast(tr('t_merge_cloud_fail'), 'error');
+        if (confirmBtn) confirmBtn.disabled = false;
+      })
+      .finally(function () {
+        lcMerging = false;
+      });
   }
 
   function closeStudentDrawer() {
@@ -1813,6 +2150,8 @@
       }
       var openEl = e.target.closest('[data-open-stu]');
       if (openEl) { openStudentDrawer(openEl.getAttribute('data-open-stu')); return; }
+      var linkEl = e.target.closest('[data-link-cloud]');
+      if (linkEl) { openLinkCloudModal(linkEl.getAttribute('data-link-cloud')); return; }
       var msgEl = e.target.closest('[data-msg-parent]');
       if (msgEl) { openTeacherChatForStudent(msgEl.getAttribute('data-msg-parent')); return; }
       var invEl = e.target.closest('[data-inv-parent]');
@@ -1876,6 +2215,25 @@
     });
 
     // Student Drawer actions
+    if ($('btn-drw-link-cloud')) $('btn-drw-link-cloud').addEventListener('click', function () {
+      if (drawerStudentUid) openLinkCloudModal(drawerStudentUid);
+    });
+    if ($('btn-close-link-cloud')) $('btn-close-link-cloud').addEventListener('click', closeLinkCloudModal);
+    if ($('btn-lc-lookup')) $('btn-lc-lookup').addEventListener('click', lookupCloudStudentForMerge);
+    if ($('lc-search-input')) $('lc-search-input').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); lookupCloudStudentForMerge(); }
+    });
+    if ($('btn-lc-confirm-merge')) $('btn-lc-confirm-merge').addEventListener('click', executeLocalToCloudMerge);
+    if ($('link-cloud-student-modal')) {
+      $('link-cloud-student-modal').addEventListener('click', function (e) {
+        if (e.target === $('link-cloud-student-modal')) closeLinkCloudModal();
+      });
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && $('link-cloud-student-modal') && !$('link-cloud-student-modal').classList.contains('hidden')) {
+        closeLinkCloudModal();
+      }
+    });
     $('btn-drw-close').addEventListener('click', closeStudentDrawer);
     $('t-drawer-backdrop').addEventListener('click', closeStudentDrawer);
     $('btn-drw-report').addEventListener('click', function () {

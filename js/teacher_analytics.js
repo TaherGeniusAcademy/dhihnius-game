@@ -147,7 +147,10 @@
       lastCompAccuracy: s.lastCompAccuracy !== undefined && s.lastCompAccuracy !== null ? Number(s.lastCompAccuracy) : null,
       lastCompAvgSpeedSec: s.lastCompAvgSpeedSec !== undefined && s.lastCompAvgSpeedSec !== null ? Number(s.lastCompAvgSpeedSec) : null,
       compCount: Number(s.compCount || 0),
-      compTotalScore: Number(s.compTotalScore || 0)
+      compTotalScore: Number(s.compTotalScore || 0),
+      email: s.email || '',
+      linkedCloudUid: s.linkedCloudUid || null,
+      linkedFromLocalId: s.linkedFromLocalId || null
     };
   }
 
