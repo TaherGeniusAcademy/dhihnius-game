@@ -209,7 +209,10 @@
   function renderSwitcherAndEmpty() {
     var uids = Object.keys(childrenData);
     var hasKids = uids.length > 0;
-    if (hasKids && (!activeChildUid || !childrenData[activeChildUid])) activeChildUid = uids[0];
+    if (hasKids && (!activeChildUid || !childrenData[activeChildUid])) {
+      var savedChild = StateRestore ? StateRestore.load('parent').entity : null;
+      activeChildUid = (savedChild && childrenData[savedChild]) ? savedChild : uids[0];
+    }
     if ($('p-empty-state')) $('p-empty-state').classList.toggle('hidden', hasKids);
     if ($('p-link-card')) $('p-link-card').classList.toggle('hidden', hasKids && !linkCardManualOpen);
     if ($('btn-p-hide-link')) $('btn-p-hide-link').classList.toggle('hidden', !hasKids);
@@ -229,6 +232,7 @@
       pills.querySelectorAll('[data-pick-child]').forEach(function (b) {
         b.addEventListener('click', function () {
           activeChildUid = b.getAttribute('data-pick-child');
+          if (StateRestore) StateRestore.save('parent', { tab: activeTab, entity: activeChildUid });
           subscribeActiveChildCalendar();
           renderOverview();
           renderCalendar();

@@ -1203,6 +1203,7 @@
     var st = a.students.find(function (s) { return s.uid === uid; });
     if (!st) return;
     drawerStudentUid = uid;
+    try { sessionStorage.setItem(scopedTeacherKey('open_overlay'), JSON.stringify({ type: 'drawer', uid: uid })); } catch (e) {}
     $('t-drawer-backdrop').classList.remove('hidden');
     $('t-student-drawer').classList.remove('hidden');
 
@@ -1602,6 +1603,7 @@
   }
 
   function closeStudentDrawer() {
+    try { sessionStorage.removeItem(scopedTeacherKey('open_overlay')); } catch (e) {}
     $('t-drawer-backdrop').classList.add('hidden');
     $('t-student-drawer').classList.add('hidden');
     drawerStudentUid = null;
@@ -1715,6 +1717,7 @@
     if (chatUnsub) { try { chatUnsub(); } catch (e) {} chatUnsub = null; }
 
     $('t-modal-chat').classList.remove('hidden');
+    try { sessionStorage.setItem(scopedTeacherKey('open_overlay'), JSON.stringify({ type: 'chat', uid: st.uid })); } catch (e) {}
 
     function attachTeacherChatListener(thId) {
       if (!activeChatThread || activeChatThread.id !== thId) return;
@@ -2867,6 +2870,7 @@
       $('t-modal-chat').classList.add('hidden');
       if (chatUnsub) { try { chatUnsub(); } catch (e) {} chatUnsub = null; }
       activeChatThread = null;
+      try { sessionStorage.removeItem(scopedTeacherKey('open_overlay')); } catch (e) {}
     });
     if ($('t-chat-form')) {
       $('t-chat-form').addEventListener('submit', function (e) {
@@ -3021,6 +3025,16 @@
               }
               StateRestore.restoreScroll(st.scrollY);
             }
+            try {
+              var ovRaw = sessionStorage.getItem(scopedTeacherKey('open_overlay'));
+              var ov = ovRaw ? JSON.parse(ovRaw) : null;
+              if (ov && ov.uid) {
+                setTimeout(function () {
+                  if (ov.type === 'chat' && isCloudTeacherActive()) openTeacherChatForStudent(ov.uid);
+                  else if (ov.type === 'drawer') openStudentDrawer(ov.uid);
+                }, 160);
+              }
+            } catch (e) {}
             subscribeActiveClassRoster();
             subscribeClassCalendar();
             subscribeClassAssignmentsTeacher();
@@ -3040,6 +3054,16 @@
               }
               StateRestore.restoreScroll(st.scrollY);
             }
+            try {
+              var ovRaw = sessionStorage.getItem(scopedTeacherKey('open_overlay'));
+              var ov = ovRaw ? JSON.parse(ovRaw) : null;
+              if (ov && ov.uid) {
+                setTimeout(function () {
+                  if (ov.type === 'chat' && isCloudTeacherActive()) openTeacherChatForStudent(ov.uid);
+                  else if (ov.type === 'drawer') openStudentDrawer(ov.uid);
+                }, 160);
+              }
+            } catch (e) {}
             subscribeActiveClassRoster();
             subscribeClassCalendar();
             subscribeClassAssignmentsTeacher();

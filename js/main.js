@@ -1202,6 +1202,9 @@
     }
 
     currentScreen = screenId;
+    if (StateRestore && ['solo-hub', 'shop', 'avatar-studio', 'classroom-setup', 'teacher-hub'].indexOf(screenId) !== -1) {
+      StateRestore.save('game', { entity: screenId });
+    }
     document.querySelectorAll('.screen').forEach(function (sec) {
       sec.classList.toggle('active', sec.id === 'screen-' + screenId);
     });
@@ -4509,6 +4512,12 @@
     if (StateRestore) {
       StateRestore.bindScrollTracking('game');
       const savedV = StateRestore.load('game');
+      const restorableScreens = ['solo-hub', 'shop', 'avatar-studio', 'classroom-setup', 'teacher-hub'];
+      if (savedV.entity && restorableScreens.indexOf(savedV.entity) !== -1 && savedV.entity !== currentScreen) {
+        if (savedV.entity !== 'classroom-setup' || (activeAppSession && activeAppSession.mode === 'classroom')) {
+          showScreen(savedV.entity);
+        }
+      }
       if (savedV.tab && ['play', 'stats', 'mastery', 'community'].indexOf(savedV.tab) !== -1 && currentScreen === 'solo-hub') {
         switchSoloView(savedV.tab);
       }
