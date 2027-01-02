@@ -141,7 +141,13 @@
       hasParent: Boolean(s.hasParent),
       parentCount: Number(s.parentCount || 0),
       primaryParentUid: s.primaryParentUid || null,
-      primaryParentName: s.primaryParentName || ''
+      primaryParentName: s.primaryParentName || '',
+      lastCompScore: s.lastCompScore !== undefined && s.lastCompScore !== null ? Number(s.lastCompScore) : null,
+      lastCompDate: s.lastCompDate || null,
+      lastCompAccuracy: s.lastCompAccuracy !== undefined && s.lastCompAccuracy !== null ? Number(s.lastCompAccuracy) : null,
+      lastCompAvgSpeedSec: s.lastCompAvgSpeedSec !== undefined && s.lastCompAvgSpeedSec !== null ? Number(s.lastCompAvgSpeedSec) : null,
+      compCount: Number(s.compCount || 0),
+      compTotalScore: Number(s.compTotalScore || 0)
     };
   }
 

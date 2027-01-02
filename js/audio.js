@@ -131,13 +131,29 @@
       const vl = v && v.lang ? v.lang.toLowerCase().replace('_', '-') : '';
       return vl === prefix || vl.indexOf(prefix + '-') === 0;
     });
+    if (match) return match;
+    // 4. Last-resort check by Arabic voice name when voice.lang is empty/omitted (never match en-*)
+    if (prefix === 'ar') {
+      match = voices.find(function (v) {
+        const vl = v && v.lang ? v.lang.toLowerCase() : '';
+        const vn = v && v.name ? v.name.toLowerCase() : '';
+        return (!vl || vl.indexOf('ar') === 0) && (vn.indexOf('arabic') !== -1 || vn.indexOf('العربية') !== -1);
+      });
+    }
     return match || null;
+  }
+
+  function playGentleTtsChime() {
+    try {
+      playTone(587.33, 0, 0.08, 'sine', 0.08, 783.99);
+    } catch (e) {}
   }
 
   function fallbackWebSpeech(spokenText, myToken) {
     try {
       if (!global.speechSynthesis || typeof global.SpeechSynthesisUtterance === 'undefined') {
         emitSpeaking(false);
+        playGentleTtsChime();
         return;
       }
       const langTag = getSpeechLangTag();
@@ -149,7 +165,17 @@
         // CRITICAL: Never let a browser read Arabic (or any non-English text) with an English voice!
         if (!matchedVoice && langPrefix !== 'en') {
           emitSpeaking(false);
+          playGentleTtsChime();
           return;
+        }
+        // Double-check matched voice is genuinely not English when UI expects non-English speech
+        if (matchedVoice && langPrefix !== 'en') {
+          const mvLang = String(matchedVoice.lang || '').toLowerCase();
+          if (mvLang && mvLang.indexOf(langPrefix) !== 0) {
+            emitSpeaking(false);
+            playGentleTtsChime();
+            return;
+          }
         }
         try {
           global.speechSynthesis.cancel();
@@ -177,6 +203,17 @@
       if (myToken === speechToken) emitSpeaking(false);
     }
   }
+
+  // Pre-warm voices list early so Chrome populates Arabic/foreign voices before first equation
+  try {
+    if (global.speechSynthesis) {
+      readVoices();
+      if (typeof global.speechSynthesis.addEventListener === 'function') {
+        voicesListenerBound = true;
+        global.speechSynthesis.addEventListener('voiceschanged', function () { readVoices(); });
+      }
+    }
+  } catch (e) {}
 
   function stopSpeech() {
     speechToken += 1;

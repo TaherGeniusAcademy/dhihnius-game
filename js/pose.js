@@ -516,7 +516,10 @@
         else if (rLegUp && !lLegUp) zone = 'bottom-right';
         else if (lLegUp && !rLegUp) zone = 'bottom-left';
         else if (rightArmUp && leftArmUp) zone = rWrist.y < lWrist.y ? 'top-right' : 'top-left';
-        else if (rLegUp && lLegUp) zone = (rKnee.y < lKnee.y) ? 'bottom-right' : 'bottom-left';
+        else if (rLegUp && lLegUp) {
+          if (rKnee && lKnee) zone = (rKnee.y < lKnee.y) ? 'bottom-right' : 'bottom-left';
+          else if (rAnk && lAnk) zone = (rAnk.y < lAnk.y) ? 'bottom-right' : 'bottom-left';
+        }
 
         if (this.requireNeutral) {
           if (!zone) {

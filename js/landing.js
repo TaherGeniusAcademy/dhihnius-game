@@ -104,7 +104,9 @@
     });
     var badge = $('auth-role-badge');
     if (badge) {
-      badge.textContent = selectedRole === 'teacher' ? I18n.t('role_entry_teacher') : (selectedRole === 'parent' ? I18n.t('role_badge_parent') : I18n.t('role_entry_student'));
+      var badgeKey = selectedRole === 'teacher' ? 'role_entry_teacher' : (selectedRole === 'parent' ? 'role_badge_parent' : 'role_entry_student');
+      badge.setAttribute('data-i18n', badgeKey);
+      badge.textContent = I18n.t(badgeKey);
     }
     var cloudOnlyRole = (selectedRole === 'teacher' || selectedRole === 'parent');
     var segWrap = $('auth-seg-toggle-wrap');
@@ -745,6 +747,7 @@
 
     // Re-render dynamic elements whenever language changes
     I18n.onChange(function () {
+      syncRoleButtons();
       renderThemeMenu();
       renderLocalProfiles();
       renderVisitedCountries();

@@ -1379,7 +1379,11 @@
 
   function finishClassroomEarlyToLeaderboard() {
     if (currentSession && currentSession.mode === 'classroom') {
-      Classroom.recordTurnScore(currentSession.score);
+      Classroom.recordTurnScore(currentSession.score, {
+        correct: currentSession.correct || 0,
+        wrong: currentSession.wrong || 0,
+        totalTimeMs: currentSession.totalResponseMs || 0
+      });
       pauseActiveSession();
       currentSession = null;
     }
@@ -2180,12 +2184,20 @@
 
     // Persistent Camera Stream: reuses warm stream if already granted!
     if (isFit) {
+      clearCamCalibration();
+      if ($('fit-cam-error-box')) $('fit-cam-error-box').classList.add('hidden');
+      if ($('fit-posture-warn')) $('fit-posture-warn').classList.add('hidden');
       PoseTracker.start({
         fitnessMode: true,
         calibrationMode: true,
         videoEl: $('fit-pose-video'),
         canvasEl: $('fit-pose-canvas'),
         onStatus: function (txt) { if ($('fit-status-pill')) $('fit-status-pill').textContent = txt; },
+        onBodyDetected: function (detected) {
+          if (PoseTracker.calibrationMode && $('fit-status-pill')) {
+            $('fit-status-pill').textContent = detected ? tr('fit_calib_msg') : tr('cam_status_stand');
+          }
+        },
         onPostureHint: function (hint) { if ($('fit-posture-warn')) $('fit-posture-warn').classList.toggle('hidden', hint !== 'step_back'); },
         onLimbPose: function (p) { if (activeStage && activeStage.setLimbPose) activeStage.setLimbPose(p); },
         onProgress: function (zone, prog) {
@@ -2206,12 +2218,20 @@
           handleAnswerSelection(currentSession.currentProblem.options[idx], idx);
         },
         onError: function (msg) {
-          if ($('fit-status-pill')) $('fit-status-pill').textContent = msg;
+          if ($('fit-status-pill')) $('fit-status-pill').textContent = tr('cam_unavailable');
+          if ($('fit-cam-error-text')) $('fit-cam-error-text').textContent = msg;
+          if ($('fit-cam-error-box')) $('fit-cam-error-box').classList.remove('hidden');
         }
       });
       if ($('fit-status-pill')) $('fit-status-pill').textContent = tr('fit_calib_msg');
-      setTimeout(function () {
-        if (PoseTracker.setCalibrationMode) PoseTracker.setCalibrationMode(false);
+      camCalibrationTimer = setTimeout(function () {
+        if (!currentSession || currentScreen !== 'play') {
+          clearCamCalibration();
+          return;
+        }
+        clearCamCalibration();
+        Sound.start();
+        if ($('fit-status-pill')) $('fit-status-pill').textContent = tr('cam_status_ready');
         beginQuestionLoop();
       }, 2200);
     } else if (isCam) {
@@ -2812,16 +2832,7 @@
     if ($('lb-saved-class-badge')) $('lb-saved-class-badge').classList.remove('hidden');
     if ($('btn-lb-save-class')) $('btn-lb-save-class').classList.add('hidden');
 
-    const fbUser = (global.firebase && global.firebase.auth && global.firebase.auth().currentUser) || null;
-    const canCloudSave = Boolean(
-      originMode === 'solo-cloud' &&
-      originUid &&
-      classId && classId !== 'local' &&
-      global.firebase && global.firebase.firestore &&
-      fbUser && fbUser.uid === originUid
-    );
-
-    if (canCloudSave) {
+    function flushCompetitionToCloud() {
       try {
         const db = global.firebase.firestore();
         const fv = global.firebase.firestore.FieldValue;
@@ -2859,6 +2870,32 @@
         console.error('[COMP SAVE] Firestore exception:', e);
         showToast(tr('t_comp_save_err'), 'error');
       }
+    }
+
+    const fbUser = (global.firebase && global.firebase.auth && global.firebase.auth().currentUser) || null;
+    const isCloudClassTarget = Boolean(
+      originMode === 'solo-cloud' &&
+      originUid &&
+      classId && classId !== 'local' &&
+      global.firebase && global.firebase.firestore
+    );
+
+    if (isCloudClassTarget && fbUser && fbUser.uid === originUid) {
+      flushCompetitionToCloud();
+    } else if (isCloudClassTarget && global.firebase && global.firebase.auth) {
+      // Wait briefly for Firebase Auth restoration so rapid finishes never drop cloud scores
+      let flushed = false;
+      const unsubOnce = global.firebase.auth().onAuthStateChanged(function (u) {
+        if (flushed) return;
+        flushed = true;
+        try { if (typeof unsubOnce === 'function') unsubOnce(); } catch (e) {}
+        if (u && u.uid === originUid) {
+          flushCompetitionToCloud();
+        } else {
+          console.warn('[COMP SAVE] Auth user missing or mismatch for cloud save:', u && u.uid, 'expected:', originUid);
+          showToast(tr('t_comp_save_err'), 'error');
+        }
+      });
     } else {
       showToast(tr('t_comp_saved_count', { n: rankings.length }), 'success');
     }
@@ -3385,6 +3422,19 @@
         handleAnswerSelection(currentSession.currentProblem.options[idx], idx);
       });
     });
+    if ($('btn-fit-fallback-mouse')) {
+      $('btn-fit-fallback-mouse').addEventListener('click', function () {
+        if (!currentSession) return;
+        clearCamCalibration();
+        PoseTracker.releaseCamera();
+        currentSession.controlMode = 'mouse';
+        if ($('arena-fitness')) $('arena-fitness').classList.add('hidden');
+        $('arena-mouse').classList.remove('hidden');
+        mountStage('play-stage-mount-mouse');
+        displayNextProblem();
+        showToast(tr('cam_fallback_btn'), 'success');
+      });
+    }
     // Parent Praise Badge Claim (+10 bonus coins!) — delegated + double-click locked + confetti!
     function spawnPraiseConfetti(anchorEl) {
       const rect = anchorEl ? anchorEl.getBoundingClientRect() : { left: global.innerWidth / 2, top: global.innerHeight / 3, width: 0, height: 0 };

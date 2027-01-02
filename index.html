@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest.json" />
   <meta name="google-site-verification" content="l6g_9hQH4zBJBvdZRJwbw-WvHDHel8wqNh0QQuNWmAM" />
   <title>ذِهْنيوس | Dhihnius — عبقريتك في حركتك! | أكاديمية العبقري</title>
   <link rel="icon" type="image/png" href="assets/genius-academy-logo.png" />
@@ -143,7 +145,7 @@
           <!-- STEP 2: Role-Specific Sign-In Panel (Hidden until role chosen!) -->
           <div id="auth-step-login" class="auth-step hidden" style="display:flex; flex-direction:column; gap:12px;">
             <div class="step2-role-bar">
-              <span id="auth-role-badge" class="step2-role-badge">دخول التلميذ 🧑‍🎓</span>
+              <span id="auth-role-badge" class="step2-role-badge" data-i18n="role_entry_student">دخول التلميذ 🧑‍🎓</span>
               <button type="button" id="btn-change-role" class="step2-change-btn" data-i18n="role_change_btn">← تغيير الدور</button>
             </div>
 
@@ -168,9 +170,9 @@
               </div>
             </div>
 
-            <!-- Cloud Tab Panel (Firebase-ready) -->
+            <!-- Cloud Tab Panel -->
             <div id="panel-cloud" class="auth-inset-panel">
-              <div class="inset-title" data-i18n="cloud_panel_title">☁️ حساب سحابي (Firebase-ready)</div>
+              <div class="inset-title" data-i18n="cloud_panel_title">☁️ حساب سحابي</div>
 
               <button type="button" id="btn-cloud-google" class="google-btn">
               <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
@@ -507,11 +509,18 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js" defer></script>
 
   <!-- Only lightweight i18n, vault, TTL guard, auth, and landing scripts (NO Three.js / MediaPipe!) -->
-  <script src="js/i18n.js?v=20261231j" defer></script>
-  <script src="js/i18n_v2.js?v=20261231n" defer></script>
+  <script src="js/i18n.js?v=20270102a" defer></script>
+  <script src="js/i18n_v2.js?v=20270102a" defer></script>
   <script src="js/dns_vault.js?v=20261231e" defer></script>
   <script src="js/cloud_ttl_guard.js?v=20261231e" defer></script>
   <script src="js/auth.js?v=20261231h" defer></script>
-  <script src="js/landing.js?v=20261231n" defer></script>
+  <script src="js/landing.js?v=20270102a" defer></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function () {});
+      });
+    }
+  </script>
 </body>
 </html>

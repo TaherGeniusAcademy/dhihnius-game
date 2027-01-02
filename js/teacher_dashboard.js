@@ -887,8 +887,11 @@
       var weakTxt = st.weakestTable ? ('×' + st.weakestTable.table + ' (' + st.weakestTable.accuracy + '%)') : (st.weakestOp ? tr('op_short_' + st.weakestOp.op) : '—');
       var trend = st.growthDelta >= 0 ? ('↑ +' + st.growthDelta + '%') : ('↓ ' + st.growthDelta + '%');
       var initial = st.name.slice(0, 1);
+      var compChip = (st.lastCompScore !== null && st.lastCompScore !== undefined)
+        ? (' <span class="t-badge amber" title="' + esc((st.lastCompDate || '') + (st.compCount > 1 ? (' • ×' + st.compCount) : '')) + '">🏆 ' + st.lastCompScore + '</span>')
+        : '';
       return '<tr>' +
-        '<td class="name-col" data-label="' + esc(tr('t_col_student')) + '"><span class="t-stu-cell" data-open-stu="' + esc(st.uid) + '"><span class="t-stu-dot" style="background:' + esc(st.avatarColor) + '">' + esc(initial) + '</span><span>' + esc(st.name) + '</span></span></td>' +
+        '<td class="name-col" data-label="' + esc(tr('t_col_student')) + '"><span class="t-stu-cell" data-open-stu="' + esc(st.uid) + '"><span class="t-stu-dot" style="background:' + esc(st.avatarColor) + '">' + esc(initial) + '</span><span>' + esc(st.name) + compChip + '</span></span></td>' +
         '<td data-label="' + esc(tr('t_col_type')) + '"><span class="t-badge ' + (st.accountType === 'cloud' ? 'blue' : '') + '">' + (st.accountType === 'cloud' ? '☁️' : '💾') + '</span></td>' +
         '<td data-label="' + esc(tr('t_col_acc')) + '"><span class="t-badge ' + accCls + '">' + st.accuracy + '%</span></td>' +
         '<td data-label="' + esc(tr('t_col_speed')) + '">' + st.avgSpeedSec + 's</td>' +
@@ -1202,7 +1205,8 @@
     $('t-student-drawer').classList.remove('hidden');
 
     $('drw-name').textContent = st.name;
-    $('drw-meta').textContent = tr('t_quad_' + st.quadrant) + ' • 🪙 ' + st.coins + ' • 🔥 ' + st.streak + ' • ' + st.accuracy + '% • ' + st.avgSpeedSec + 's';
+    var drwComp = (st.lastCompScore !== null && st.lastCompScore !== undefined) ? (' • 🏆 ' + st.lastCompScore + (st.compCount > 1 ? (' (×' + st.compCount + ')') : '')) : '';
+    $('drw-meta').textContent = tr('t_quad_' + st.quadrant) + ' • 🪙 ' + st.coins + ' • 🔥 ' + st.streak + ' • ' + st.accuracy + '% • ' + st.avgSpeedSec + 's' + drwComp;
     var weakLabel = st.weakestTable ? ('×' + st.weakestTable.table) : tr('op_name_mul');
     $('drw-diagnosis').textContent = tr('t_diag_' + st.quadrant, { weak: weakLabel });
     if ($('drw-parent-row')) $('drw-parent-row').innerHTML = parentBadgeHtml(st);
