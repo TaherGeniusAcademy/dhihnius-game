@@ -1710,7 +1710,57 @@
       });
     });
 
-    // Ensure thread metadata doc exists & reset unreadForTeacher
+    var boxEl = $('t-chat-messages');
+    if (boxEl) boxEl.innerHTML = '<small style="color:var(--t-muted);text-align:center;margin:auto;">⏳ …</small>';
+    if (chatUnsub) { try { chatUnsub(); } catch (e) {} chatUnsub = null; }
+
+    $('t-modal-chat').classList.remove('hidden');
+
+    function attachTeacherChatListener(thId) {
+      if (!activeChatThread || activeChatThread.id !== thId) return;
+      if (chatUnsub) { try { chatUnsub(); } catch (e) {} chatUnsub = null; }
+      chatUnsub = db.collection('teacher_parent_threads').doc(thId).collection('messages')
+        .orderBy('createdAt', 'asc')
+        .onSnapshot(function (snap) {
+          var box = $('t-chat-messages');
+          if (!box || !activeChatThread || activeChatThread.id !== thId) return;
+          if (!snap || snap.empty) {
+            box.innerHTML = '<small style="color:var(--t-muted);text-align:center;margin:auto;">' + esc(tr('msg_empty')) + '</small>';
+            return;
+          }
+          var myUid = session && session.uid;
+          var Emoji = global.DhihniusEmoji;
+          box.innerHTML = snap.docs.map(function (d) {
+            var m = d.data() || {};
+            var mine = m.senderRole === 'teacher';
+            var dt = m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+            var rxHtml = (Emoji && Emoji.renderReactionsHtml) ? Emoji.renderReactionsHtml(d.id, m.reactions, myUid) : '';
+            return '<div class="tp-bubble ' + (mine ? 'mine' : 'other') + '">' +
+              '<span>' + esc(m.text || '') + '</span><small>' + esc(mine ? tr('msg_role_teacher') : tr('msg_role_parent')) + (dt ? (' • ' + dt) : '') + '</small>' + rxHtml + '</div>';
+          }).join('');
+          box.querySelectorAll('[data-rx-msg]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var mid = btn.getAttribute('data-rx-msg');
+              var em = btn.getAttribute('data-rx-em');
+              if (!mid || !em || !isCloudTeacherActive() || !myUid) return;
+              var rxPath = {};
+              rxPath['reactions.' + myUid] = em;
+              db.collection('teacher_parent_threads').doc(thId).collection('messages').doc(mid)
+                .update(rxPath).catch(function (err) { console.warn('[MSG REACTION] teacher err:', err); });
+            });
+          });
+          box.scrollTop = box.scrollHeight;
+        }, function (err) {
+          console.warn('[MSG SNAPSHOT] teacher err:', err);
+          var box = $('t-chat-messages');
+          if (box && !box.querySelector('.tp-bubble')) {
+            box.innerHTML = '<small style="color:var(--t-muted);text-align:center;margin:auto;">' + esc(tr('msg_empty')) + '</small>';
+          }
+        });
+    }
+
+    // CRITICAL: Ensure thread metadata doc EXISTS on Firestore BEFORE subscribing to /messages!
+    // Otherwise Firestore rules get(thread).data.teacherUid fails with permission-denied and kills onSnapshot permanently.
     db.collection('teacher_parent_threads').doc(threadId).set({
       classId: cls.id,
       studentUid: st.uid,
@@ -1720,43 +1770,12 @@
       parentUid: st.primaryParentUid,
       parentName: activeChatThread.parentName,
       unreadForTeacher: 0
-    }, { merge: true }).catch(function () {});
-
-    if (chatUnsub) { try { chatUnsub(); } catch (e) {} chatUnsub = null; }
-    chatUnsub = db.collection('teacher_parent_threads').doc(threadId).collection('messages')
-      .orderBy('createdAt', 'asc')
-      .onSnapshot(function (snap) {
-        var box = $('t-chat-messages');
-        if (!box) return;
-        if (!snap || snap.empty) {
-          box.innerHTML = '<small style="color:var(--t-muted);text-align:center;margin:auto;">' + esc(tr('msg_empty')) + '</small>';
-          return;
-        }
-        var myUid = session && session.uid;
-        var Emoji = global.DhihniusEmoji;
-        box.innerHTML = snap.docs.map(function (d) {
-          var m = d.data() || {};
-          var mine = m.senderRole === 'teacher';
-          var dt = m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-          var rxHtml = (Emoji && Emoji.renderReactionsHtml) ? Emoji.renderReactionsHtml(d.id, m.reactions, myUid) : '';
-          return '<div class="tp-bubble ' + (mine ? 'mine' : 'other') + '">' +
-            '<span>' + esc(m.text || '') + '</span><small>' + esc(mine ? tr('msg_role_teacher') : tr('msg_role_parent')) + (dt ? (' • ' + dt) : '') + '</small>' + rxHtml + '</div>';
-        }).join('');
-        box.querySelectorAll('[data-rx-msg]').forEach(function (btn) {
-          btn.addEventListener('click', function () {
-            var mid = btn.getAttribute('data-rx-msg');
-            var em = btn.getAttribute('data-rx-em');
-            if (!mid || !em || !isCloudTeacherActive() || !myUid) return;
-            var rxPath = {};
-            rxPath['reactions.' + myUid] = em;
-            db.collection('teacher_parent_threads').doc(threadId).collection('messages').doc(mid)
-              .update(rxPath).catch(function (err) { console.warn('[MSG REACTION] teacher err:', err); });
-          });
-        });
-        box.scrollTop = box.scrollHeight;
-      }, function (err) { console.warn('[MSG SNAPSHOT] teacher err:', err); });
-
-    $('t-modal-chat').classList.remove('hidden');
+    }, { merge: true }).then(function () {
+      attachTeacherChatListener(threadId);
+    }).catch(function (err) {
+      console.warn('[MSG THREAD INIT] teacher err:', err);
+      attachTeacherChatListener(threadId);
+    });
   }
 
   function sendTeacherChatMessage(text) {
@@ -1765,27 +1784,50 @@
     var db = getDb();
     var FV = global.firebase.firestore.FieldValue;
     if (!db) return;
-    var thRef = db.collection('teacher_parent_threads').doc(activeChatThread.id);
-    thRef.collection('messages').add({
-      senderRole: 'teacher',
-      text: clean.slice(0, 400),
-      reactions: {},
-      createdAt: Date.now(),
-      read: false
-    }).then(function () {
-      return thRef.set({
-        classId: activeChatThread.classId,
-        studentUid: activeChatThread.studentUid,
-        studentName: activeChatThread.studentName,
-        teacherUid: session.uid,
-        teacherName: session.displayName || 'Teacher',
-        parentUid: activeChatThread.parentUid,
-        parentName: activeChatThread.parentName,
-        lastMessage: clean.slice(0, 120),
-        unreadForParent: FV.increment(1),
-        updatedAt: Date.now()
-      }, { merge: true });
-    }).catch(function (err) { logSyncError('sendTeacherChat', err); });
+    var thSnap = activeChatThread;
+    var thRef = db.collection('teacher_parent_threads').doc(thSnap.id);
+    var nowMs = Date.now();
+
+    // Optimistic UI render so sent message appears INSTANTLY (0ms lag!)
+    var box = $('t-chat-messages');
+    if (box) {
+      var emptyNote = box.querySelector('small:only-child');
+      if (emptyNote && !box.querySelector('.tp-bubble')) box.innerHTML = '';
+      var optEl = document.createElement('div');
+      optEl.className = 'tp-bubble mine';
+      optEl.setAttribute('data-pending-msg', String(nowMs));
+      var dtStr = new Date(nowMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      optEl.innerHTML = '<span>' + esc(clean.slice(0, 400)) + '</span><small>' + esc(tr('msg_role_teacher')) + ' • ' + dtStr + '</small>';
+      box.appendChild(optEl);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    // Ensure thread doc exists FIRST, then write message & update metadata
+    thRef.set({
+      classId: thSnap.classId,
+      studentUid: thSnap.studentUid,
+      studentName: thSnap.studentName,
+      teacherUid: session.uid,
+      teacherName: session.displayName || 'Teacher',
+      parentUid: thSnap.parentUid,
+      parentName: thSnap.parentName,
+      lastMessage: clean.slice(0, 120),
+      unreadForParent: FV.increment(1),
+      updatedAt: nowMs
+    }, { merge: true }).then(function () {
+      return thRef.collection('messages').add({
+        senderRole: 'teacher',
+        text: clean.slice(0, 400),
+        reactions: {},
+        createdAt: nowMs,
+        read: false
+      });
+    }).catch(function (err) {
+      logSyncError('sendTeacherChat', err);
+      toast(tr('msg_err_send'), 'error');
+      var pending = box && box.querySelector('[data-pending-msg="' + nowMs + '"]');
+      if (pending) pending.remove();
+    });
   }
 
   /* ---------------- Smart Weekly / Monthly Calendar ---------------- */

@@ -588,22 +588,41 @@
     var db = global.firebase && global.firebase.firestore ? global.firebase.firestore() : null;
     var FV = global.firebase.firestore.FieldValue;
     if (!db) return;
-    var thRef = db.collection('teacher_parent_threads').doc(activeThreadId);
-    thRef.collection('messages').add({
-      senderRole: 'parent',
-      text: clean.slice(0, 400),
-      reactions: {},
-      createdAt: Date.now(),
-      read: false
-    }).then(function () {
-      return thRef.set({
-        lastMessage: clean.slice(0, 120),
-        unreadForTeacher: FV.increment(1),
-        updatedAt: Date.now()
-      }, { merge: true });
+    var thId = activeThreadId;
+    var thRef = db.collection('teacher_parent_threads').doc(thId);
+    var nowMs = Date.now();
+
+    // Optimistic UI render so sent message appears INSTANTLY (0ms lag!)
+    var box = $('p-chat-messages');
+    if (box) {
+      var emptyNote = box.querySelector('small:only-child');
+      if (emptyNote && !box.querySelector('.tp-bubble')) box.innerHTML = '';
+      var optEl = document.createElement('div');
+      optEl.className = 'tp-bubble mine';
+      optEl.setAttribute('data-pending-msg', String(nowMs));
+      var dtStr = new Date(nowMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      optEl.innerHTML = '<span>' + esc(clean.slice(0, 400)) + '</span><small>' + esc(tr('msg_role_parent')) + ' • ' + dtStr + '</small>';
+      box.appendChild(optEl);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    thRef.set({
+      lastMessage: clean.slice(0, 120),
+      unreadForTeacher: FV.increment(1),
+      updatedAt: nowMs
+    }, { merge: true }).then(function () {
+      return thRef.collection('messages').add({
+        senderRole: 'parent',
+        text: clean.slice(0, 400),
+        reactions: {},
+        createdAt: nowMs,
+        read: false
+      });
     }).catch(function (err) {
       console.error('[MSG SEND] parent err:', err);
       toast(tr('msg_err_send'), 'error');
+      var pending = box && box.querySelector('[data-pending-msg="' + nowMs + '"]');
+      if (pending) pending.remove();
     });
   }
 
