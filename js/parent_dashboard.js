@@ -284,6 +284,18 @@
       } else noteBox.classList.add('hidden');
     }
 
+    var latestMsgPill = $('p-latest-msg-pill');
+    var latestMsgTxt = $('p-latest-msg-text');
+    if (latestMsgPill && latestMsgTxt) {
+      var childThread = threadsList.find(function (t) { return t.studentUid === activeChildUid && t.lastMessage; }) || threadsList.find(function (t) { return t.lastMessage; });
+      if (childThread && childThread.lastMessage) {
+        latestMsgTxt.textContent = tr('qd_latest_msg_lbl') + ' ' + childThread.lastMessage;
+        latestMsgPill.classList.remove('hidden');
+      } else {
+        latestMsgPill.classList.add('hidden');
+      }
+    }
+
     // 5-Min challenge links
     var chUrl = buildChallengeUrl(info);
     if ($('btn-p-ch5-launch')) $('btn-p-ch5-launch').href = chUrl;
@@ -492,6 +504,7 @@
           bdg.classList.toggle('hidden', totalUnread === 0);
         }
         renderThreadsList();
+        renderOverview();
         if (!activeThreadId && list.length) selectThread(list[0].id);
       }, function () {});
     unsubs.push(tu);
@@ -854,6 +867,18 @@
       });
     }
     if ($('btn-p-settings')) $('btn-p-settings').addEventListener('click', function () { openParentSettingsModal(false); });
+    if ($('btn-p-quick-praise')) $('btn-p-quick-praise').addEventListener('click', function () {
+      switchTab('overview');
+      setTimeout(function () {
+        var box = document.querySelector('.p-praise-grid');
+        if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 90);
+    });
+    if ($('btn-p-open-latest-msg')) $('btn-p-open-latest-msg').addEventListener('click', function () {
+      switchTab('messages');
+      var th = threadsList.find(function (t) { return t.studentUid === activeChildUid; }) || threadsList[0];
+      if (th) selectThread(th.id);
+    });
     if ($('btn-p-manage-children')) $('btn-p-manage-children').addEventListener('click', function () { openParentSettingsModal(true); });
     if ($('btn-p-close-settings')) $('btn-p-close-settings').addEventListener('click', function () { $('p-modal-settings').classList.add('hidden'); });
     if ($('p-modal-settings')) $('p-modal-settings').addEventListener('click', function (e) { if (e.target === $('p-modal-settings')) $('p-modal-settings').classList.add('hidden'); });

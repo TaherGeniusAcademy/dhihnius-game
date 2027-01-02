@@ -893,7 +893,7 @@
         ? (' <span class="t-badge amber" title="' + esc((st.lastCompDate || '') + (st.compCount > 1 ? (' • ×' + st.compCount) : '')) + '">🏆 ' + st.lastCompScore + '</span>')
         : '';
       return '<tr>' +
-        '<td class="name-col" data-label="' + esc(tr('t_col_student')) + '"><span class="t-stu-cell" data-open-stu="' + esc(st.uid) + '"><span class="t-stu-dot" style="background:' + esc(st.avatarColor) + '">' + esc(initial) + '</span><span>' + esc(st.name) + compChip + '</span></span></td>' +
+        '<td class="name-col" data-label="' + esc(tr('t_col_student')) + '"><span class="t-stu-cell" data-open-stu="' + esc(st.uid) + '"><span class="t-stu-dot" style="background:' + esc(st.avatarColor) + '">' + esc(initial) + '</span><span>' + esc(st.name) + compChip + '</span></span>' + (String(st.uid || '').indexOf('demo_') !== 0 ? (' <button type="button" class="t-inline-edit-btn" data-inline-rename-stu="' + esc(st.uid) + '" title="Rename">✏️</button>') : '') + '</td>' +
         '<td data-label="' + esc(tr('t_col_type')) + '"><span class="t-badge ' + (st.accountType === 'cloud' ? 'blue' : '') + '">' + (st.accountType === 'cloud' ? '☁️' : '💾') + '</span></td>' +
         '<td data-label="' + esc(tr('t_col_acc')) + '"><span class="t-badge ' + accCls + '">' + st.accuracy + '%</span></td>' +
         '<td data-label="' + esc(tr('t_col_speed')) + '">' + st.avgSpeedSec + 's</td>' +
@@ -1965,6 +1965,7 @@
 
   function switchTab(tabId) {
     activeTab = tabId;
+    try { localStorage.setItem(scopedTeacherKey('teacher_active_tab'), tabId); } catch (e) {}
     if (StateRestore) StateRestore.save('teacher', { tab: tabId, entity: activeClassId });
     document.querySelectorAll('.t-tab-btn').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-t-tab') === tabId); });
     document.querySelectorAll('.t-view').forEach(function (v) { v.classList.toggle('active', v.id === 't-view-' + tabId); });
@@ -1975,6 +1976,51 @@
   function wireEvents() {
     document.querySelectorAll('.t-tab-btn').forEach(function (b) {
       b.addEventListener('click', function () { switchTab(b.getAttribute('data-t-tab')); });
+    });
+    if ($('btn-t-quick-add-stu')) $('btn-t-quick-add-stu').addEventListener('click', function () {
+      if ($('t-modal-add-stu')) $('t-modal-add-stu').classList.remove('hidden');
+      setTimeout(function () { if ($('t-add-stu-name')) $('t-add-stu-name').focus(); }, 60);
+    });
+    if ($('btn-t-quick-assign')) $('btn-t-quick-assign').addEventListener('click', function () {
+      switchTab('missions');
+      setTimeout(function () {
+        var inp = document.querySelector('#t-view-missions input[type="text"], #t-mission-title');
+        if (inp) inp.focus();
+      }, 120);
+    });
+    if ($('btn-t-inline-rename-cls')) $('btn-t-inline-rename-cls').addEventListener('click', function () {
+      var cls = getActiveClass();
+      var sel = $('t-class-select');
+      if (!cls || !sel) return;
+      var inp = document.createElement('input');
+      inp.type = 'text';
+      inp.className = 't-inline-input';
+      inp.maxLength = 40;
+      inp.value = cls.name || '';
+      sel.classList.add('hidden');
+      sel.parentElement.insertBefore(inp, sel);
+      inp.focus();
+      inp.select();
+      var done = false;
+      function finish() {
+        if (done) return;
+        done = true;
+        var nextNm = inp.value.trim();
+        inp.remove();
+        sel.classList.remove('hidden');
+        if (nextNm && nextNm !== cls.name) {
+          cls.name = nextNm;
+          saveLocalClasses();
+          syncClassToCloud(cls);
+          renderAll();
+          toast('✅ ' + nextNm, 'success');
+        }
+      }
+      inp.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); finish(); }
+        else if (ev.key === 'Escape') { done = true; inp.remove(); sel.classList.remove('hidden'); }
+      });
+      inp.addEventListener('blur', finish);
     });
     $('btn-kpi-support').addEventListener('click', function () {
       rosterFilter = 'support';
@@ -2150,6 +2196,45 @@
       }
       var openEl = e.target.closest('[data-open-stu]');
       if (openEl) { openStudentDrawer(openEl.getAttribute('data-open-stu')); return; }
+      var inRenEl = e.target.closest('[data-inline-rename-stu]');
+      if (inRenEl) {
+        e.stopPropagation();
+        var rUid = inRenEl.getAttribute('data-inline-rename-stu');
+        var clsR = getActiveClass();
+        var targetStu = clsR && (clsR.students || []).find(function (s) { return s.uid === rUid; });
+        if (!targetStu) return;
+        var inp = document.createElement('input');
+        inp.type = 'text';
+        inp.className = 't-inline-input';
+        inp.maxLength = 40;
+        inp.value = targetStu.name || '';
+        var parentTd = inRenEl.parentElement;
+        if (!parentTd) return;
+        parentTd.innerHTML = '';
+        parentTd.appendChild(inp);
+        inp.focus();
+        inp.select();
+        var doneRen = false;
+        function commitInlineStuName() {
+          if (doneRen) return;
+          doneRen = true;
+          var nextName = inp.value.trim();
+          if (nextName && nextName !== targetStu.name) {
+            targetStu.name = nextName;
+            targetStu.updatedAt = Date.now();
+            saveLocalClasses();
+            syncStudentToCloud(clsR.id, targetStu);
+            toast(tr('t_stu_renamed_ok') !== 't_stu_renamed_ok' ? tr('t_stu_renamed_ok') : '✅', 'success');
+          }
+          renderAll();
+        }
+        inp.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter') { ev.preventDefault(); commitInlineStuName(); }
+          else if (ev.key === 'Escape') { doneRen = true; renderAll(); }
+        });
+        inp.addEventListener('blur', commitInlineStuName);
+        return;
+      }
       var linkEl = e.target.closest('[data-link-cloud]');
       if (linkEl) { openLinkCloudModal(linkEl.getAttribute('data-link-cloud')); return; }
       var msgEl = e.target.closest('[data-msg-parent]');
@@ -2802,6 +2887,14 @@
     activeClassId = classes[0] ? classes[0].id : null;
     // Default for real accounts is ALWAYS hidden (false) — NEVER auto-re-enable sample demo data!
     try { demoMode = localStorage.getItem(getDemoKey()) === '1'; } catch (e) { demoMode = false; }
+    // Restore remembered active tab cleanly so refresh keeps teacher in place
+    try {
+      var savedTab = localStorage.getItem(scopedTeacherKey('teacher_active_tab'));
+      if (savedTab && ['overview', 'heatmap', 'roster', 'missions', 'calendar', 'data'].indexOf(savedTab) !== -1) {
+        activeTab = savedTab;
+        switchTab(savedTab);
+      }
+    } catch (e) {}
     function cleanupTeacherListeners() {
       if (rosterUnsub) { try { rosterUnsub(); } catch (e) {} rosterUnsub = null; }
       if (calUnsub) { try { calUnsub(); } catch (e) {} calUnsub = null; }

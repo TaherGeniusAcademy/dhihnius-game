@@ -2765,6 +2765,19 @@
       btnSecondary.onclick = function () { Sound.click(); showScreen('solo-hub'); };
     }
 
+    const rqs = $('res-quick-switch');
+    if (rqs) {
+      const showRqs = finishedSession.mode === 'solo';
+      rqs.classList.toggle('hidden', !showRqs);
+      if (showRqs) {
+        rqs.querySelectorAll('[data-rqs-ctrl]').forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-rqs-ctrl') === soloConfig.control);
+        });
+        if ($('res-qs-table')) $('res-qs-table').value = String(soloConfig.subOption || 'all');
+        if ($('btn-res-qs-mute')) $('btn-res-qs-mute').textContent = Sound.isMuted() ? '🔇' : '🔊';
+      }
+    }
+
     currentSession = null;
     showScreen('turn-result');
   }
@@ -3954,6 +3967,31 @@
     });
 
     $('solo-table-select').addEventListener('change', function (e) { Sound.click(); soloConfig.subOption = e.target.value; });
+    document.querySelectorAll('#res-quick-switch [data-rqs-ctrl]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const ctrl = btn.getAttribute('data-rqs-ctrl');
+        soloConfig.control = ctrl;
+        if (ctrl === 'camera' || ctrl === 'fitness') PoseTracker.ensureCameraReady({});
+        document.querySelectorAll('#res-quick-switch [data-rqs-ctrl]').forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-rqs-ctrl') === ctrl);
+        });
+        Sound.click();
+      });
+    });
+    if ($('res-qs-table')) {
+      $('res-qs-table').addEventListener('change', function (e) {
+        soloConfig.subOption = e.target.value;
+        if ($('solo-table-select')) $('solo-table-select').value = e.target.value;
+        Sound.click();
+      });
+    }
+    if ($('btn-res-qs-mute')) {
+      $('btn-res-qs-mute').addEventListener('click', function () {
+        Sound.toggleMute();
+        $('btn-res-qs-mute').textContent = Sound.isMuted() ? '🔇' : '🔊';
+        syncHeader();
+      });
+    }
 
     $('solo-untimed-toggle').addEventListener('change', function (e) {
       Sound.click();
