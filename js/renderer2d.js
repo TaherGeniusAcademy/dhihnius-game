@@ -23,8 +23,9 @@
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     let config = global.MulAcademy.Shop.getDefaultConfig();
-    let state = 'idle'; // 'idle' | 'dance' | 'angry'
+    let state = 'idle'; // 'idle' | 'dance' | 'angry' | 'thinking'
     let stateTimer = 0;
+    let liveLimbPose = null;
     let loopDanceId = null;
     let activeDanceId = 'happy-hop';
     let clock = 0;
@@ -1011,10 +1012,23 @@
         ty = -Math.abs(b) * 7;
         sx = 1 + b * 0.03;
         sy = 1 - b * 0.03;
+        if (liveLimbPose) {
+          leftArm = -0.25 - (liveLimbPose.leftArm || 0) * 2.15;
+          rightArm = 0.25 + (liveLimbPose.rightArm || 0) * 2.15;
+          legSwing = ((liveLimbPose.rightLeg || 0) - (liveLimbPose.leftLeg || 0)) * 0.55;
+          rot = (liveLimbPose.torsoLean || 0) * 0.22 + (liveLimbPose.headTilt || 0) * 0.14;
+          tx = (liveLimbPose.torsoLean || 0) * 18;
+        }
       } else if (state === 'dance') {
         const dp = computeDancePose(activeDanceId, clock);
         tx = dp.tx; ty = dp.ty; sx = dp.sx; sy = dp.sy; rot = dp.rot;
         leftArm = dp.lArm; rightArm = dp.rArm; legSwing = dp.leg; flipSpin = dp.flip; flame = dp.flame;
+      } else if (state === 'thinking') {
+        tx = Math.sin(clock * 4.5) * 6;
+        rot = Math.sin(clock * 3.8) * 0.11;
+        ty = -Math.abs(Math.sin(clock * 3.8)) * 8;
+        leftArm = -0.5 + Math.sin(clock * 5) * 0.14;
+        rightArm = 1.65 + Math.sin(clock * 5) * 0.12;
       } else if (state === 'angry') {
         tx = Math.sin(clock * 46) * 10;
         rot = Math.sin(clock * 38) * 0.09;
@@ -1449,6 +1463,13 @@
         notifyAngle();
       },
       getAngleLabel: getAngleLabel,
+      setLimbPose: function (pose) {
+        liveLimbPose = pose || null;
+      },
+      playThinking: function () {
+        loopDanceId = null;
+        state = 'thinking'; stateTimer = 1.35;
+      },
       playDance: function (overrideDanceId) {
         activeDanceId = overrideDanceId || (config.dance && config.dance.id) || 'happy-hop';
         state = 'dance'; stateTimer = 1.65;

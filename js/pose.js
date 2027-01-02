@@ -16,7 +16,7 @@
   'use strict';
 
   const HOLD_DURATION_MS = 250; // 0.25s confirmation ring (classic 2-hand)
-  const FITNESS_HOLD_MS = 380;  // 0.38s intentional dwell (4-limb anti-accidental trigger)
+  const FITNESS_HOLD_MS = 350;  // 0.35s intentional dwell (4-limb anti-accidental trigger)
   const RAISE_THRESHOLD = 0.045;
   const MIN_VISIBILITY = 0.4;
   const LOWER_BODY_MIN_VIS = 0.45;
@@ -451,14 +451,57 @@
       this.lastBodyDetected = bodyVisible;
       if (this.callbacks.onBodyDetected) this.callbacks.onBodyDetected(bodyVisible);
 
-      // Drive live avatar full-body mirroring (arms + legs)
+      // Drive live avatar full-body mirroring (screen-space mirrored arms + legs + torsoLean + headTilt!)
       if (this.callbacks.onLimbPose) {
         const lHip = lms[23], rHip = lms[24], lKnee = lms[25], rKnee = lms[26], lAnk = lms[27], rAnk = lms[28];
-        const lArmUp = lWrist && lShoulder ? Math.max(0, Math.min(1, (lShoulder.y - lWrist.y + 0.05) / 0.25)) : 0;
-        const rArmUp = rWrist && rShoulder ? Math.max(0, Math.min(1, (rShoulder.y - rWrist.y + 0.05) / 0.25)) : 0;
-        const lLegUp = (lKnee && lHip && lAnk && rAnk) ? Math.max(0, Math.min(1, ((rAnk.y - lAnk.y) - 0.02) / 0.14)) : 0;
-        const rLegUp = (rKnee && rHip && lAnk && rAnk) ? Math.max(0, Math.min(1, ((lAnk.y - rAnk.y) - 0.02) / 0.14)) : 0;
-        this.callbacks.onLimbPose({ leftArm: lArmUp, rightArm: rArmUp, leftLeg: lLegUp, rightLeg: rLegUp });
+        const lEar = lms[7], rEar = lms[8];
+        const shCenterX = (lShoulder && rShoulder)
+          ? (((1 - lShoulder.x) + (1 - rShoulder.x)) / 2)
+          : (lShoulder ? (1 - lShoulder.x) : (rShoulder ? (1 - rShoulder.x) : 0.5));
+        const hipCenterX = (lHip && rHip)
+          ? (((1 - lHip.x) + (1 - rHip.x)) / 2)
+          : shCenterX;
+
+        // Map raised arm values strictly by mirrored screen-space side (left < shCenterX, right >= shCenterX)
+        let screenLArm = 0, screenRArm = 0;
+        [[lWrist, lShoulder], [rWrist, rShoulder]].forEach(function (pair) {
+          const w = pair[0], sh = pair[1];
+          if (!w || !sh || (w.visibility || 0) < 0.25) return;
+          const up = Math.max(0, Math.min(1, (sh.y - w.y + 0.05) / 0.25));
+          const sx = 1 - w.x;
+          if (sx < shCenterX) screenLArm = Math.max(screenLArm, up);
+          else screenRArm = Math.max(screenRArm, up);
+        });
+
+        // Map raised leg values strictly by mirrored screen-space side
+        let screenLLeg = 0, screenRLeg = 0;
+        if (lAnk && rAnk) {
+          const baseAnkY = Math.max(lAnk.y, rAnk.y);
+          [lAnk, rAnk].forEach(function (a) {
+            if ((a.visibility || 0) < 0.35) return;
+            const up = Math.max(0, Math.min(1, ((baseAnkY - a.y) - 0.02) / 0.14));
+            const sx = 1 - a.x;
+            if (sx < hipCenterX) screenLLeg = Math.max(screenLLeg, up);
+            else screenRLeg = Math.max(screenRLeg, up);
+          });
+        }
+
+        const torsoLean = Math.max(-1, Math.min(1, (shCenterX - hipCenterX) * 4.5));
+        let headTilt = 0;
+        if (lEar && rEar && (lEar.visibility || 0) > 0.3 && (rEar.visibility || 0) > 0.3) {
+          const leftEar = ((1 - lEar.x) < (1 - rEar.x)) ? lEar : rEar;
+          const rightEar = (leftEar === lEar) ? rEar : lEar;
+          headTilt = Math.max(-1, Math.min(1, (rightEar.y - leftEar.y) * 5.0));
+        }
+
+        this.callbacks.onLimbPose({
+          leftArm: screenLArm,
+          rightArm: screenRArm,
+          leftLeg: screenLLeg,
+          rightLeg: screenRLeg,
+          torsoLean: torsoLean,
+          headTilt: headTilt
+        });
       }
 
       // During 5-second calibration countdown, capture standing neutral baseline for Fitness Coach Mode!
@@ -499,26 +542,55 @@
         const armThresh = Math.max(0.04, bodyH * 0.1);
         const legThresh = Math.max(0.055, bodyH * 0.11);
 
-        const rightArmUp = rWrist && rShoulder && (rWrist.visibility || 0) >= MIN_VISIBILITY && (rWrist.y < rShoulder.y - armThresh);
-        const leftArmUp = lWrist && lShoulder && (lWrist.visibility || 0) >= MIN_VISIBILITY && (lWrist.y < lShoulder.y - armThresh);
+        // STRICT VIEWER-MIRRORED SCREEN-SPACE MAPPING (matches CSS scaleX(-1) video!):
+        // screenX = 1 - lm.x  ->  LEFT side < centerX, RIGHT side >= centerX
+        const shCenterX = (lShoulder && rShoulder)
+          ? (((1 - lShoulder.x) + (1 - rShoulder.x)) / 2)
+          : (lShoulder ? (1 - lShoulder.x) : (rShoulder ? (1 - rShoulder.x) : 0.5));
+        const hipCenterX = (lHip && rHip)
+          ? (((1 - lHip.x) + (1 - rHip.x)) / 2)
+          : shCenterX;
 
-        const rightAnkLift = (rAnk && lAnk && (rAnk.visibility || 0) >= LOWER_BODY_MIN_VIS && (lAnk.y - rAnk.y > legThresh));
-        const leftAnkLift = (rAnk && lAnk && (lAnk.visibility || 0) >= LOWER_BODY_MIN_VIS && (rAnk.y - lAnk.y > legThresh));
-        const rightKneeLift = (base && rKnee && (rKnee.visibility || 0) >= LOWER_BODY_MIN_VIS && (base.kneeY - rKnee.y > legThresh * 0.85));
-        const leftKneeLift = (base && lKnee && (lKnee.visibility || 0) >= LOWER_BODY_MIN_VIS && (base.kneeY - lKnee.y > legThresh * 0.85));
+        const raisedArms = [];
+        [[lWrist, lShoulder], [rWrist, rShoulder]].forEach(function (pair) {
+          const w = pair[0], sh = pair[1];
+          if (!w || !sh || (w.visibility || 0) < MIN_VISIBILITY || (sh.visibility || 0) < MIN_VISIBILITY) return;
+          const lift = (sh.y - w.y) - armThresh;
+          if (lift > 0) {
+            const screenX = 1 - w.x;
+            raisedArms.push({ zone: screenX >= shCenterX ? 'top-right' : 'top-left', lift: lift });
+          }
+        });
 
-        const rLegUp = rightAnkLift || rightKneeLift;
-        const lLegUp = leftAnkLift || leftKneeLift;
+        const raisedLegs = [];
+        if (lAnk && rAnk && (lAnk.visibility || 0) >= LOWER_BODY_MIN_VIS && (rAnk.visibility || 0) >= LOWER_BODY_MIN_VIS) {
+          const groundY = Math.max(lAnk.y, rAnk.y);
+          [lAnk, rAnk].forEach(function (a) {
+            const lift = (groundY - a.y) - legThresh;
+            if (lift > 0) {
+              const screenX = 1 - a.x;
+              raisedLegs.push({ zone: screenX >= hipCenterX ? 'bottom-right' : 'bottom-left', lift: lift });
+            }
+          });
+        }
+        if (base) {
+          [lKnee, rKnee].forEach(function (k) {
+            if (!k || (k.visibility || 0) < LOWER_BODY_MIN_VIS) return;
+            const lift = (base.kneeY - k.y) - (legThresh * 0.85);
+            if (lift > 0) {
+              const screenX = 1 - k.x;
+              raisedLegs.push({ zone: screenX >= hipCenterX ? 'bottom-right' : 'bottom-left', lift: lift });
+            }
+          });
+        }
 
         let zone = null;
-        if (rightArmUp && !leftArmUp) zone = 'top-right';
-        else if (leftArmUp && !rightArmUp) zone = 'top-left';
-        else if (rLegUp && !lLegUp) zone = 'bottom-right';
-        else if (lLegUp && !rLegUp) zone = 'bottom-left';
-        else if (rightArmUp && leftArmUp) zone = rWrist.y < lWrist.y ? 'top-right' : 'top-left';
-        else if (rLegUp && lLegUp) {
-          if (rKnee && lKnee) zone = (rKnee.y < lKnee.y) ? 'bottom-right' : 'bottom-left';
-          else if (rAnk && lAnk) zone = (rAnk.y < lAnk.y) ? 'bottom-right' : 'bottom-left';
+        if (raisedArms.length > 0) {
+          raisedArms.sort(function (a, b) { return b.lift - a.lift; });
+          zone = raisedArms[0].zone;
+        } else if (raisedLegs.length > 0) {
+          raisedLegs.sort(function (a, b) { return b.lift - a.lift; });
+          zone = raisedLegs[0].zone;
         }
 
         if (this.requireNeutral) {

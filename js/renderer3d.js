@@ -920,6 +920,14 @@
             bg.rotation.y = Math.sin(p * 0.9) * 0.5;
             refs.leftArm.rotation.z = -2.25; refs.rightArm.rotation.z = 2.25;
           }
+        } else if (state === 'thinking') {
+          bg.position.x = Math.sin(clock * 4.5) * 0.1;
+          bg.position.y = 0.16 + Math.abs(Math.sin(clock * 3.8)) * 0.12;
+          bg.rotation.z = Math.sin(clock * 3.8) * 0.12;
+          if (refs.headGroup) refs.headGroup.rotation.z = Math.sin(clock * 4.2) * 0.18;
+          refs.leftArm.rotation.z = -0.5 + Math.sin(clock * 5) * 0.12;
+          refs.rightArm.rotation.z = 1.75 + Math.sin(clock * 5) * 0.1;
+          angryLight.intensity = 0;
         } else if (state === 'angry') {
           bg.position.x = Math.sin(clock * 46) * 0.2;
           bg.rotation.z = Math.sin(clock * 38) * 0.12;
@@ -942,12 +950,21 @@
         cf.vy -= 6.5 * dt; cf.mesh.rotation.x += dt * 7; cf.mesh.rotation.y += dt * 5;
       }
 
-      // Live Fitness Coach full-body mirroring override (only when active)
+      // Live full-body mirroring override (arms + legs + torsoLean + headTilt)
       if (liveLimbPose && state === 'idle' && refs.leftArm && refs.rightArm && refs.leftLeg && refs.rightLeg) {
         refs.leftArm.rotation.z = -0.15 - (liveLimbPose.leftArm || 0) * 2.1;
         refs.rightArm.rotation.z = 0.15 + (liveLimbPose.rightArm || 0) * 2.1;
         refs.leftLeg.rotation.x = -(liveLimbPose.leftLeg || 0) * 1.1;
         refs.rightLeg.rotation.x = -(liveLimbPose.rightLeg || 0) * 1.1;
+        if (bg) {
+          bg.rotation.z = (liveLimbPose.torsoLean || 0) * 0.22;
+          bg.position.x = (liveLimbPose.torsoLean || 0) * 0.28;
+        }
+        if (refs.headGroup) {
+          refs.headGroup.rotation.z = (liveLimbPose.headTilt || 0) * 0.28;
+        }
+      } else if (refs.headGroup && state !== 'thinking') {
+        refs.headGroup.rotation.z = 0;
       }
 
       if (autoSpin) {
@@ -1008,6 +1025,13 @@
         } else {
           state = 'idle';
         }
+      },
+      playThinking: function () {
+        loopDanceId = null;
+        state = 'thinking'; stateTimer = 1.35;
+        if (refs.brows) refs.brows.visible = false;
+        if (refs.eyeMat) refs.eyeMat.color.setHex(refs.baseEyeColor);
+        angryLight.intensity = 0;
       },
       playAngry: function () {
         loopDanceId = null;

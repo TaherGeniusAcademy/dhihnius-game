@@ -577,6 +577,60 @@
   let currentProblemShownAt = 0;
   let dailyCountdownInterval = null;
   let camCalibrationTimer = null;
+  let clsNextTimer = null;
+  let clsMotIdx = 0;
+
+  function clearClsNextCountdown() {
+    if (clsNextTimer) {
+      clearTimeout(clsNextTimer);
+      clsNextTimer = null;
+    }
+    const ov = $('cls-next-countdown-overlay');
+    if (ov) ov.classList.add('hidden');
+  }
+
+  function runClassroomNextCountdown(onDone) {
+    clearClsNextCountdown();
+    const ov = $('cls-next-countdown-overlay');
+    const numEl = $('cls-next-cd-num');
+    const msgEl = $('cls-next-cd-msg');
+    if (!ov || !numEl || !msgEl) {
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+    const motKeys = ['cls_mot_1', 'cls_mot_2', 'cls_mot_3', 'cls_mot_4'];
+    msgEl.textContent = tr(motKeys[clsMotIdx % motKeys.length]);
+    clsMotIdx += 1;
+    ov.classList.remove('hidden');
+
+    let step = 3;
+    function tick() {
+      if (!currentSession || !currentSession.running || currentScreen !== 'play') {
+        clearClsNextCountdown();
+        return;
+      }
+      if (step > 0) {
+        numEl.textContent = String(step);
+        numEl.classList.remove('pop-cd');
+        void numEl.offsetWidth;
+        numEl.classList.add('pop-cd');
+        Sound.countdownBeep();
+        step -= 1;
+        clsNextTimer = setTimeout(tick, 820);
+      } else {
+        numEl.textContent = tr('cls_mot_go');
+        numEl.classList.remove('pop-cd');
+        void numEl.offsetWidth;
+        numEl.classList.add('pop-cd');
+        Sound.countdownGo();
+        clsNextTimer = setTimeout(function () {
+          clearClsNextCountdown();
+          if (typeof onDone === 'function') onDone();
+        }, 420);
+      }
+    }
+    tick();
+  }
 
   function clearCamCalibration() {
     if (camCalibrationTimer) {
@@ -2131,7 +2185,7 @@
       }
       if (!currentSession.untimed) {
         currentSession.timerId = setInterval(function () {
-          if (!currentSession || !currentSession.running) return;
+          if (!currentSession || !currentSession.running || currentSession.timerPaused) return;
           currentSession.remaining = Math.max(0, currentSession.remaining - 1);
           updateTimerUI();
           if (currentSession.remaining > 0 && currentSession.remaining <= 5) Sound.tick();
@@ -2215,6 +2269,12 @@
           else fitReps.legs += 1;
           const totalR = fitReps.hands + fitReps.legs;
           if ($('fit-reps-pill')) $('fit-reps-pill').textContent = '💪 ' + totalR + ' (' + fitReps.hands + '/' + fitReps.legs + ')';
+          const lockedCard = $('fit-card-' + zone);
+          if (lockedCard) {
+            lockedCard.classList.remove('fit-locked-pop');
+            void lockedCard.offsetWidth;
+            lockedCard.classList.add('fit-locked-pop');
+          }
           handleAnswerSelection(currentSession.currentProblem.options[idx], idx);
         },
         onError: function (msg) {
@@ -2242,6 +2302,7 @@
         canvasEl: $('pose-overlay-canvas'),
         onStatus: function (txt) { $('pose-status-pill').textContent = txt; },
         onBodyDetected: function (detected) { updateCalibBodyPill(detected); },
+        onLimbPose: function (p) { if (activeStage && activeStage.setLimbPose) activeStage.setLimbPose(p); },
         onProgress: function (side, progress) { updateCamRing(side, progress); },
         onSelect: function (side) {
           if (!currentSession || !currentSession.running || currentSession.locked) return;
@@ -2346,6 +2407,8 @@
     }
 
     currentSession.locked = false;
+    currentSession.timerPaused = false;
+    if ($('hud-timer-pill')) $('hud-timer-pill').classList.remove('paused');
     currentProblemShownAt = performance.now();
     syncInGameBoostersUI();
 
@@ -2413,6 +2476,9 @@
   function handleAnswerSelection(chosenValue, chosenIndex) {
     if (!currentSession || !currentSession.running || currentSession.locked) return;
     Sound.stopSpeech();
+    // Freeze question timer the exact millisecond an answer is submitted / correction begins!
+    currentSession.timerPaused = true;
+    if ($('hud-timer-pill')) $('hud-timer-pill').classList.add('paused');
     const responseTimeMs = currentProblemShownAt ? Math.max(250, Math.round(performance.now() - currentProblemShownAt)) : 2500;
     const answeredProb = currentSession.currentProblem;
     const result = GameEngine.evaluateAnswer(currentSession, chosenValue);
@@ -2516,6 +2582,7 @@
       }
 
       if (activeStage) activeStage.playDance(chosenDanceId);
+      if (currentSession.mode === 'classroom' && activeStage && activeStage.playBurst) activeStage.playBurst();
       if (result.newlyMastered.length > 0) {
         Sound.mastery();
         showToast(tr('mastery_toast', { tables: result.newlyMastered.join(tr('join_and')) }), 'gold');
@@ -2524,17 +2591,33 @@
       // Wrong answer: HUGE high-contrast equation banner + Mental Math Fact-Family Bridge!
       Sound.wrong(); flashScreen('flash-red');
       if (result.penaltyApplied) triggerTimerBadge(tr('badge_minus_sec'), true);
-      showCharacterBubble(tr('bubble_try_again'), 'bad');
-      if (activeStage) activeStage.playAngry();
+      if (currentSession.mode === 'classroom') {
+        showCharacterBubble(tr('cls_thinking_bubble'), 'good');
+        if (activeStage && activeStage.playThinking) activeStage.playThinking();
+        else if (activeStage) activeStage.playAngry();
+      } else {
+        showCharacterBubble(tr('bubble_try_again'), 'bad');
+        if (activeStage) activeStage.playAngry();
+      }
       showHugeEquation(result.equationFull, result.bridgeHint);
     }
 
     clearTimeout(nextProblemTimeout);
-    const delayMs = result.isCorrect ? 720 : (result.bridgeHint ? 2050 : 1650);
+    const delayMs = result.isCorrect ? 780 : (result.bridgeHint ? 2050 : 1650);
     nextProblemTimeout = setTimeout(function () {
       if (!currentSession || !currentSession.running) return;
-      if (dailyCompletedNow || result.timeExpired || (!currentSession.untimed && currentSession.remaining <= 0)) endActiveSession();
-      else displayNextProblem();
+      if (dailyCompletedNow || result.timeExpired || (!currentSession.untimed && currentSession.remaining <= 0)) {
+        endActiveSession();
+      } else if (currentSession.mode === 'classroom') {
+        hideHugeEquation();
+        runClassroomNextCountdown(function () {
+          if (!currentSession || !currentSession.running) return;
+          if (!currentSession.untimed && currentSession.remaining <= 0) endActiveSession();
+          else displayNextProblem();
+        });
+      } else {
+        displayNextProblem();
+      }
     }, delayMs);
   }
 
@@ -2543,14 +2626,17 @@
     clearTimeout(nextProblemTimeout);
     clearTimeout(feedbackTimeout);
     clearCamCalibration();
+    clearClsNextCountdown();
     hideHugeEquation();
     Sound.stopSpeech();
     if (VoiceAnswer) VoiceAnswer.stop();
     if (activeStage && activeStage.setLimbPose) activeStage.setLimbPose(null);
     if (currentSession) {
       currentSession.running = false;
+      currentSession.timerPaused = false;
       if (currentSession.timerId) { clearInterval(currentSession.timerId); currentSession.timerId = null; }
     }
+    if ($('hud-timer-pill')) $('hud-timer-pill').classList.remove('paused');
     PoseTracker.pauseDetection();
   }
 

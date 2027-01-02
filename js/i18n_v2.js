@@ -110,7 +110,14 @@
       seraidi_tag_1: 'جبال الإيدوغ',
       seraidi_tag_2: 'إطلالة على البحر',
       seraidi_tag_3: 'غابات الفلين',
-      seraidi_tag_4: 'حي إيدوغ'
+      seraidi_tag_4: 'حي إيدوغ',
+
+      cls_mot_1: 'رائع يا بطل! استعد للسؤال القادم!',
+      cls_mot_2: 'تركيز مذهل! واصل التألق!',
+      cls_mot_3: 'خطوة ممتازة نحو القمة!',
+      cls_mot_4: 'هيا يا عبقري، أنت تستطيع!',
+      cls_mot_go: '🚀 انطلق!',
+      cls_thinking_bubble: 'قريب جداً! فكّر مجدداً 💡'
     },
     en: {
       role_card_parent_title: 'I am a Parent',
@@ -211,7 +218,14 @@
       seraidi_tag_1: 'Edough Mountains',
       seraidi_tag_2: 'Sea View',
       seraidi_tag_3: 'Cork Oak Forests',
-      seraidi_tag_4: 'Edough District'
+      seraidi_tag_4: 'Edough District',
+
+      cls_mot_1: 'Awesome champion! Get ready for the next question!',
+      cls_mot_2: 'Amazing focus! Keep shining!',
+      cls_mot_3: 'Great step toward the top!',
+      cls_mot_4: 'Go genius, you can do it!',
+      cls_mot_go: '🚀 GO!',
+      cls_thinking_bubble: 'Almost there! Keep thinking 💡'
     },
     fr: {
       role_card_parent_title: 'Je suis parent',
@@ -312,7 +326,14 @@
       seraidi_tag_1: 'Monts de l’Edough',
       seraidi_tag_2: 'Vue sur la mer',
       seraidi_tag_3: 'Forêts de chênes-lièges',
-      seraidi_tag_4: 'Quartier Edough'
+      seraidi_tag_4: 'Quartier Edough',
+
+      cls_mot_1: 'Bravo champion ! Prêt pour la question suivante !',
+      cls_mot_2: 'Concentration incroyable ! Continue de briller !',
+      cls_mot_3: 'Un super pas vers le sommet !',
+      cls_mot_4: 'Allez génie, tu peux le faire !',
+      cls_mot_go: '🚀 C’EST PARTI !',
+      cls_thinking_bubble: 'Tout près ! Essaie encore 💡'
     },
     de: {
       role_card_parent_title: 'Ich bin Elternteil',
@@ -413,7 +434,14 @@
       seraidi_tag_1: 'Edough-Gebirge',
       seraidi_tag_2: 'Meerblick',
       seraidi_tag_3: 'Korkeichenwälder',
-      seraidi_tag_4: 'Edough-Viertel'
+      seraidi_tag_4: 'Edough-Viertel',
+
+      cls_mot_1: 'Super Champion! Bereit für die nächste Frage!',
+      cls_mot_2: 'Starke Konzentration! Weiter so!',
+      cls_mot_3: 'Ein toller Schritt nach oben!',
+      cls_mot_4: 'Los Genie, du schaffst das!',
+      cls_mot_go: '🚀 LOS!',
+      cls_thinking_bubble: 'Fast richtig! Weiter denken 💡'
     },
     ja: {
       role_card_parent_title: '保護者です',
@@ -514,7 +542,14 @@
       seraidi_tag_1: 'エドゥグ山脈',
       seraidi_tag_2: '海の眺望',
       seraidi_tag_3: 'コルクガシの森',
-      seraidi_tag_4: 'エドゥグ地区'
+      seraidi_tag_4: 'エドゥグ地区',
+
+      cls_mot_1: 'すごいぞチャンピオン！次の問題に備えよう！',
+      cls_mot_2: 'すばらしい集中力！そのまま輝こう！',
+      cls_mot_3: '頂点へのいい一歩だ！',
+      cls_mot_4: 'いけ天才、きみならできる！',
+      cls_mot_go: '🚀 スタート！',
+      cls_thinking_bubble: 'おしい！もう少しで正解 💡'
     },
     zh: {
       role_card_parent_title: '我是家长',
@@ -615,7 +650,14 @@
       seraidi_tag_1: '埃杜格山脉',
       seraidi_tag_2: '海景视野',
       seraidi_tag_3: '栓皮栎森林',
-      seraidi_tag_4: '埃杜格街区'
+      seraidi_tag_4: '埃杜格街区',
+
+      cls_mot_1: '太棒了小冠军！准备下一题！',
+      cls_mot_2: '专注力超强！继续闪耀！',
+      cls_mot_3: '离巅峰又近了一步！',
+      cls_mot_4: '加油小天才，你一定行！',
+      cls_mot_go: '🚀 开始！',
+      cls_thinking_bubble: '差一点就对了！再想想 💡'
     },
     tr: {
       role_card_parent_title: 'Ben Veliyim',
@@ -716,7 +758,14 @@
       seraidi_tag_1: 'Edough Dağları',
       seraidi_tag_2: 'Deniz Manzarası',
       seraidi_tag_3: 'Mantar Meşesi Ormanları',
-      seraidi_tag_4: 'Edough Mahallesi'
+      seraidi_tag_4: 'Edough Mahallesi',
+
+      cls_mot_1: 'Harika şampiyon! Sıradaki soruya hazırlan!',
+      cls_mot_2: 'Müthiş odak! Parlamaya devam et!',
+      cls_mot_3: 'Zirveye harika bir adım!',
+      cls_mot_4: 'Haydi dahi, başarabilirsin!',
+      cls_mot_go: '🚀 BAŞLA!',
+      cls_thinking_bubble: 'Çok yaklaştın! Tekrar düşün 💡'
     }
   });
 
