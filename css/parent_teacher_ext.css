@@ -325,6 +325,25 @@
   border-end-start-radius: 4px;
 }
 .tp-bubble small { font-size: 0.68rem; opacity: 0.78; font-weight: 700; }
+.tp-bubble-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tp-msg-del-btn {
+  border: none;
+  background: transparent;
+  color: inherit;
+  opacity: 0.55;
+  cursor: pointer;
+  font-size: 0.74rem;
+  padding: 1px 5px;
+  border-radius: 6px;
+  transition: opacity 0.14s ease, background 0.14s ease;
+}
+.tp-msg-del-btn:hover { opacity: 1; background: rgba(239, 68, 68, 0.18); }
+.tp-msg-del-btn.confirming {
+  opacity: 1;
+  background: #ef4444;
+  color: #fff;
+  font-weight: 900;
+}
 .tp-tpl-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .tp-tpl-chip {
   padding: 5px 10px;

@@ -1736,8 +1736,39 @@
             var dt = m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
             var rxHtml = (Emoji && Emoji.renderReactionsHtml) ? Emoji.renderReactionsHtml(d.id, m.reactions, myUid) : '';
             return '<div class="tp-bubble ' + (mine ? 'mine' : 'other') + '">' +
-              '<span>' + esc(m.text || '') + '</span><small>' + esc(mine ? tr('msg_role_teacher') : tr('msg_role_parent')) + (dt ? (' • ' + dt) : '') + '</small>' + rxHtml + '</div>';
+              '<span>' + esc(m.text || '') + '</span>' +
+              '<div class="tp-bubble-meta"><small>' + esc(mine ? tr('msg_role_teacher') : tr('msg_role_parent')) + (dt ? (' • ' + dt) : '') + '</small>' +
+              '<button type="button" class="tp-msg-del-btn" data-del-t-msg="' + esc(d.id) + '" title="' + esc(tr('msg_del_tip')) + '" aria-label="' + esc(tr('msg_del_tip')) + '">🗑️</button></div>' +
+              rxHtml + '</div>';
           }).join('');
+          box.querySelectorAll('[data-del-t-msg]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var mid = btn.getAttribute('data-del-t-msg');
+              if (!mid || !isCloudTeacherActive()) return;
+              openTConfirm({
+                icon: '🗑️',
+                title: tr('msg_del_confirm_title'),
+                message: tr('msg_del_confirm_msg'),
+                itemName: '',
+                confirmLabel: tr('cfm_del_confirm'),
+                onConfirm: function () {
+                  db.collection('teacher_parent_threads').doc(thId).collection('messages').doc(mid).delete()
+                    .then(function () {
+                      toast(tr('msg_deleted_ok'), 'success');
+                      return db.collection('teacher_parent_threads').doc(thId).collection('messages').orderBy('createdAt', 'desc').limit(1).get();
+                    })
+                    .then(function (latestSnap) {
+                      var lastTxt = (latestSnap && !latestSnap.empty) ? String((latestSnap.docs[0].data() || {}).text || '').slice(0, 120) : '';
+                      return db.collection('teacher_parent_threads').doc(thId).set({ lastMessage: lastTxt }, { merge: true });
+                    })
+                    .catch(function (err) {
+                      console.error('[MSG DELETE] teacher err:', err);
+                      toast(tr('msg_del_err'), 'error');
+                    });
+                }
+              });
+            });
+          });
           box.querySelectorAll('[data-rx-msg]').forEach(function (btn) {
             btn.addEventListener('click', function () {
               var mid = btn.getAttribute('data-rx-msg');

@@ -565,8 +565,43 @@
           var dt = m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
           var rxHtml = (Emoji && Emoji.renderReactionsHtml) ? Emoji.renderReactionsHtml(d.id, m.reactions, myUid) : '';
           return '<div class="tp-bubble ' + (mine ? 'mine' : 'other') + '">' +
-            '<span>' + esc(m.text || '') + '</span><small>' + esc(mine ? tr('msg_role_parent') : tr('msg_role_teacher')) + (dt ? (' • ' + dt) : '') + '</small>' + rxHtml + '</div>';
+            '<span>' + esc(m.text || '') + '</span>' +
+            '<div class="tp-bubble-meta"><small>' + esc(mine ? tr('msg_role_parent') : tr('msg_role_teacher')) + (dt ? (' • ' + dt) : '') + '</small>' +
+            (mine ? ('<button type="button" class="tp-msg-del-btn" data-del-p-msg="' + esc(d.id) + '" title="' + esc(tr('msg_del_tip')) + '" aria-label="' + esc(tr('msg_del_tip')) + '">🗑️</button>') : '') +
+            '</div>' + rxHtml + '</div>';
         }).join('');
+        box.querySelectorAll('[data-del-p-msg]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var mid = btn.getAttribute('data-del-p-msg');
+            if (!mid || !isCloudReady()) return;
+            // Two-tap inline confirmation (zero browser confirm()!)
+            if (!btn.classList.contains('confirming')) {
+              btn.classList.add('confirming');
+              btn.textContent = '✓';
+              setTimeout(function () {
+                if (btn.isConnected) { btn.classList.remove('confirming'); btn.textContent = '🗑️'; }
+              }, 3000);
+              return;
+            }
+            btn.disabled = true;
+            db.collection('teacher_parent_threads').doc(threadId).collection('messages').doc(mid).delete()
+              .then(function () {
+                toast(tr('msg_deleted_ok'), 'success');
+                return db.collection('teacher_parent_threads').doc(threadId).collection('messages').orderBy('createdAt', 'desc').limit(1).get();
+              })
+              .then(function (latestSnap) {
+                var lastTxt = (latestSnap && !latestSnap.empty) ? String((latestSnap.docs[0].data() || {}).text || '').slice(0, 120) : '';
+                return db.collection('teacher_parent_threads').doc(threadId).set({ lastMessage: lastTxt }, { merge: true });
+              })
+              .catch(function (err) {
+                console.error('[MSG DELETE] parent err:', err);
+                toast(tr('msg_del_err'), 'error');
+                btn.disabled = false;
+                btn.classList.remove('confirming');
+                btn.textContent = '🗑️';
+              });
+          });
+        });
         box.querySelectorAll('[data-rx-msg]').forEach(function (btn) {
           btn.addEventListener('click', function () {
             var mid = btn.getAttribute('data-rx-msg');

@@ -160,7 +160,13 @@
       qd_res_quick_lbl: 'تغيير سريع للوضع أو الجدول قبل الإعادة:',
       qd_latest_msg_lbl: '💬 آخر رسالة من الأستاذ:',
       qd_open_chat: 'فتح المحادثة',
-      qd_quick_ctrl_tip: 'تحكم سريع (لغة • مظهر • صوت)'
+      qd_quick_ctrl_tip: 'تحكم سريع (لغة • مظهر • صوت)',
+
+      msg_del_tip: 'حذف الرسالة',
+      msg_del_confirm_title: 'حذف الرسالة؟',
+      msg_del_confirm_msg: 'هل أنت متأكد من حذف هذه الرسالة نهائياً؟',
+      msg_deleted_ok: '🗑️ تم حذف الرسالة بنجاح.',
+      msg_del_err: '⚠️ تعذّر حذف الرسالة — تأكد من نشر قواعد Firestore المحدّثة.'
     },
     en: {
       role_card_parent_title: 'I am a Parent',
@@ -311,7 +317,13 @@
       qd_res_quick_lbl: 'Quick-switch mode or table before replaying:',
       qd_latest_msg_lbl: '💬 Latest teacher message:',
       qd_open_chat: 'Open chat',
-      qd_quick_ctrl_tip: 'Quick Controls (Language • Theme • Sound)'
+      qd_quick_ctrl_tip: 'Quick Controls (Language • Theme • Sound)',
+
+      msg_del_tip: 'Delete message',
+      msg_del_confirm_title: 'Delete message?',
+      msg_del_confirm_msg: 'Are you sure you want to permanently delete this message?',
+      msg_deleted_ok: '🗑️ Message deleted.',
+      msg_del_err: '⚠️ Could not delete message — make sure updated Firestore rules are published.'
     },
     fr: {
       role_card_parent_title: 'Je suis parent',
@@ -462,7 +474,13 @@
       qd_res_quick_lbl: 'Changement rapide avant de rejouer :',
       qd_latest_msg_lbl: '💬 Dernier message enseignant :',
       qd_open_chat: 'Ouvrir le chat',
-      qd_quick_ctrl_tip: 'Contrôles rapides (Langue • Thème • Son)'
+      qd_quick_ctrl_tip: 'Contrôles rapides (Langue • Thème • Son)',
+
+      msg_del_tip: 'Supprimer le message',
+      msg_del_confirm_title: 'Supprimer le message ?',
+      msg_del_confirm_msg: 'Voulez-vous vraiment supprimer ce message définitivement ?',
+      msg_deleted_ok: '🗑️ Message supprimé.',
+      msg_del_err: '⚠️ Impossible de supprimer le message — vérifiez les règles Firestore.'
     },
     de: {
       role_card_parent_title: 'Ich bin Elternteil',
@@ -613,7 +631,13 @@
       qd_res_quick_lbl: 'Schnell wechseln vor erneutem Spielen:',
       qd_latest_msg_lbl: '💬 Letzte Lehrernachricht:',
       qd_open_chat: 'Chat öffnen',
-      qd_quick_ctrl_tip: 'Schnellsteuerung (Sprache • Design • Ton)'
+      qd_quick_ctrl_tip: 'Schnellsteuerung (Sprache • Design • Ton)',
+
+      msg_del_tip: 'Nachricht löschen',
+      msg_del_confirm_title: 'Nachricht löschen?',
+      msg_del_confirm_msg: 'Möchtest du diese Nachricht wirklich dauerhaft löschen?',
+      msg_deleted_ok: '🗑️ Nachricht gelöscht.',
+      msg_del_err: '⚠️ Löschen fehlgeschlagen — bitte Firestore-Regeln prüfen.'
     },
     ja: {
       role_card_parent_title: '保護者です',
@@ -764,7 +788,13 @@
       qd_res_quick_lbl: '再挑戦前に素早く切り替え:',
       qd_latest_msg_lbl: '💬 先生からの最新メッセージ:',
       qd_open_chat: 'チャットを開く',
-      qd_quick_ctrl_tip: 'クイック設定（言語・テーマ・音）'
+      qd_quick_ctrl_tip: 'クイック設定（言語・テーマ・音）',
+
+      msg_del_tip: 'メッセージを削除',
+      msg_del_confirm_title: 'メッセージを削除しますか？',
+      msg_del_confirm_msg: 'このメッセージを完全に削除しますか？',
+      msg_deleted_ok: '🗑️ メッセージを削除しました。',
+      msg_del_err: '⚠️ 削除できませんでした（Firestoreルールを確認してください）。'
     },
     zh: {
       role_card_parent_title: '我是家长',
@@ -915,7 +945,13 @@
       qd_res_quick_lbl: '重玩前快速切换模式或乘法表：',
       qd_latest_msg_lbl: '💬 教师最新留言：',
       qd_open_chat: '打开对话',
-      qd_quick_ctrl_tip: '快捷控制（语言 • 主题 • 声音）'
+      qd_quick_ctrl_tip: '快捷控制（语言 • 主题 • 声音）',
+
+      msg_del_tip: '删除消息',
+      msg_del_confirm_title: '删除消息？',
+      msg_del_confirm_msg: '确定要永久删除这条消息吗？',
+      msg_deleted_ok: '🗑️ 消息已删除。',
+      msg_del_err: '⚠️ 删除失败 — 请确认已发布最新的 Firestore 规则。'
     },
     tr: {
       role_card_parent_title: 'Ben Veliyim',
@@ -1066,7 +1102,13 @@
       qd_res_quick_lbl: 'Tekrar öncesi hızlı değiştir:',
       qd_latest_msg_lbl: '💬 Öğretmenden son mesaj:',
       qd_open_chat: 'Sohbeti aç',
-      qd_quick_ctrl_tip: 'Hızlı Ayarlar (Dil • Tema • Ses)'
+      qd_quick_ctrl_tip: 'Hızlı Ayarlar (Dil • Tema • Ses)',
+
+      msg_del_tip: 'Mesajı sil',
+      msg_del_confirm_title: 'Mesaj silinsin mi?',
+      msg_del_confirm_msg: 'Bu mesajı kalıcı olarak silmek istediğinizden emin misiniz?',
+      msg_deleted_ok: '🗑️ Mesaj silindi.',
+      msg_del_err: '⚠️ Mesaj silinemedi — güncel Firestore kurallarını kontrol edin.'
     }
   });
 

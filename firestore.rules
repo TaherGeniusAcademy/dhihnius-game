@@ -102,7 +102,10 @@ service cloud.firestore {
             get(/databases/$(database)/documents/teacher_parent_threads/$(threadId)).data.parentUid == request.auth.uid
           )
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions', 'read']);
-        allow delete: if false;
+        allow delete: if isSignedIn() && (
+          get(/databases/$(database)/documents/teacher_parent_threads/$(threadId)).data.teacherUid == request.auth.uid ||
+          (get(/databases/$(database)/documents/teacher_parent_threads/$(threadId)).data.parentUid == request.auth.uid && resource.data.senderRole == 'parent')
+        );
       }
     }
 
